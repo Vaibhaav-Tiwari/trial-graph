@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import copy
+import dataclasses
 import json
 import socket
 from pathlib import Path
@@ -11,8 +13,8 @@ import pytest
 from selfgraph import Schema, SelfGraph
 
 from trialgraph.config import Settings, make_store
-from trialgraph.data_loader import QAItem, recover_nct_ids
-from trialgraph.ingest import _parse_criteria, build_document, ingest_documents
+from trialgraph.data_loader import QAItem, StudyVersion, history_trials, load_history, recover_nct_ids
+from trialgraph.ingest import _parse_criteria, build_document, ingest_documents, trial_documents
 from trialgraph.schema import (
     ENTITY_TYPES,
     INTERVENTION_TYPES,
@@ -93,7 +95,7 @@ def test_build_is_deterministic_with_stable_ids():
     ids = {e["id"] for e in a.facts["entities"]}
     assert "trial:nct01279954" in ids
     assert "interventiontype:drug" in ids
-    assert "outcomemeasure:nct01279954-res-01" in ids
+    assert any(i.startswith("outcomemeasure:nct01279954-res-") for i in ids)
     assert a.source_id == "ctgov:NCT01279954"
 
 
@@ -186,3 +188,56 @@ async def _all_entities(graph):
         if not cursor:
             return
 
+
+
+def _history_settings(tmp_path: Path) -> Settings:
+    import shutil
+
+    shutil.copytree(FIXTURES / "history", tmp_path / "ctgov" / "history")
+    return dataclasses.replace(Settings.from_env(), data_dir=tmp_path)
+
+
+def test_load_history_orders_versions_and_cleans_html(tmp_path):
+    settings = _history_settings(tmp_path)
+    assert history_trials(settings) == ["NCT01601847"]
+    versions = load_history("NCT01601847", settings)
+    assert [(v.version, v.effective_at) for v in versions] == [(0, "2012-05-17"), (1, "2013-01-23")]
+    text = json.dumps(versions[0].study)
+    assert "&#x2F;" not in text and "<li>" not in text
+    criteria = versions[0].study["protocolSection"]["eligibilityModule"]["eligibilityCriteria"]
+    assert "\n* " in criteria
+    doc = build_document(versions[0].study, event_time=versions[0].effective_at)
+    assert doc.event_time == "2012-05-17"
+    assert any(r["type"] == "REQUIRES_CRITERION" and "-inc-" in r["to_entity"] for r in doc.facts["relations"])
+
+
+def test_load_history_refuses_partial_download(tmp_path):
+    settings = _history_settings(tmp_path)
+    (tmp_path / "ctgov" / "history" / "NCT01601847" / "v1.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        load_history("NCT01601847", settings)
+    assert len(load_history("NCT01601847", settings, complete=False)) == 1
+
+
+def test_trial_documents_put_current_record_last():
+    study = _study("NCT01279954")
+    versions = [
+        StudyVersion("NCT01279954", 0, "2011-01-14", [], study),
+        StudyVersion("NCT01279954", 1, "2012-03-01", [], study),
+    ]
+    docs = trial_documents(study, versions)
+    assert [d.event_time for d in docs] == ["2011-01-14", "2012-03-01", "2019-02-21"]
+    assert [d.event_time for d in trial_documents(study)] == ["2011-01-20"]
+
+
+def test_amended_criterion_gets_a_new_entity_id():
+    study = _study("NCT01279954")
+    amended = copy.deepcopy(study)
+    elig = amended["protocolSection"]["eligibilityModule"]
+    elig["eligibilityCriteria"] = elig["eligibilityCriteria"].replace(
+        "patients with vision-threatening autoimmune uveitis", "patients aged 6+ with autoimmune uveitis"
+    )
+    before = {e["id"] for e in build_document(study).facts["entities"] if "-inc-" in e["id"]}
+    after = {e["id"] for e in build_document(amended).facts["entities"] if "-inc-" in e["id"]}
+    assert len(before) == len(after) == 2
+    assert len(before & after) == 1  # the unchanged criterion keeps its id

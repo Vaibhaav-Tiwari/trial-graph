@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import re
 import sys
@@ -114,8 +115,20 @@ class _Builder:
     def __init__(self, nct_id: str) -> None:
         self.nct = nct_id
         self.lines: list[str] = []
+        self._content_ids: dict[str, int] = {}
         self.entities: dict[str, dict[str, Any]] = {}
         self.relations: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+    def content_id(self, etype: str, kind: str, text: str) -> str:
+        """Id from the trial, kind, and text, so an amended clause becomes a new entity, not a rename.
+
+        A repeat of the same text within one document gets an occurrence suffix.
+        """
+        digest = hashlib.sha1(_one_line(text).lower().encode()).hexdigest()[:12]
+        base = f"{etype.lower()}:{self.nct.lower()}-{kind}-{digest}"
+        seen = self._content_ids.get(base, 0)
+        self._content_ids[base] = seen + 1
+        return base if seen == 0 else f"{base}-{seen + 1}"
 
     def heading(self, text: str) -> None:
         if self.lines:
@@ -150,8 +163,11 @@ class _Builder:
             rec["evidence"].append({"quote": quote})
 
 
-def build_document(study: dict[str, Any]) -> TrialDocument:
-    """Render one CT.gov v2 study as markdown and build its facts. Pure and deterministic."""
+def build_document(study: dict[str, Any], *, event_time: str | None = None) -> TrialDocument:
+    """Render one CT.gov v2 study as markdown and build its facts. Pure and deterministic.
+
+    ``event_time`` defaults to the first-posted date; protocol versions pass their effective date.
+    """
     ps = study["protocolSection"]
     ident = ps["identificationModule"]
     nct = ident["nctId"]
@@ -240,14 +256,14 @@ def build_document(study: dict[str, Any]) -> TrialDocument:
             b.relate(trial, "USES_INTERVENTION", iid, q)
             b.relate(iid, "HAS_INTERVENTION_TYPE", b.entity("InterventionType", type_name), q)
 
-    def add_outcome(kind: str, i: int, designation: str, measure: str, time_frame: str | None, source: str):
+    def add_outcome(kind: str, designation: str, measure: str, time_frame: str | None, source: str):
         label = OUTCOME_DESIGNATIONS.get(designation, _title_case_enum(designation))
         tf = f" (time frame: {_one_line(time_frame)})" if time_frame else ""
         q = b.line(f"{label} outcome: {_one_line(measure)}{tf}")
         oid = b.entity(
             "OutcomeMeasure",
             _clip(measure),
-            eid=f"outcomemeasure:{nct.lower()}-{kind}-{i:02d}",
+            eid=b.content_id("OutcomeMeasure", kind, measure),
             time_frame=_one_line(time_frame) if time_frame else None,
             source=source,
             trial=nct,
@@ -259,15 +275,15 @@ def build_document(study: dict[str, Any]) -> TrialDocument:
     registered = [(d, o) for key, d in _PROTOCOL_OUTCOME_KEYS for o in outcomes.get(key, [])]
     if registered:
         b.heading("## Registered Outcomes (protocol)")
-        for i, (d, o) in enumerate(registered, 1):
-            add_outcome("reg", i, d, o["measure"], o.get("timeFrame"), "registered")
+        for d, o in registered:
+            add_outcome("reg", d, o["measure"], o.get("timeFrame"), "registered")
 
     # AACT's `outcomes` table, which the Parexel SQL queries, holds the results-section measures.
     results = ((study.get("resultsSection") or {}).get("outcomeMeasuresModule") or {}).get("outcomeMeasures", [])
     if results:
         b.heading("## Outcome Measures (posted results)")
-        for i, m in enumerate(results, 1):
-            add_outcome("res", i, m.get("type", "OTHER_PRE_SPECIFIED"), m["title"], m.get("timeFrame"), "results")
+        for m in results:
+            add_outcome("res", m.get("type", "OTHER_PRE_SPECIFIED"), m["title"], m.get("timeFrame"), "results")
 
     elig = ps.get("eligibilityModule") or {}
     if elig:
@@ -293,12 +309,12 @@ def build_document(study: dict[str, Any]) -> TrialDocument:
             if not rows:
                 continue
             b.heading(f"### {kind.capitalize()} Criteria")
-            for i, text in enumerate(rows, 1):
+            for text in rows:
                 q = b.line(text)
                 cid = b.entity(
                     "EligibilityCriterion",
                     _clip(text),
-                    eid=f"eligibilitycriterion:{nct.lower()}-{kind[:3]}-{i:02d}",
+                    eid=b.content_id("EligibilityCriterion", kind[:3], text),
                     kind=kind,
                     trial=nct,
                 )
@@ -310,27 +326,119 @@ def build_document(study: dict[str, Any]) -> TrialDocument:
         "relations": sorted(b.relations.values(), key=lambda r: (r["from_entity"], r["type"], r["to_entity"])),
     }
     version = ((study.get("derivedSection") or {}).get("miscInfoModule") or {}).get("versionHolder")
-    return TrialDocument(nct, markdown, facts, _date(first_post), version, b.lines)
+    return TrialDocument(nct, markdown, facts, event_time or _date(first_post), version, b.lines)
 
 
-async def ingest_documents(graph, docs: list[TrialDocument], *, contradiction: str = "supersede") -> dict[str, Any]:
-    """Insert documents in order and return per-run totals. Re-running unchanged documents adds no revisions."""
-    totals = {"documents": 0, "entities_written": 0, "relations_written": 0, "warnings": []}
+def trial_documents(study: dict[str, Any], versions: list | None = None) -> list[TrialDocument]:
+    """Documents to write for one trial, oldest first.
+
+    Without history this is the current record dated at first posting. With history, each protocol
+    version comes first, dated at its effective date, then the current record (which adds posted
+    results) dated at its last update, never earlier than the newest version.
+    """
+    if not versions:
+        return [build_document(study)]
+    docs = [build_document(v.study, event_time=v.effective_at) for v in versions]
+    status = study["protocolSection"].get("statusModule", {})
+    last_update = _date((status.get("lastUpdatePostDateStruct") or {}).get("date")) or versions[-1].effective_at
+    docs.append(build_document(study, event_time=max(last_update, versions[-1].effective_at)))
+    return docs
+
+
+def ingest_key(docs: list[TrialDocument]) -> str:
+    """Hash of everything a trial's write sequence depends on; equal keys mean the stored trial is current."""
+    payload = json.dumps(
+        [WRITE_BATCH, [[d.event_time, d.markdown, d.facts] for d in docs]], sort_keys=True, ensure_ascii=False
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()[:24]
+
+
+async def _clear_trial(graph, nct_id: str) -> int:
+    """Delete one trial and the entities scoped to it (its outcomes and criteria); shared entities stay."""
+    prefix = nct_id.lower()
+    doomed = [f"trial:{prefix}"]
+    for etype in ("OutcomeMeasure", "EligibilityCriterion"):
+        cursor = None
+        while True:
+            page = await graph.entities.list(type=etype, limit=1000, cursor=cursor)
+            doomed.extend(e.id for e in page.items if e.id.split(":", 1)[1].startswith(f"{prefix}-"))
+            cursor = page.next_cursor
+            if not cursor:
+                break
+    await graph.entities.delete_many(doomed)
+    return len(doomed)
+
+
+async def ingest_trial(graph, docs: list[TrialDocument]) -> dict[str, Any]:
+    """Write one trial's document sequence unless the stored copy already matches it.
+
+    Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
+    key changed is cleared and written again from its first version.
+    """
+    trial_id = f"trial:{docs[0].nct_id.lower()}"
+    key = ingest_key(docs)
+    stored = await graph.entities.get(trial_id)
+    if stored is not None and stored.properties.get("ingest_key") == key:
+        return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
+                "relations_retired": 0, "warnings": []}
+    if stored is not None:
+        await _clear_trial(graph, docs[0].nct_id)
+    totals = await ingest_documents(graph, docs)
+    await graph.entities.update(trial_id, properties={"ingest_key": key})
+    return {"skipped": False, **totals}
+
+
+async def clear_namespace(graph) -> int:
+    """Delete every entity (cascading to relations and evidence) in the graph's namespace."""
+    ids: list[str] = []
+    cursor = None
+    while True:
+        page = await graph.entities.list(limit=500, cursor=cursor)
+        ids.extend(e.id for e in page.items)
+        cursor = page.next_cursor
+        if not cursor:
+            break
+    if ids:
+        await graph.entities.delete_many(ids)
+    return len(ids)
+
+
+# Relations per insert call. SelfGraph 0.3.0 looks up existing edges with
+# `MATCH (a)-[r]->() WHERE r.sid IN $sids`, which HydraDB 0.5.0 runs as a full edge scan; its memory
+# grows with ids x stored edges (one 101-relation write took HydraDB from 0.4 to 3.4 GiB).
+WRITE_BATCH = 25
+
+
+async def ingest_documents(
+    graph, docs: list[TrialDocument], *, contradiction: str = "supersede", batch: int = WRITE_BATCH
+) -> dict[str, Any]:
+    """Insert documents in order and return per-run totals. Re-running unchanged documents adds no revisions.
+
+    A document's relations go in over several calls with the same text and source_id. Only the last call
+    passes replace_source, after every relation of the new version is attached to it, so it retires exactly
+    the relations the new version no longer states.
+    """
+    totals = {"documents": 0, "entities_written": 0, "relations_written": 0, "relations_retired": 0, "warnings": []}
     for doc in docs:
-        res = await graph.insert.text(
-            doc.markdown,
-            source_id=doc.source_id,
-            event_time=doc.event_time,
-            metadata={"nct_id": doc.nct_id, "ctgov_version_holder": doc.version_holder},
-            chunking="markdown",
-            facts=doc.facts,
-            replace_source=True,
-            contradiction=contradiction,
-        )
+        rels = doc.facts["relations"]
+        chunks = [rels[i : i + batch] for i in range(0, len(rels), batch)] or [[]]
+        for i, chunk in enumerate(chunks):
+            res = await graph.insert.text(
+                doc.markdown,
+                source_id=doc.source_id,
+                event_time=doc.event_time,
+                metadata={"nct_id": doc.nct_id, "ctgov_version_holder": doc.version_holder},
+                chunking="markdown",
+                facts={"entities": doc.facts["entities"] if i == 0 else [], "relations": chunk},
+                replace_source=i == len(chunks) - 1,
+                contradiction=contradiction,
+            )
+            totals["entities_written"] += len(res.entities)
+            totals["relations_written"] += len(res.relations)
+            if res.source_diff is not None:
+                totals["relations_retired"] += len(res.source_diff.retired)
+            totals["warnings"].extend(f"{doc.nct_id}: {w.code}: {w.message}" for w in res.warnings)
         totals["documents"] += 1
-        totals["entities_written"] += len(res.entities)
-        totals["relations_written"] += len(res.relations)
-        totals["warnings"].extend(f"{doc.nct_id}: {w.code}: {w.message}" for w in res.warnings)
     return totals
 
 
@@ -368,7 +476,7 @@ async def run_lint(graph, settings: Settings) -> dict[str, Any]:
 
 
 async def _main(args: argparse.Namespace) -> int:
-    from trialgraph.data_loader import fetch_studies, split_nct_ids
+    from trialgraph.data_loader import fetch_studies, history_trials, load_history, split_nct_ids
 
     settings = Settings.from_env()
     async with open_graph(settings) as graph:
@@ -376,16 +484,31 @@ async def _main(args: argparse.Namespace) -> int:
             ready = await graph.readiness()
             print(json.dumps({"namespace": settings.namespace, "counts": ready.counts}, indent=2))
             return 0
+        if args.rebuild and not args.lint_only:
+            print(f"rebuild: deleted {await clear_namespace(graph)} entities from {settings.namespace}")
         if not args.lint_only:
+            with_history = set(history_trials(settings))
             for split in args.split.split(","):
                 ids = split_nct_ids(split, settings, strict=split == "tier_a")
                 studies = fetch_studies(ids, settings)
-                docs = [build_document(studies[n]) for n in ids]
-                totals = await ingest_documents(graph, docs)
-                print(f"{split}: ingested {totals['documents']} trials "
-                      f"({totals['entities_written']} entity writes, {totals['relations_written']} relation writes)")
+                totals = {"documents": 0, "entities_written": 0, "relations_written": 0, "relations_retired": 0,
+                          "warnings": [], "skipped": 0}
+                for n in ids:
+                    versions = load_history(n, settings) if n in with_history else None
+                    result = await ingest_trial(graph, trial_documents(studies[n], versions))
+                    for k in ("documents", "entities_written", "relations_written", "relations_retired", "warnings"):
+                        totals[k] += result[k]
+                    totals["skipped"] += result["skipped"]
+                    if versions:
+                        print(f"  {n}: {len(versions)} protocol versions, {versions[0].effective_at} .. "
+                              f"{versions[-1].effective_at}{' (unchanged, skipped)' if result['skipped'] else ''}")
+                print(f"{split}: {len(ids) - totals['skipped']} trials written, {totals['skipped']} unchanged; "
+                      f"{totals['documents']} documents "
+                      f"({totals['entities_written']} entity writes, {totals['relations_written']} relation writes, "
+                      f"{totals['relations_retired']} relations retired by amendments)")
                 for w in totals["warnings"]:
-                    print(f"  warning {w}")
+                    if args.verbose or "fact_retired_by_source" not in w and "relation_superseded" not in w:
+                        print(f"  warning {w}")
         report = await run_lint(graph, settings)
         counts = report["counts"]
         print(f"namespace {settings.namespace}: {counts['entities']} entities, {counts['relations']} relations, "
@@ -399,6 +522,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--split", default="tier_a", help="comma-separated splits, e.g. tier_a,tier_b")
     parser.add_argument("--lint-only", action="store_true", help="skip ingestion; lint and write the report")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="delete every entity in the namespace first (needed when event times change)")
+    parser.add_argument("--verbose", action="store_true", help="also print amendment retire/supersede warnings")
     parser.add_argument("--status", action="store_true", help="print namespace counts and exit")
     return asyncio.run(_main(parser.parse_args(argv)))
 

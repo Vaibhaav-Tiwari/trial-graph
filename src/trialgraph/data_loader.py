@@ -11,6 +11,7 @@ the 13 protocols ``corpus_size`` names.
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import time
@@ -113,15 +114,16 @@ def split_nct_ids(split: str, settings: Settings | None = None, *, strict: bool 
 
 
 def fetch_study(nct_id: str, settings: Settings | None = None, *, refresh: bool = False) -> dict[str, Any]:
-    """Return the ClinicalTrials.gov v2 record for one study, cached under data/raw/ctgov/.
+    """Return the ClinicalTrials.gov v2 record for one study, frozen under data/ctgov/snapshots/.
 
-    The first fetch freezes the record; later runs read the cache so ingestion is reproducible.
+    The snapshots are committed, so every checkout ingests the same records. A missing one is fetched
+    once and written there.
     The record's ``derivedSection.miscInfoModule.versionHolder`` dates the snapshot.
     """
     if not NCT_RE.fullmatch(nct_id):
         raise ValueError(f"not an NCT ID: {nct_id!r}")
     settings = settings or Settings.from_env()
-    path = settings.raw_dir / "ctgov" / f"{nct_id}.json"
+    path = settings.data_dir / "ctgov" / "snapshots" / f"{nct_id}.json"
     if path.is_file() and not refresh:
         return json.loads(path.read_text())
     study = _get_json(f"{CTGOV_API}/{nct_id}")
@@ -150,3 +152,83 @@ def _get_json(url: str, *, attempts: int = 6) -> dict[str, Any]:
 def fetch_studies(nct_ids: list[str], settings: Settings | None = None) -> dict[str, dict[str, Any]]:
     settings = settings or Settings.from_env()
     return {nct: fetch_study(nct, settings) for nct in nct_ids}
+
+
+_TAG = re.compile(r"<[^>]+>")
+
+
+def _clean_text(value: str) -> str:
+    """Turn a history-API string into plain text: HTML lists become ``* `` bullets, entities are unescaped.
+
+    Raw ``<`` only occurs in tags there (literal ones arrive as ``&lt;``), so tags are rewritten first.
+    """
+    if "<" in value:
+        value = re.sub(r"(?i)<li[^>]*>", "\n* ", value)
+        value = re.sub(r"(?i)<br\s*/?>|</?p[^>]*>|</?[uo]l[^>]*>|</li>", "\n", value)
+        value = _TAG.sub("", value)
+    return html.unescape(value)
+
+
+def _clean(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return _clean_text(obj)
+    if isinstance(obj, list):
+        return [_clean(v) for v in obj]
+    if isinstance(obj, dict):
+        return {k: _clean(v) for k, v in obj.items()}
+    return obj
+
+
+@dataclass(frozen=True)
+class StudyVersion:
+    nct_id: str
+    version: int
+    effective_at: str  # changes[].date, the date CT.gov shows for the version
+    module_labels: list[str]
+    study: dict[str, Any]  # same shape as a v2 record: {"protocolSection": ..., "hasResults": ...}
+
+
+def history_dir(settings: Settings | None = None) -> Path:
+    """Committed protocol version histories, one folder per trial (see docs/dataset_audit.md)."""
+    settings = settings or Settings.from_env()
+    return settings.data_dir / "ctgov" / "history"
+
+
+def history_trials(settings: Settings | None = None) -> list[str]:
+    """NCT IDs that have a downloaded version history (a changes.json and at least one v<N>.json)."""
+    root = history_dir(settings)
+    if not root.is_dir():
+        return []
+    return sorted(
+        d.name for d in root.iterdir()
+        if NCT_RE.fullmatch(d.name) and (d / "changes.json").is_file() and any(d.glob("v*.json"))
+    )
+
+
+def load_history(nct_id: str, settings: Settings | None = None, *, complete: bool = True) -> list[StudyVersion]:
+    """Load the downloaded protocol versions of one study, oldest first.
+
+    Files come from ``data/ctgov/history/<NCT>/``: ``changes.json`` lists every version with its date,
+    and ``v<N>.json`` holds ``{"studyVersion": N, "study": {...}}``. With ``complete``, a version listed
+    in changes.json but missing on disk raises, so a partial download is never ingested silently.
+    """
+    folder = history_dir(settings) / nct_id
+    changes = json.loads((folder / "changes.json").read_text())["changes"]
+    versions = []
+    missing = []
+    for change in sorted(changes, key=lambda c: c["version"]):
+        path = folder / f"v{change['version']}.json"
+        if not path.is_file():
+            missing.append(change["version"])
+            continue
+        doc = json.loads(path.read_text())
+        if doc.get("studyVersion") != change["version"]:
+            raise ValueError(f"{path}: studyVersion {doc.get('studyVersion')} != {change['version']}")
+        study = _clean(doc["study"])
+        found = study["protocolSection"]["identificationModule"]["nctId"]
+        if found != nct_id:
+            raise ValueError(f"{path}: holds {found}, expected {nct_id}")
+        versions.append(StudyVersion(nct_id, change["version"], change["date"], change.get("moduleLabels", []), study))
+    if complete and missing:
+        raise FileNotFoundError(f"{nct_id}: versions {missing} listed in changes.json are not downloaded")
+    return versions

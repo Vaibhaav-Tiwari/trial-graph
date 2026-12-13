@@ -111,3 +111,31 @@ The records are current CT.gov snapshots (`versionHolder` 2026-12-11), not the A
 | trend (`INCREASED`, `DECREASED`, `STABLE`) | 7 |
 
 `possible_answers` uses enum spelling (`DIETARY_SUPPLEMENT`), while `answer` uses display spelling (`Dietary Supplement`). Some answers are percentages (`100.0%`) or official titles.
+
+## Protocol version history (amendments)
+
+The documented CT.gov v2 API serves only the current record. Version history comes from the ClinicalTrials.gov
+study history pages. With the human's approval, the orchestrator saved them through a browser session on
+2026-12-13; this repo's code does not call the history endpoint. The files are committed under
+`data/ctgov/history/<NCT>/`:
+
+- `changes.json`: one entry per version with `version`, `date`, `status`, `moduleLabels`, `lastUpdateSubmitQcDate`.
+- `v<N>.json`: `{"studyVersion": N, "study": {"protocolSection": ..., "hasResults": ...}}`, the v2 record shape.
+  Versions after results posting also carry `resultsSection`.
+
+Two format differences from the v2 API, both handled in `data_loader.load_history`:
+
+| Difference | Handling |
+|---|---|
+| String values are HTML-entity-escaped (`https:&#x2F;&#x2F;...`) | `html.unescape` on every string |
+| `eligibilityCriteria` is HTML (`<p>`, `<ul><li>`), not `* ` bullets | tags rewritten to lines and `* ` bullets before unescaping |
+
+`changes[].date` is used as each version's effective date.
+
+| Trial | Versions | First | Last |
+|---|---:|---|---|
+| NCT01435018 | 22 | 2011-09-14 | 2021-09-24 |
+| NCT01601847 | 10 | 2012-05-17 | 2018-05-08 |
+| NCT02059408 | 11 | 2014-02-10 | 2019-12-18 |
+| NCT04671017 | 9 | 2020-12-15 | 2022-04-19 |
+| NCT06127823 | 7 | 2023-11-08 | 2026-07-03 |
