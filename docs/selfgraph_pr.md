@@ -23,19 +23,57 @@ No open issue or PR covers this. #1311 and draft PR #1376 add `as_of` to the `ge
 
 **Title:** Feature: as_of and known_at on relations.list
 
-`relations.list` takes `valid_from`, `valid_to`, and `valid_mode`, but not `as_of` or `known_at`.
-`relations.list(from_entity="person:ann", as_of="2024-05-01")` raises
-`unknown option 'as_of' for relations.list` (field `as_of`). `retrieve`, `search`, `neighbors`, and
-`find_path` all take both.
+`relations.list` rejects `as_of` and `known_at`. `retrieve`, `search`, `neighbors` and `find_path` accept both, and `relations.list` already accepts `valid_from`, `valid_to` and `valid_mode`.
 
-Use case: a graph of versioned documents (here, clinical trial protocol amendments with each version's
-date as `event_time`) where the caller wants every relation of one entity as of a date. Today the only
-way is `neighbors(id, as_of=...)`, which caps at a depth and a `limit` and does not page.
+### Reproduce
 
-Proposal: add `as_of` and `known_at` to `relations.list` in both SDKs, the CLI (`relation list --as-of
---known-at`), and the MCP `list_relations` tool. They go through the same `_read_at` path as the range
-options, so `as_of` with a range raises the existing `pass as_of or a valid_from and valid_to range, not
-both`. The list cursor carries both times.
+On main (`ab2c77bb`), Python 3.11, no server needed:
+
+```python
+import asyncio
+
+import selfgraph
+from selfgraph import SelfGraph, SQLiteStore
+
+
+async def main():
+    async with SelfGraph(store=SQLiteStore(":memory:")) as g:
+        await g.entities.create("Ann", "Person")
+        await g.entities.create("Acme", "Company")
+        await g.entities.create("Globex", "Company")
+        await g.relations.create("person:ann", "WORKS_AT", "company:acme", event_time="2024-01-01")
+        await g.relations.create("person:ann", "WORKS_AT", "company:globex", event_time="2024-08-01")
+        print("selfgraph", selfgraph.__version__)
+        print("neighbors as_of 2024-05-01:",
+              [r.to_entity for r in (await g.neighbors("person:ann", as_of="2024-05-01")).relations])
+        page = await g.relations.list(from_entity="person:ann", as_of="2024-05-01")
+        print("relations.list as_of 2024-05-01:", [r.to_entity for r in page.items])
+
+
+asyncio.run(main())
+```
+
+Output on main:
+
+```
+selfgraph 0.3.1.dev0
+neighbors as_of 2024-05-01: ['company:acme']
+Traceback (most recent call last):
+  ...
+selfgraph.errors.ValidationError: unknown option 'as_of' for relations.list
+```
+
+`neighbors` answers the same question at the same time, so the read path exists. `relations.list` does not pass the option through.
+
+### Why I need it
+
+I store ClinicalTrials.gov protocol amendments with each version's date as `event_time`. To list one trial's eligibility criteria as of a past date, I call `neighbors(id, as_of=...)` today. That call stops at `limit` and has no cursor, so a trial with hundreds of criteria needs a workaround.
+
+### Proposal
+
+Add `as_of` and `known_at` to `relations.list` in both SDKs, to `relation list --as-of --known-at` in the CLI, and to the MCP `list_relations` tool. Pass them to `_read_at` / `ops.parseAsOf`, the path the range options use. Then `as_of` with a range raises the existing `pass as_of or a valid_from and valid_to range, not both`, and the list cursor carries both times. No new error code.
+
+I have a branch with this change and tests in both SDKs, and can open a PR once the issue is approved.
 
 ---
 
