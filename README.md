@@ -7,7 +7,7 @@ TrialGraph answers questions about ClinicalTrials.gov protocols from a knowledge
 baselines that read the same protocol text and use the same LLM.
 
 Status: runtime and dataset verification, schema and tier_a ingestion, retrieval, the vector baselines,
-and `make eval` are on main. The API and web UI (`make ui`) are not merged yet. The full plan is in [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
+`make eval`, and the API and web UI (`make ui`) are on main. The full plan is in [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
 
 ## Results
 
