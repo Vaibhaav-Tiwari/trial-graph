@@ -10,7 +10,8 @@ from types import SimpleNamespace as NS
 import pytest
 from fastapi.testclient import TestClient
 
-from trialgraph.api import BenchmarkOptions, HybridBaseline, RequestGuard, create_app
+from trialgraph.api import BenchmarkOptions, create_app
+from trialgraph.compare import HybridBaseline, RequestGuard
 from trialgraph.config import Settings
 from trialgraph.llm import LLMReply
 from trialgraph.models import Citation, GraphAnswer
