@@ -35,12 +35,6 @@ async function loadHealth() {
     const h = await api("/health");
     el.className = `health ${h.hydradb ? "ok" : "bad"}`;
     el.textContent = h.hydradb ? `HydraDB · ${h.namespace}` : "HydraDB unreachable";
-    if (h.answer_backend !== "graph_rag") {
-      const note = $("#backend-note");
-      note.textContent = "Answers come from a stub: graph_rag.py is not merged yet. It returns graph facts " +
-        "with their evidence quotes for trials named in the question, without LLM synthesis.";
-      note.classList.remove("hidden");
-    }
   } catch (err) {
     el.className = "health bad";
     el.textContent = `API error: ${err.message}`;
@@ -74,7 +68,7 @@ function renderAnswer(r) {
     el.innerHTML = `<b>Abstained.</b> ${esc(r.abstain_reason || "No grounded path in the graph.")}`;
   } else {
     const known = new Set(r.citations.map((c) => c.n));
-    el.innerHTML = esc(r.answer).replace(/\[(\d+)\]/g, (m, n) =>
+    el.innerHTML = esc(r.answer).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\[(\d+)\]/g, (m, n) =>
       known.has(Number(n)) ? `<button class="cite" data-n="${n}">[${n}]</button>` : m);
   }
   lastCitations = r.citations;
@@ -105,6 +99,7 @@ async function runQuery(question) {
   $("#answer").className = "answer muted";
   $("#answer").textContent = "Reading the graph…";
   $("#path").innerHTML = "";
+  $("#metrics").classList.add("hidden");
   try {
     const asOf = $("#query-asof").value || null;
     const r = await api("/query", { method: "POST", body: { question, as_of: asOf } });

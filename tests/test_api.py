@@ -304,9 +304,7 @@ def test_live_redline_nct01601847_gestational_age_amendment():
         pairs = [(r["before"]["text"], r["after"]["text"]) for r in d["revised"]]
         assert ("30 0/7-36 6/7 weeks gestational age (GA) at birth;",
                 "28 0/7-36 6/7 weeks gestational age (GA) at birth;") in pairs
-        stub = client.post("/query", json={"question": "What is the per-patient site budget?"}).json()
-        if stub["backend"] == "stub":
-            assert stub["abstained"] is True
+        assert client.get("/health").json()["answer_backend"] == "graph_rag"
 
 
 def test_certify_unknown_relation_is_404(env):

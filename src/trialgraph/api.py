@@ -12,7 +12,6 @@ import difflib
 import json
 import os
 import re
-import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from datetime import time as dtime
@@ -26,7 +25,7 @@ from pydantic import BaseModel
 from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
 
 from trialgraph.config import REPO_ROOT, Settings, make_store
-from trialgraph.models import Citation, GraphAnswer, PathEdge
+from trialgraph.models import GraphAnswer
 
 REVIEW_NAMESPACE_DEFAULT = "trialgraph_review"
 WEB_DIR = REPO_ROOT / "web"
@@ -190,67 +189,10 @@ def _edge(rel, entities: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def make_stub_answer(graphs: Graphs) -> AnswerFn:
-    """Stand-in for graph_rag.answer until it lands: no LLM, only graph reads.
+async def _graph_rag_answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:
+    from trialgraph.graph_rag import answer
 
-    It finds the trials whose title or NCT ID appears in the question and returns their eligibility age
-    bounds and intervention types, each with its verbatim evidence quote as a citation. Questions that name
-    no trial abstain.
-    """
-
-    async def answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:
-        start = time.perf_counter()
-        graph = graphs.eval
-        trials = (await graph.entities.list(type="Trial", limit=100)).items
-        q = question.lower()
-        named = [
-            t for t in trials
-            if t.name.lower() in q or any(a.lower() in q for a in t.aliases if len(a) > 12)
-        ]
-        if not named:
-            return GraphAnswer(
-                answer="",
-                abstained=True,
-                abstain_reason="Stub answerer (graph_rag.py not merged): the question names no tier_a trial.",
-                latency_ms=(time.perf_counter() - start) * 1000,
-            )
-        citations: list[Citation] = []
-        path: list[PathEdge] = []
-        lines = []
-        wanted = {"HAS_MIN_AGE", "HAS_MAX_AGE", "USES_INTERVENTION", "HAS_INTERVENTION_TYPE"}
-        for trial in named:
-            res = await graph.neighbors(trial.id, depth=2, direction="out", limit=1000, as_of=as_of)
-            ents = {n.entity.id: n.entity for n in res.neighbors}
-            ents[trial.id] = trial
-            facts = []
-            for rel in res.relations:
-                if rel.type not in wanted:
-                    continue
-                edge = _edge(rel, ents)
-                path.append(PathEdge(**{k: edge[k] for k in PathEdge.model_fields}))
-                ev = (await graph.relations.evidence(rel.id, limit=1)).items
-                quote = ev[0].quote if ev and ev[0].quote else f"{edge['rel_type']} {edge['dst_label']}"
-                n = len(citations) + 1
-                citations.append(Citation(n=n, nct_id=trial.name, section=SECTION_BY_REL[rel.type], text=quote))
-                facts.append(f"{edge['rel_type'].replace('_', ' ').lower()} {edge['dst_label']} [{n}]")
-            lines.append(f"{trial.name}: " + ("; ".join(facts) if facts else "no age or intervention facts"))
-        return GraphAnswer(
-            answer="Graph facts only, no LLM synthesis (graph_rag.py not merged).\n" + "\n".join(lines),
-            abstained=False,
-            citations=citations,
-            path=path,
-            latency_ms=(time.perf_counter() - start) * 1000,
-        )
-
-    return answer
-
-
-def _default_answer_fn(graphs: Graphs) -> tuple[AnswerFn, str]:
-    try:
-        from trialgraph.graph_rag import answer  # type: ignore[attr-defined]
-    except ImportError:
-        return make_stub_answer(graphs), "stub"
-    return answer, "graph_rag"
+    return await answer(question, as_of=as_of)
 
 
 class QueryIn(BaseModel):
@@ -277,7 +219,7 @@ def create_app(
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
     graphs = graphs or Graphs(settings, review_ns)
     if answer_fn is None:
-        answer_fn, backend = _default_answer_fn(graphs)
+        answer_fn, backend = _graph_rag_answer, "graph_rag"
     else:
         backend = getattr(answer_fn, "backend", "injected")
     history = _history_index(settings.data_dir)

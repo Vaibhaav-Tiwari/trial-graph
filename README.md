@@ -175,7 +175,7 @@ Full brief: [`docs/gtm_brief.md`](docs/gtm_brief.md).
 
 | Endpoint | What it does |
 |---|---|
-| `GET /health` | HydraDB reachability, namespaces, which answerer is active (`graph_rag` or `stub`) |
+| `GET /health` | HydraDB reachability, namespaces, whether an LLM key is set |
 | `POST /query` | `{question, as_of?}` -> `graph_rag.answer()`; answer, `[n]` citations, traversal path, tokens, latency, cost |
 | `GET /path?src=&dst=` | `find_path` between two entity ids, as typed edges with relation ids |
 | `GET /trials` | the 13 tier_a trials; `has_history` and amendment dates for the 5 with version history |
@@ -196,10 +196,6 @@ Certification never writes to `trialgraph_eval`, so benchmark runs read the grap
 copies the relation, its two endpoint entities, and its evidence quotes into `trialgraph_review`
 (`TRIALGRAPH_REVIEW_NAMESPACE`) under the same relation id, then calls `relations.certify(id, by=...)` there.
 The `[certified]` badge reads from that namespace.
-
-Until `graph_rag.py` lands, `/query` uses a stub that calls no LLM. It finds trials named in the question by
-title or NCT ID and returns their age bounds and intervention types with evidence quotes. A question that names
-no trial abstains. The page shows a notice while the stub is active.
 
 ## Dataset notes
 
