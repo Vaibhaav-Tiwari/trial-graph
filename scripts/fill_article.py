@@ -1,12 +1,12 @@
-"""Fill the {{placeholders}} in docs/x_article.md from reports/eval_results.json.
+"""Fill docs/x_article.template.md from reports/eval_results.json and check every number.
 
-Every number in the article comes from eval_results.json. The script exits non-zero when a
-placeholder has no mapping, when a mapped key is missing from the results, or when any
-{{...}} is left in the output. It never invents a value.
+The script writes docs/x_article.md. It exits non-zero when a placeholder has no mapping, when a mapped
+key is missing from the results, when any {{...}} is left, or when a number in the article (or in the
+README's "## Results" section) cannot be traced to eval_results.json.
 
 Usage:
-    python scripts/fill_article.py [--results reports/eval_results.json]
-                                   [--template docs/x_article.md] [--out reports/x_article.md]
+    python scripts/fill_article.py            # fill the article, then check it and the README
+    python scripts/fill_article.py --check    # check docs/x_article.md and README.md only
 """
 
 from __future__ import annotations
@@ -14,20 +14,27 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import statistics
 import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+LEADING_COMMENT = re.compile(r"\A\s*<!--.*?-->\s*", re.DOTALL)  # template note, kept out of the output
 PLACEHOLDER = re.compile(r"\{\{\s*([a-z0-9_]+)\s*\}\}")
 
-SYSTEMS = {"a": "baseline_a", "b": "baseline_b", "tg": "trialgraph"}
+SYSTEMS = {"a": "dense", "b": "hybrid", "tg": "trialgraph", "c": "longctx"}
 QUESTION_TYPES = {
     "cross": "Cross-Comparison",
     "synth": "Evidence Synthesis",
     "subset": "Subset Reasoning",
     "multihop": "Multi-Hop Reasoning",
 }
+TRACE_ID = "653d8a1dc9af87b2"
+POSTED_RE = re.compile(r"posted|results section", re.IGNORECASE)  # same rule as eval_runner.py
+
+# Numbers that are part of a system's name, not a measurement. Each one names where it is set.
+LABEL_NUMBERS = {"10": "Baseline A retrieves the top 10 chunks (its label in eval_results.json's summary)"}
 
 
 def _pct(v: Any) -> str:
@@ -35,58 +42,139 @@ def _pct(v: Any) -> str:
 
 
 def _usd(v: Any) -> str:
-    return f"${float(v):.4f}"
+    return f"${float(v):.5f}"
 
 
 def _ms(v: Any) -> str:
-    return f"{float(v):,.0f} ms"
+    return f"{float(v):.0f} ms"
 
 
 def _int(v: Any) -> str:
-    return f"{int(v):,}"
+    return f"{round(float(v))}"
+
+
+def _x(v: Any) -> str:
+    return f"{float(v):.1f}x"
 
 
 def _str(v: Any) -> str:
     return str(v)
 
 
-def build_mapping() -> dict[str, tuple[str, Any]]:
-    """Placeholder name -> (dotted path into eval_results.json, formatter).
-
-    The paths follow the eval contract in docs/MASTER_PLAN.md section 7. If the eval writer
-    uses other keys, change them here only.
-    """
-    m: dict[str, tuple[str, Any]] = {
-        "split": ("split", _str),
-        "n_questions": ("n_questions", _int),
-        "llm_model": ("llm_model", _str),
-        "token_budget": ("token_budget", _int),
-        "index_cost_tg": ("indexing_cost_usd.trialgraph", _usd),
-        "index_cost_vector": ("indexing_cost_usd.vector", _usd),
-        "trace_question": ("example_trace.question", _str),
-        "trace_gold": ("example_trace.gold", _str),
-        "trace_answer_b": ("example_trace.baseline_b.answer", _str),
-        "trace_answer_tg": ("example_trace.trialgraph.answer", _str),
-        "trace_path_tg": ("example_trace.trialgraph.path_text", _str),
+def derived(results: dict[str, Any]) -> dict[str, Any]:
+    """Values computed from eval_results.json records with the same rules eval_runner.py uses."""
+    s, records = results["summary"], results.get("records", [])
+    out: dict[str, Any] = {
+        "p50_ratio_tg_b": s["trialgraph"]["latency_p50_ms"] / s["hybrid"]["latency_p50_ms"],
+        "tokens_ratio_c_tg": s["longctx"]["avg_retrieved_tokens"] / s["trialgraph"]["avg_retrieved_tokens"],
     }
+    tg = [r for r in records if r["system"] == "trialgraph" and r.get("fact_table_trials")]
+    if tg:
+        out["fact_table_tokens"] = statistics.fmean(r["fact_table_tokens"] for r in tg)
+        out["fact_tokens_per_trial"] = statistics.fmean(r["fact_table_tokens"] / r["fact_table_trials"] for r in tg)
+    for short, key in (("a", "dense"), ("b", "hybrid")):
+        ab = [r for r in records if r["system"] == key and r["abstained"]]
+        out[f"posted_abstain_{short}"] = sum(bool(POSTED_RE.search(r["reply"])) for r in ab)
+    by_id: dict[str, dict[str, Any]] = {}
+    for r in records:
+        by_id.setdefault(r["id"], {})[r["system"]] = r
+    out["baseline_right_tg_wrong"] = sum(
+        1 for rs in by_id.values()
+        if "trialgraph" in rs and not rs["trialgraph"]["correct"]
+        and any(rs.get(k, {}).get("correct") for k in ("dense", "hybrid"))
+    )
+    trace = by_id.get(TRACE_ID, {})
+    for short, key in (("b", "hybrid"), ("tg", "trialgraph"), ("c", "longctx")):
+        r = trace.get(key)
+        if r is None:
+            continue
+        out[f"trace_{short}"] = r
+        out[f"trace_trials_{short}"] = r["trials_in_context"]
+        out[f"trace_tokens_{short}"] = r["retrieved_tokens"]
+        out[f"trace_cited_{short}"] = len(r["cited"])
+        out[f"trace_answer_{short}"] = r["predicted"]
+        out[f"trace_reply_{short}"] = r["reply"].strip()
+    if "trialgraph" in trace:
+        out["trace_question"] = trace["trialgraph"]["question"]
+        out["trace_gold"] = trace["trialgraph"]["gold"]
+    return out
+
+
+def build_mapping() -> dict[str, tuple[str, Any]]:
+    """Placeholder name -> (dotted path into eval_results.json, or 'derived.<name>', and a formatter)."""
+    m: dict[str, tuple[str, Any]] = {
+        "split": ("meta.split", _str),
+        "n_questions": ("meta.questions", _int),
+        "n_trials": ("meta.corpus_trials", _int),
+        "llm_model": ("meta.llm_model", _str),
+        "llm_temperature": ("meta.llm_temperature", _str),
+        "embedding_model": ("meta.embedding_model.name", _str),
+        "token_target": ("meta.hybrid_target_tokens", _int),
+        "corpus_tokens": ("meta.corpus_context_tokens", _int),
+        "vector_index_seconds": ("meta.vector_index_seconds", lambda v: f"{float(v):.1f} s"),
+        "vector_chunks": ("meta.vector_chunks", _int),
+        "price_in": ("meta.llm_price_per_mtok_usd.input", lambda v: f"${float(v):g}"),
+        "price_out": ("meta.llm_price_per_mtok_usd.output", lambda v: f"${float(v):g}"),
+        "p50_ratio_tg_b": ("derived.p50_ratio_tg_b", _x),
+        "tokens_ratio_c_tg": ("derived.tokens_ratio_c_tg", _x),
+        "fact_table_tokens": ("derived.fact_table_tokens", _int),
+        "fact_tokens_per_trial": ("derived.fact_tokens_per_trial", _int),
+        "posted_abstain_a": ("derived.posted_abstain_a", _int),
+        "posted_abstain_b": ("derived.posted_abstain_b", _int),
+        "baseline_right_tg_wrong": ("derived.baseline_right_tg_wrong", _int),
+        "trace_question": ("derived.trace_question", _str),
+        "trace_gold": ("derived.trace_gold", _str),
+    }
+    for short in ("b", "tg", "c"):
+        for field, fmt in (("trials", _int), ("tokens", _int), ("cited", _int), ("answer", _str), ("reply", _str)):
+            m[f"trace_{field}_{short}"] = (f"derived.trace_{field}_{short}", fmt)
     for short, key in SYSTEMS.items():
-        base = f"systems.{key}"
+        base = f"summary.{key}"
         m[f"acc_{short}"] = (f"{base}.accuracy", _pct)
+        m[f"correct_{short}"] = (f"{base}.correct", _int)
+        m[f"abstain_{short}"] = (f"{base}.abstained", _int)
         m[f"tokens_{short}"] = (f"{base}.avg_retrieved_tokens", _int)
         m[f"grounding_{short}"] = (f"{base}.citation_grounding_rate", _pct)
         m[f"cost_{short}"] = (f"{base}.cost_per_question_usd", _usd)
-        m[f"p50_{short}"] = (f"{base}.latency_ms.p50", _ms)
-        m[f"p95_{short}"] = (f"{base}.latency_ms.p95", _ms)
-        m[f"abstain_{short}"] = (f"{base}.abstentions", _int)
+        m[f"total_cost_{short}"] = (f"{base}.total_cost_usd", lambda v: f"${float(v):.2f}")
+        m[f"p50_{short}"] = (f"{base}.latency_p50_ms", _ms)
+        m[f"p95_{short}"] = (f"{base}.latency_p95_ms", _ms)
+        m[f"trials_{short}"] = (f"{base}.mean_trials_in_context", lambda v: f"{float(v):.1f}")
         for qshort, qtype in QUESTION_TYPES.items():
-            m[f"acc_{short}_{qshort}"] = (f"{base}.accuracy_by_type.{qtype}", _pct)
+            m[f"acc_{short}_{qshort}"] = (f"{base}.by_question_type.{qtype}.accuracy", _pct)
+            m[f"abstain_{short}_{qshort}"] = (f"{base}.by_question_type.{qtype}.abstained", _int)
     for qshort, qtype in QUESTION_TYPES.items():
-        m[f"n_{qshort}"] = (f"n_by_type.{qtype}", _int)
+        m[f"n_{qshort}"] = (f"summary.trialgraph.by_question_type.{qtype}.n", _int)
     return m
 
 
+def check_claims(results: dict[str, Any]) -> list[str]:
+    """Fixed sentences in the template that depend on the data. Return one message per claim that no longer holds."""
+    s, d = results["summary"], derived(results)
+    bad = []
+    tg, c = s["trialgraph"]["by_question_type"], s["longctx"]["by_question_type"]
+    c_wins = [q for q in tg if c[q]["accuracy"] > tg[q]["accuracy"]]
+    if c_wins != ["Evidence Synthesis"]:
+        bad.append(f"'Evidence Synthesis is the one category Reference C wins' is false: C wins {c_wins}")
+    by_id: dict[str, dict[str, Any]] = {}
+    for r in results["records"]:
+        by_id.setdefault(r["id"], {})[r["system"]] = r
+    losses = [rs["trialgraph"] for rs in by_id.values() if "trialgraph" in rs and not rs["trialgraph"]["correct"]
+              and any(rs.get(k, {}).get("correct") for k in ("dense", "hybrid"))]
+    ranking = [r for r in losses if "ranking" in r["qa_template"] and r["gold"] == "Secondary"
+               and "PRIMARY" in r["predicted"].upper()]
+    if not losses or len(ranking) * 2 <= len(losses):
+        bad.append(f"'Most are ranking questions ... answered Primary' is false: {len(ranking)} of {len(losses)}")
+    if not (d.get("trace_answer_b") == "OTHER" and d.get("trace_answer_tg") == "DRUG, OTHER"
+            and d.get("trace_answer_c") == "DRUG, BEHAVIORAL" and "NCT06127823" in d.get("trace_reply_c", "")
+            and "NCT02059408" not in d.get("trace_reply_c", "").split('**Trials with "Primary"')[0]
+            and '**Trials with "Primary"' in d.get("trace_reply_c", "")):
+        bad.append(f"trace {TRACE_ID} narrative no longer matches the records")
+    return bad
+
+
 def lookup(data: Any, path: str) -> Any:
-    """Follow a dotted path; raise KeyError naming the first missing segment."""
+    """Follow a dotted path; raise KeyError when a segment is missing or the value is null."""
     cur = data
     for part in path.split("."):
         if not isinstance(cur, dict) or part not in cur:
@@ -100,6 +188,10 @@ def lookup(data: Any, path: str) -> Any:
 def fill(template: str, results: dict[str, Any]) -> str:
     """Replace every placeholder; raise ValueError listing every one that cannot be filled."""
     mapping = build_mapping()
+    try:
+        data = {**results, "derived": derived(results)}
+    except KeyError as exc:
+        raise ValueError(f"eval_results.json is missing {exc} needed for derived values") from None
     errors: list[str] = []
 
     def sub(match: re.Match[str]) -> str:
@@ -109,14 +201,14 @@ def fill(template: str, results: dict[str, Any]) -> str:
             return match.group(0)
         path, fmt = mapping[name]
         try:
-            return fmt(lookup(results, path))
+            return fmt(lookup(data, path))
         except KeyError:
             errors.append(f"{name}: eval_results.json has no value at '{path}'")
         except (TypeError, ValueError) as exc:
             errors.append(f"{name}: value at '{path}' is not usable ({exc})")
         return match.group(0)
 
-    out = PLACEHOLDER.sub(sub, template)
+    out = PLACEHOLDER.sub(sub, LEADING_COMMENT.sub("", template, count=1))
     if errors:
         raise ValueError("unfilled placeholders:\n  " + "\n  ".join(sorted(set(errors))))
     if "{{" in out or "}}" in out:
@@ -124,23 +216,113 @@ def fill(template: str, results: dict[str, Any]) -> str:
     return out
 
 
+def _numeric_leaves(x: Any, skip: tuple[str, ...] = ("records",)) -> list[float]:
+    out: list[float] = []
+    if isinstance(x, bool):
+        return out
+    if isinstance(x, (int, float)):
+        return [float(x)]
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if k not in skip:
+                out += _numeric_leaves(v, skip)
+    if isinstance(x, list):
+        for v in x:
+            out += _numeric_leaves(v, skip)
+    return out
+
+
+def allowed_values(results: dict[str, Any]) -> list[float]:
+    """Every number a document may quote: meta and summary values, plus the derived values."""
+    vals = _numeric_leaves({k: v for k, v in results.items() if k != "records"})
+    for v in derived(results).values():
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            vals.append(float(v))
+    return vals
+
+
+_STRIP = [
+    re.compile(r"<!--.*?-->", re.DOTALL),  # HTML comments
+    re.compile(r"```.*?```", re.DOTALL),  # fenced blocks: quoted model replies, commands
+    re.compile(r"`[^`\n]*`"),  # inline code: ids, file names, keys
+    re.compile(r"\]\([^)]*\)"),  # link targets
+    re.compile(r"https?://\S+"),
+    re.compile(r"\[\d+(?:\]\[\d+)*\]"),  # [n] citation markers in prose
+    re.compile(r"\bNCT\d+\b"),
+    re.compile(r"arXiv:\S+"),  # paper identifiers
+    re.compile(r"^#+ .*$", re.MULTILINE),  # headings
+]
+_NUMBER = re.compile(r"(?<![\w.])\$?(\d[\d,]*(?:\.\d+)?)(%|x\b| ms\b| s\b)?")
+
+
+def _matches(text_num: str, suffix: str | None, values: list[float]) -> bool:
+    x = float(text_num.replace(",", ""))
+    d = len(text_num.split(".")[1]) if "." in text_num else 0
+    for v in values:
+        for cand in ((v * 100,) if suffix == "%" else (v,)):
+            if round(cand, d) == x or (d == 0 and round(cand) == x):
+                return True
+    return False
+
+
+def check_numbers(text: str, results: dict[str, Any], where: str) -> list[str]:
+    """Return one message per number in text that no eval_results.json value (or derived value) explains."""
+    for pat in _STRIP:
+        text = pat.sub(" ", text)
+    values = allowed_values(results)
+    bad = []
+    for m in _NUMBER.finditer(text):
+        num, suffix = m.group(1), m.group(2)
+        if (num in LABEL_NUMBERS and not suffix) or _matches(num, suffix, values):
+            continue
+        line = text[: m.start()].count("\n") + 1
+        bad.append(f"{where}: '{m.group(0).strip()}' (near stripped line {line}) is not in eval_results.json")
+    return bad
+
+
+def readme_results(readme: str) -> str:
+    """The README's '## Results' section, up to the next '## ' heading."""
+    m = re.search(r"^## Results.*?(?=^## |\Z)", readme, re.MULTILINE | re.DOTALL)
+    if not m:
+        raise ValueError("README.md has no '## Results' section")
+    return m.group(0)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--results", type=Path, default=ROOT / "reports/eval_results.json")
-    ap.add_argument("--template", type=Path, default=ROOT / "docs/x_article.md")
-    ap.add_argument("--out", type=Path, default=ROOT / "reports/x_article.md")
+    ap.add_argument("--template", type=Path, default=ROOT / "docs/x_article.template.md")
+    ap.add_argument("--out", type=Path, default=ROOT / "docs/x_article.md")
+    ap.add_argument("--readme", type=Path, default=ROOT / "README.md")
+    ap.add_argument("--check", action="store_true", help="only check the article and README numbers")
     args = ap.parse_args(argv)
     if not args.results.exists():
         print(f"error: {args.results} not found; run make eval first", file=sys.stderr)
         return 2
-    try:
-        text = fill(args.template.read_text(), json.loads(args.results.read_text()))
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+    results = json.loads(args.results.read_text())
+    if not args.check:
+        try:
+            text = fill(args.template.read_text(), results)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text)
+        print(f"wrote {args.out}")
+    article = args.out.read_text()
+    problems = check_claims(results)
+    if PLACEHOLDER.search(article):
+        problems.append(f"{args.out}: unfilled placeholder {PLACEHOLDER.search(article).group(0)}")
+    problems += check_numbers(article, results, str(args.out.name))
+    if args.readme.exists():
+        try:
+            problems += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
+        except ValueError as exc:
+            problems.append(str(exc))
+    if problems:
+        print("error: numbers not traceable to eval_results.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(text)
-    print(f"wrote {args.out}")
+    print("number check: every number traces to eval_results.json")
     return 0
 
 

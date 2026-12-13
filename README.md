@@ -6,9 +6,23 @@ TrialGraph answers questions about ClinicalTrials.gov protocols from a knowledge
 [`Parexel/clinical-trials-qa`](https://huggingface.co/datasets/Parexel/clinical-trials-qa) against vector RAG
 baselines that read the same protocol text and use the same LLM.
 
-Status: Phase 0 (runtime and dataset verification) and Phase 1 (schema and tier_a ingestion) are done.
-Retrieval, baselines, `make eval`, and the UI arrive in Phase 2. The full plan is in
-[`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
+Status: runtime and dataset verification, schema and tier_a ingestion, retrieval, the vector baselines,
+`make eval`, and the API and web UI (`make ui`) are on main. The full plan is in [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
+
+## Results
+
+The tier_a split has 347 questions over 13 trials. Every system uses the same LLM (`anthropic/claude-sonnet-4-6`, temperature 0.0) and the same grader. The numbers come from `reports/eval_results.json`, written by `make eval`. [`reports/eval_summary.md`](reports/eval_summary.md) has the details and [`docs/x_article.md`](docs/x_article.md) the write-up.
+
+| System | Accuracy | Evidence Synthesis | Cross-Comparison | Subset Reasoning | Multi-Hop | Avg tokens | Cost / question | p50 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline A (dense top-10) | 8.1% | 5.2% | 12.2% | 0.0% | 6.2% | 981 | $0.00775 | 5140 ms |
+| Baseline B (hybrid RRF, token-matched) | 16.4% | 24.0% | 18.2% | 0.0% | 6.2% | 1637 | $0.01122 | 6938 ms |
+| TrialGraph | **89.6%** | 81.2% | 90.1% | 100.0% | 100.0% | 1649 | $0.01172 | 15912 ms |
+| Reference C (full corpus in context, ceiling) | 82.1% | 86.5% | 81.8% | 74.1% | 87.5% | 25987 | $0.01553 | 8977 ms |
+
+- Baseline B reads as many tokens as TrialGraph. Reference C puts the whole corpus in every prompt, so its prompt grows with each trial added.
+- TrialGraph loses Evidence Synthesis to Reference C and has the slowest p50 latency.
+- `python scripts/fill_article.py --check` fails if a number in this section or in the article is not in `eval_results.json`, or if a data-dependent sentence in the article no longer holds. It checks that each number exists in the results. It does not check which cell a number sits in.
 
 ## Quick start
 
