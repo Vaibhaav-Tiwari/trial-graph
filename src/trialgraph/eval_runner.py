@@ -34,6 +34,32 @@ LABELS = {"dense": "Baseline A: dense top-10", "hybrid": "Baseline B: hybrid RRF
 COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a"}
 
 
+# Checked 2026-12-13 against https://platform.claude.com/docs/en/about-claude/pricing
+# ("Claude Sonnet 4.6 | $3 / MTok | ... | $15 / MTok"); litellm's table, which prices each call, agrees.
+PRICE_SOURCE = "litellm model_cost; matches platform.claude.com/docs/en/about-claude/pricing on 2026-12-13"
+
+
+def llm_prices(model: str) -> dict[str, Any]:
+    import litellm
+
+    entry = litellm.model_cost.get(model.split("/", 1)[-1], {})
+
+    def per_mtok(key: str) -> float | None:
+        return round(entry[key] * 1e6, 6) if entry.get(key) is not None else None
+
+    return {"input": per_mtok("input_cost_per_token"), "output": per_mtok("output_cost_per_token"),
+            "source": PRICE_SOURCE}
+
+
+def embedding_info() -> dict[str, Any]:
+    from importlib.metadata import version
+
+    from trialgraph.vector_rag import EMBED_MODEL
+
+    return {"name": EMBED_MODEL, "library": f"fastembed {version('fastembed')}", "dims": 384,
+            "used_by": ["dense", "hybrid"]}
+
+
 def protocol_lines(settings: Settings, nct_ids: list[str]) -> dict[str, set[str]]:
     """NCT id -> every content line of its current document and of each stored protocol version."""
     from trialgraph.ingest import build_document
@@ -109,6 +135,11 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _price(meta: dict[str, Any], key: str) -> str:
+    v = (meta.get("llm_price_per_mtok_usd") or {}).get(key)
+    return "n/a" if v is None else f"{v:g}"
+
+
 def _temperature(meta: dict[str, Any]) -> str:
     t = meta.get("llm_temperature")
     if t is None:
@@ -164,8 +195,11 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any]) ->
           "reached generation)."
           + (f" Measured: TrialGraph {tg_tokens:.0f}, Baseline B {hy_tokens:.0f} "
              f"({(hy_tokens / tg_tokens - 1):+.1%})." if tg_tokens and hy_tokens else ""),
-          ("- Dense embeddings: local `BAAI/bge-small-en-v1.5` (fastembed). Query-time cost is LLM tokens only, priced "
-          "from litellm's table."),
+          (f"- LLM prices: ${_price(meta, 'input')} / Mtok input, ${_price(meta, 'output')} / Mtok output "
+           "(litellm's table; matches Anthropic's published pricing page on 2026-12-13)."),
+          ("- Dense embeddings: local `BAAI/bge-small-en-v1.5` (fastembed), the only embedding model in the run, used "
+           "by both baselines. TrialGraph's PPR seeding uses synonym matching and makes no embedding call. "
+           "Query-time cost is LLM tokens only."),
           ("- Citation grounding: share of non-abstained answers that cite at least one `[n]`, where every cited item "
           "exists and its text is verbatim lines of that trial's protocol (current record or a stored version)."),
           (f"- Questions ran with concurrency {meta['concurrency']}; latency is wall time per question and includes "
@@ -276,6 +310,11 @@ async def run(args: argparse.Namespace) -> int:
         from trialgraph.llm import LiteLLM
 
         llm = LiteLLM(settings)
+        if llm.temperature != 0.0 and not args.allow_default_temperature:
+            raise SystemExit(
+                f"{llm.model} does not accept temperature 0, so this would not be the official run. "
+                "Set LLM_MODEL to a model that accepts it (claude-sonnet-4-6) or pass --allow-default-temperature."
+            )
     items: list[QAItem] = []
     for split in args.split.split(","):
         items.extend(load_qa(split, settings))
@@ -312,6 +351,9 @@ async def run(args: argparse.Namespace) -> int:
     meta: dict[str, Any] = {"split": args.split, "questions": len(items), "concurrency": args.concurrency,
                             "llm_model": llm.model if llm else None,
                             "llm_temperature": getattr(llm, "temperature", None) if llm else None,
+                            "llm_price_per_mtok_usd": llm_prices(llm.model) if llm else None,
+                            "embedding_model": embedding_info(),
+                            "selfgraph_seeds": "synonyms (no embedder configured; PPR seeding makes no embedding call)",
                             "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}
     systems = [s for s in args.systems.split(",") if s]
 
@@ -409,6 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--systems", default="dense,hybrid,trialgraph")
     p.add_argument("--retrieval-only", action="store_true", help="no LLM calls; print token/latency figures")
+    p.add_argument("--allow-default-temperature", action="store_true",
+                   help="run with a model that rejects temperature 0 (not an official run)")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
     return asyncio.run(run(p.parse_args(argv)))
 
