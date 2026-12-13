@@ -353,6 +353,7 @@ class TrialGraphQA:
             retrieved_tokens=tokens,
             latency_ms=(time.perf_counter() - start) * 1000,
             cost_usd=reply.cost_usd,
+            trials_in_context=sorted({it.citation.nct_id for it in numbered.values() if it.citation.nct_id}),
         )
         facts = context.split("\nRetrieved protocol evidence")[0]
         return GraphRun(ans, context=context, items={k: v.citation for k, v in numbered.items()},
