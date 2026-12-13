@@ -1,0 +1,1534 @@
+{
+ "derivedSection": {
+  "miscInfoModule": {
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2015-12-28",
+     "filename": "Prot_SAP_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": true,
+     "label": "Study Protocol and Statistical Analysis Plan",
+     "size": 788306,
+     "typeAbbrev": "Prot_SAP",
+     "uploadDate": "2025-09-26T16:56"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.",
+     "interventionNames": [
+      "Device: Lumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber"
+     ],
+     "label": "Stone breaking",
+     "type": "EXPERIMENTAL"
+    },
+    {
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.",
+     "interventionNames": [
+      "Device: Lumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber"
+     ],
+     "label": "Stone dusting",
+     "type": "EXPERIMENTAL"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Stone breaking",
+      "Stone dusting"
+     ],
+     "description": "The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "name": "Lumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber",
+     "type": "DEVICE"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Stone Clearance"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "New York",
+     "country": "United States",
+     "facility": "New York Methodist Hospital",
+     "geoPoint": {
+      "lat": 40.71427,
+      "lon": -74.00597
+     },
+     "state": "New York",
+     "zip": "11215"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "Boston Scientific Corporation",
+     "name": "Clayton Miller",
+     "role": "STUDY_DIRECTOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "Twenty (20) subjects presenting with a renal stone and candidates for FURS (flexible ureteroscopic renal surgery) will undergo a single FURS procedure for a kidney stone as part of the study, using the study device. These subjects will be randomized into stone breaking treatment or stone dusting.",
+   "detailedDescription": "This is a randomized, two-arm, prospective, single center study. Subjects will undergo a single flexible ureteroscopic renal surgery (FURS) procedure for a kidney stone as part of this study, using the study device, and will be treated as randomized to either stone breaking treatment or stone dusting treatment. Follow up visits are scheduled for the day of release from the hospital and at 1 month post procedure. Additional treatment sessions, if required, will be at the discretion of the investigator, as part of the site standard of practice. Additional treatment sessions will not be included in this study."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "RANDOMIZED",
+    "interventionModel": "PARALLEL",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 20,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "NA"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\n1. Subject will be older than 18 years of age\n2. Subject was diagnosed with renal calculi meeting the following criteria:\n\n   * Largest stone measures no more than 2cm on a single diameter and is no less than 0.8cm as defined by X-ray or CT.\n   * Accumulative stone burden (addition of all stone diameters) is no more than 2.5cm.\n3. Subject is a candidate for FURS procedure\n4. Subject is willing and has signed the Informed Consent Form\n\nExclusion Criteria:\n\n1. Subject has undergone a previous treatment for stones in the same kidney\n2. Subject requires another, concomitant procedure, other than FURS, to be performed during this treatment session.\n3. Female subject is pregnant\n4. Concomitant anticoagulant medication that cannot be suspended during surgery",
+   "healthyVolunteers": false,
+   "minimumAge": "18 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "briefTitle": "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings",
+   "nctId": "NCT02683993",
+   "officialTitle": "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings",
+   "orgStudyIdInfo": {
+    "id": "LUM-SBU-VP-15-01"
+   },
+   "organization": {
+    "class": "INDUSTRY",
+    "fullName": "Boston Scientific Corporation"
+   }
+  },
+  "ipdSharingStatementModule": {
+   "ipdSharing": "NO"
+  },
+  "outcomesModule": {
+   "primaryOutcomes": [
+    {
+     "description": "stone clearance will be confirmed by CT or X-Ray at 1 month follow up.",
+     "measure": "Stone Clearance",
+     "timeFrame": "Stone clearance based on 1 month follow-up imaging data"
+    },
+    {
+     "description": "Post-procedure catheterization by group",
+     "measure": "Post-procedure Catheterization",
+     "timeFrame": "Post-procedure through hospital discharge; typically discharge occurs on the same day or 1 day post procedure"
+    },
+    {
+     "description": "Duration (in minutes) of the procedure as an indicator for treatment efficiency.",
+     "measure": "Procedure Time",
+     "timeFrame": "during the procedure"
+    },
+    {
+     "description": "The need of the surgeon to use baskets, forceps or saline flushing to achieve complete stone clearance. This outcome can influence both procedure time and further complication.",
+     "measure": "Usage of Alternative Stone Extracting Devices",
+     "timeFrame": "as measured during the procedure"
+    },
+    {
+     "description": "Hospital duration was measured to evaluate treatment efficiency",
+     "measure": "Hospital Stay",
+     "timeFrame": "Procedure through hospital discharge"
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "Number of participants with complications that occur during the procedure.",
+     "measure": "Number of Participants With Intraoperative Complications",
+     "timeFrame": "Intraoperative"
+    },
+    {
+     "description": "Visibility during procedure by group, rating categories: Poor, Fair, Good, Very Good or Excellent",
+     "measure": "Visibility During Procedure",
+     "timeFrame": "Intraprocedural"
+    },
+    {
+     "description": "Occurrence of retropulsion by group",
+     "measure": "Number of Participants With Occurrence of Retropulsion",
+     "timeFrame": "Intraoperative"
+    },
+    {
+     "description": "Performance rating of ability to reach stone fragments by group",
+     "measure": "Ability to Reach Stone Fragments",
+     "timeFrame": "Intraoperative"
+    },
+    {
+     "description": "Damage to scope or fiber by group",
+     "measure": "Damage to Scope or Fiber",
+     "timeFrame": "Intraoperative"
+    },
+    {
+     "description": "Fiber transmission (preserving energy transmission during lasing) by group",
+     "measure": "Fiber Transmission",
+     "timeFrame": "Intraoperative"
+    }
+   ]
+  },
+  "oversightModule": {
+   "oversightHasDmc": false
+  },
+  "sponsorCollaboratorsModule": {
+   "collaborators": [
+    {
+     "class": "INDUSTRY",
+     "name": "Lumenis Be Ltd."
+    }
+   ],
+   "leadSponsor": {
+    "class": "INDUSTRY",
+    "name": "Boston Scientific Corporation"
+   },
+   "responsibleParty": {
+    "type": "SPONSOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2017-01-31",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2026-01-14",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2025-12-19",
+   "overallStatus": "COMPLETED",
+   "primaryCompletionDateStruct": {
+    "date": "2017-01-31",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2025-11-10",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2025-09-30",
+   "resultsFirstSubmitQcDate": "2025-10-23",
+   "startDateStruct": {
+    "date": "2016-02",
+    "type": "ACTUAL"
+   },
+   "statusVerifiedDate": "2025-12",
+   "studyFirstPostDateStruct": {
+    "date": "2016-02-17",
+    "type": "ESTIMATED"
+   },
+   "studyFirstSubmitDate": "2016-01-28",
+   "studyFirstSubmitQcDate": "2016-02-11"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "description": "Adverse event information was collected via assessments at follow-up visits.",
+   "eventGroups": [
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 10,
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "id": "EG000",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 10,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 10,
+     "title": "Stone Breaking"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 10,
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "id": "EG001",
+     "otherNumAffected": 1,
+     "otherNumAtRisk": 10,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 10,
+     "title": "Stone Dusting"
+    }
+   ],
+   "frequencyThreshold": "0",
+   "otherEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "Occasional hematuria",
+     "organSystem": "Renal and urinary disorders",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 10,
+       "numEvents": 0
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 10,
+       "numEvents": 1
+      }
+     ],
+     "term": "Bleeding"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "minimal discomfort",
+     "organSystem": "General disorders",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 10,
+       "numEvents": 0
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 10,
+       "numEvents": 1
+      }
+     ],
+     "term": "Other"
+    }
+   ],
+   "timeFrame": "Intra-operative to 1 month post-procedure"
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "10"
+      },
+      {
+       "groupId": "BG001",
+       "value": "10"
+      },
+      {
+       "groupId": "BG002",
+       "value": "20"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "id": "BG000",
+     "title": "Stone Breaking"
+    },
+    {
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "id": "BG001",
+     "title": "Stone Dusting"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG002",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "spread": "11.2",
+           "value": "62.2"
+          },
+          {
+           "groupId": "BG001",
+           "spread": "15.4",
+           "value": "60.9"
+          },
+          {
+           "groupId": "BG002",
+           "spread": "13.2",
+           "value": "61.6"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "10"
+          },
+          {
+           "groupId": "BG001",
+           "value": "10"
+          },
+          {
+           "groupId": "BG002",
+           "value": "20"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "dispersionType": "STANDARD_DEVIATION",
+     "paramType": "MEAN",
+     "title": "Age, Continuous",
+     "unitOfMeasure": "years"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "2"
+          },
+          {
+           "groupId": "BG001",
+           "value": "5"
+          },
+          {
+           "groupId": "BG002",
+           "value": "7"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "8"
+          },
+          {
+           "groupId": "BG001",
+           "value": "5"
+          },
+          {
+           "groupId": "BG002",
+           "value": "13"
+          }
+         ],
+         "title": "Male"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "10"
+          },
+          {
+           "groupId": "BG001",
+           "value": "10"
+          },
+          {
+           "groupId": "BG002",
+           "value": "20"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "Race and Ethnicity were not collected from any participant.",
+     "title": "Race and Ethnicity Not Collected",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "10"
+          },
+          {
+           "groupId": "BG001",
+           "value": "10"
+          },
+          {
+           "groupId": "BG002",
+           "value": "20"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "10"
+          },
+          {
+           "groupId": "BG001",
+           "value": "10"
+          },
+          {
+           "groupId": "BG002",
+           "value": "20"
+          }
+         ],
+         "units": "Participants"
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "NUMBER",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "participants"
+    }
+   ]
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": false,
+    "restrictiveAgreement": false
+   },
+   "pointOfContact": {
+    "email": "teri.bird@bsci.com",
+    "organization": "Boston Scientific",
+    "phone": "6123221189",
+    "title": "Teri Bird"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "6"
+          },
+          {
+           "groupId": "OG001",
+           "value": "6"
+          }
+         ],
+         "title": "Complete clearance"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          },
+          {
+           "groupId": "OG001",
+           "value": "4"
+          }
+         ],
+         "title": "Evidence of fragments not requiring intervention"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Evidence of fragments requiring an additional intervention"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "stone clearance will be confirmed by CT or X-Ray at 1 month follow up.",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Stone clearance based on 1 month follow-up imaging data",
+     "title": "Stone Clearance",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "9"
+          },
+          {
+           "groupId": "OG001",
+           "value": "9"
+          }
+         ],
+         "title": "Ureteric catheter not placed at the end of procedure"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Ureteric catheter placed at the end of procedure and not removed at hospital discharge"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "title": "Ureteric catheter placed at the end of procedure; removal at hospital discharge unknown"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Post-procedure catheterization by group",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Post-procedure through hospital discharge; typically discharge occurs on the same day or 1 day post procedure",
+     "title": "Post-procedure Catheterization",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "24.8",
+           "value": "46.3"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "16.5",
+           "value": "36.1"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Duration (in minutes) of the procedure as an indicator for treatment efficiency.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "during the procedure",
+     "title": "Procedure Time",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Minutes"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "title": "Any alternate stone extracting devices used"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "10"
+          },
+          {
+           "groupId": "OG001",
+           "value": "9"
+          }
+         ],
+         "title": "No alternate stone extracting devices used"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "The need of the surgeon to use baskets, forceps or saline flushing to achieve complete stone clearance. This outcome can influence both procedure time and further complication.",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "as measured during the procedure",
+     "title": "Usage of Alternative Stone Extracting Devices",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "10"
+          },
+          {
+           "groupId": "OG001",
+           "value": "8"
+          }
+         ],
+         "title": "Same day hospital discharge"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "2"
+          }
+         ],
+         "title": "Next day hospital discharge"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Hospital duration was measured to evaluate treatment efficiency",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Procedure through hospital discharge",
+     "title": "Hospital Stay",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Number of participants with complications that occur during the procedure.",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Intraoperative",
+     "title": "Number of Participants With Intraoperative Complications",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Poor"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Fair"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "title": "Good"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "7"
+          },
+          {
+           "groupId": "OG001",
+           "value": "6"
+          }
+         ],
+         "title": "Very Good"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          },
+          {
+           "groupId": "OG001",
+           "value": "3"
+          }
+         ],
+         "title": "Excellent"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Visibility during procedure by group, rating categories: Poor, Fair, Good, Very Good or Excellent",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Intraprocedural",
+     "title": "Visibility During Procedure",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "8"
+          },
+          {
+           "groupId": "OG001",
+           "value": "10"
+          }
+         ],
+         "title": "Did not occur"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "2"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Occurred several times but could be controlled"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Occurred several times and was difficult to control"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Stone lost to retropulsion"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Occurrence of retropulsion by group",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Intraoperative",
+     "title": "Number of Participants With Occurrence of Retropulsion",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "6"
+          },
+          {
+           "groupId": "OG001",
+           "value": "9"
+          }
+         ],
+         "title": "Easily performed"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "4"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "title": "Performed well"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Performed with difficulty"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Impossible to perform"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Performance rating of ability to reach stone fragments by group",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Intraoperative",
+     "title": "Ability to Reach Stone Fragments",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Yes"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "10"
+          },
+          {
+           "groupId": "OG001",
+           "value": "10"
+          }
+         ],
+         "title": "No"
+        }
+       ],
+       "title": "Scope damage"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Yes"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "10"
+          },
+          {
+           "groupId": "OG001",
+           "value": "10"
+          }
+         ],
+         "title": "No"
+        }
+       ],
+       "title": "Fiber damage"
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Damage to scope or fiber by group",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Intraoperative",
+     "title": "Damage to Scope or Fiber",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "8"
+          },
+          {
+           "groupId": "OG001",
+           "value": "9"
+          }
+         ],
+         "title": "Easily performed"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "2"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "title": "Performed well"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Performed with difficulty"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Impossible to perform"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        },
+        {
+         "groupId": "OG001",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Fiber transmission (preserving energy transmission during lasing) by group",
+     "groups": [
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG000",
+       "title": "Stone Breaking"
+      },
+      {
+       "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+       "id": "OG001",
+       "title": "Stone Dusting"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Intraoperative",
+     "title": "Fiber Transmission",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with low frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "id": "FG000",
+     "title": "Stone Breaking"
+    },
+    {
+     "description": "Lithotripsy will be performed using the Lumenis Pulse 120H holmium laser system with high frequency parameters.\n\nLumenis Pulse 120H holmium laser system and 200 DFL ball tip fiber: The Lumenis Pulse P120H will be utilized in high and low frequencies according to subjects group allocation.",
+     "id": "FG001",
+     "title": "Stone Dusting"
+    }
+   ],
+   "periods": [
+    {
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "10"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "10"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "10"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "10"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "0"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "0"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ]
+  }
+ }
+}

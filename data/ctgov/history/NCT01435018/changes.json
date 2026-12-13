@@ -1,0 +1,393 @@
+{
+ "changes": [
+  {
+   "version": 0,
+   "date": "2011-09-14",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [],
+   "lastUpdateSubmitQcDate": "2011-09-14"
+  },
+  {
+   "version": 1,
+   "date": "2012-05-30",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2012-05-30"
+  },
+  {
+   "version": 2,
+   "date": "2012-12-04",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2012-12-04"
+  },
+  {
+   "version": 3,
+   "date": "2013-07-25",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2013-07-25"
+  },
+  {
+   "version": 4,
+   "date": "2014-04-29",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Oversight",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2014-04-29"
+  },
+  {
+   "version": 5,
+   "date": "2015-02-10",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2015-02-10"
+  },
+  {
+   "version": 6,
+   "date": "2015-07-06",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Arms and Interventions"
+   ],
+   "lastUpdateSubmitQcDate": "2015-07-06"
+  },
+  {
+   "version": 7,
+   "date": "2016-01-29",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2016-01-29"
+  },
+  {
+   "version": 8,
+   "date": "2016-07-06",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2016-07-06"
+  },
+  {
+   "version": 9,
+   "date": "2016-09-20",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2016-09-20"
+  },
+  {
+   "version": 10,
+   "date": "2017-10-17",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2017-10-17"
+  },
+  {
+   "version": 11,
+   "date": "2018-06-05",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Design",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2018-06-05"
+  },
+  {
+   "version": 12,
+   "date": "2018-09-25",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2018-09-25"
+  },
+  {
+   "version": 13,
+   "date": "2018-10-16",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2018-10-16"
+  },
+  {
+   "version": 14,
+   "date": "2019-01-25",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Document Section"
+   ],
+   "lastUpdateSubmitQcDate": "2019-01-25"
+  },
+  {
+   "version": 15,
+   "date": "2019-02-11",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2019-02-11"
+  },
+  {
+   "version": 16,
+   "date": "2019-03-13",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Identification",
+    "Study Status",
+    "Sponsor/Collaborators",
+    "Study Description",
+    "Arms and Interventions",
+    "Outcome Measures",
+    "Eligibility",
+    "Contacts/Locations",
+    "References",
+    "Document Section",
+    "Participant Flow",
+    "Baseline Characteristics",
+    "Outcome Measures (Results)",
+    "Adverse Events",
+    "More Information"
+   ],
+   "lastUpdateSubmitQcDate": "2019-03-13"
+  },
+  {
+   "version": 17,
+   "date": "2019-05-08",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Outcome Measures",
+    "Outcome Measures (Results)"
+   ],
+   "lastUpdateSubmitQcDate": "2019-05-08"
+  },
+  {
+   "version": 18,
+   "date": "2019-05-21",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Eligibility",
+    "References"
+   ],
+   "lastUpdateSubmitQcDate": "2019-05-21"
+  },
+  {
+   "version": 19,
+   "date": "2020-10-05",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Description",
+    "Arms and Interventions",
+    "Outcome Measures",
+    "Eligibility",
+    "References",
+    "Participant Flow",
+    "Baseline Characteristics",
+    "Outcome Measures (Results)",
+    "Adverse Events"
+   ],
+   "lastUpdateSubmitQcDate": "2020-10-05"
+  },
+  {
+   "version": 20,
+   "date": "2020-11-05",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Outcome Measures",
+    "Outcome Measures (Results)"
+   ],
+   "lastUpdateSubmitQcDate": "2020-11-05"
+  },
+  {
+   "version": 21,
+   "date": "2021-09-24",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Outcome Measures",
+    "Outcome Measures (Results)"
+   ],
+   "lastUpdateSubmitQcDate": "2021-09-24"
+  }
+ ],
+ "originalData": {
+  "primaryOutcomes": [
+   {
+    "measure": "Lack of clinical efficacy",
+    "description": "Clinical efficacy is defined as Kaposi&#x27;s Sarcoma (KS) progression, death by week 48, entry into an additional step prior to week 48, or loss to follow-up.",
+    "timeFrame": "48 weeks"
+   }
+  ],
+  "secondaryOutcomes": [
+   {
+    "measure": "Death by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "KS progression by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "AIDS-defining event by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "HIV-1 RNA virologic failure by week 48",
+    "description": "Virologic failure is defined as two successive measurements of plasma HIV-1 RNA \u22651000 copies&#x2F;mL at week 12 to week 24 or RNA \u2265400 copies&#x2F;mL at week 24 or later.",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "Kaposi&#x27;s Sarcoma-Immune Reconstitution Inflammatory Syndrome (KS-IRIS) by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "KS tumor response by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "Duration of KS tumor response",
+    "timeFrame": "Throughout the study (7 years)"
+   },
+   {
+    "measure": "KS progression, death, or AIDS defining event by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "KS progression, death, AIDS defining event, or virologic failure by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "KS progression, death, AIDS defining event, virologic failure, or KS-IRIS by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "Time to KS progression or death",
+    "timeFrame": "Throughout the study (7 years)"
+   },
+   {
+    "measure": "Time to death",
+    "timeFrame": "Throughout the study (7 years)"
+   },
+   {
+    "measure": "Change in KS treatment by week 48",
+    "timeFrame": "48 weeks"
+   },
+   {
+    "measure": "Chemotherapy-related toxicities and Adverse Events (AEs) (e.g., Peripheral Neuropathy (PN))",
+    "timeFrame": "Throughout the study (7 years)"
+   },
+   {
+    "measure": "Changes in CD4+ lymphocyte cell count",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   },
+   {
+    "measure": "Adherence to therapy",
+    "timeFrame": "Weeks 3, 6, 9, 12, 15, 18, 21, 24"
+   },
+   {
+    "measure": "Plasma KS-associated herpesvirus (KSHV)",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   },
+   {
+    "measure": "Salivary KSHV",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   },
+   {
+    "measure": "Peripheral blood mononuclear cell (PBMC) KSHV",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   },
+   {
+    "measure": "Presence of oral KS",
+    "timeFrame": "Throughout the study (7 years)"
+   },
+   {
+    "measure": "RNA levels for KSHV genes",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   },
+   {
+    "measure": "Peripheral neuropathy (PN)",
+    "timeFrame": "Througout the study (7 years)"
+   },
+   {
+    "measure": "Symptomatic peripheral neuropathy (SPN)",
+    "timeFrame": "Throughout the study (7 years)"
+   },
+   {
+    "measure": "Immunohistochemical evaluations of viral and cellular gene expression",
+    "timeFrame": "baseline, 24-48 hours after 2nd chemo-therapy cycle begins"
+   },
+   {
+    "measure": "Quality of life measures",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   },
+   {
+    "measure": "Cellular and humoral markers of immune function and activation",
+    "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+   }
+  ],
+  "enrollmentInfo": {
+   "count": 706,
+   "type": "ESTIMATED"
+  },
+  "orgFullNameSame": true,
+  "responsiblePartySame": true,
+  "leadSponsorSame": true
+ },
+ "lastUpdateVersions": {
+  "outcomes": 21,
+  "primaryOutcomes": 16,
+  "secondaryOutcomes": 21,
+  "otherOutcomes": 21,
+  "enrollmentInfo": 11
+ },
+ "outcomesUpdateCount": 5
+}

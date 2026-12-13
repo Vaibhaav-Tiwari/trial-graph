@@ -1,0 +1,58 @@
+{
+ "changes": [
+  {
+   "version": 0,
+   "date": "2012-05-17",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [],
+   "lastUpdateSubmitQcDate": "2012-05-17"
+  },
+  {
+   "version": 1,
+   "date": "2013-01-23",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2013-01-23"
+  }
+ ],
+ "originalData": {
+  "primaryOutcomes": [
+   {
+    "measure": "recurrent wheezing",
+    "timeFrame": "up to 12 months adjusted age"
+   }
+  ],
+  "secondaryOutcomes": [
+   {
+    "measure": "Allergic Sensitization",
+    "description": "Measured using the Phadiatop Infant assay",
+    "timeFrame": "Measured at the 12 month adjusted age visit"
+   },
+   {
+    "measure": "Bone Density",
+    "description": "Measured by bone speed of sound (ultrasound)",
+    "timeFrame": "Measured at the 12 month adjusted age visit"
+   }
+  ],
+  "enrollmentInfo": {
+   "count": 300,
+   "type": "ESTIMATED"
+  },
+  "enrollmentCountSame": true,
+  "orgFullNameSame": true,
+  "responsiblePartySame": true,
+  "leadSponsorSame": true
+ },
+ "lastUpdateVersions": {
+  "outcomes": 9,
+  "primaryOutcomes": 9,
+  "secondaryOutcomes": 9,
+  "enrollmentInfo": 6
+ },
+ "outcomesUpdateCount": 1
+}

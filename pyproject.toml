@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "trialgraph"
+version = "0.1.0"
+description = "Clinical trial protocol QA over a HydraDB + SelfGraph knowledge graph, benchmarked against vector RAG."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "selfgraph[llm]>=0.3.0,<0.4",
+    "datasets>=3.0",
+    "huggingface_hub>=0.25",
+    "pandas>=2.2",
+    "pyarrow>=15",
+    "httpx>=0.27",
+    "pydantic>=2.7",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/trialgraph"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs the running HydraDB container on 127.0.0.1:7687"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

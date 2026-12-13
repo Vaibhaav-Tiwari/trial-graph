@@ -1,0 +1,973 @@
+{
+ "derivedSection": {
+  "conditionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D050197",
+     "term": "Atherosclerosis"
+    },
+    {
+     "id": "D001161",
+     "term": "Arteriosclerosis"
+    },
+    {
+     "id": "D001157",
+     "term": "Arterial Occlusive Diseases"
+    },
+    {
+     "id": "D014652",
+     "term": "Vascular Diseases"
+    },
+    {
+     "id": "D002318",
+     "term": "Cardiovascular Diseases"
+    },
+    {
+     "id": "D016491",
+     "term": "Peripheral Vascular Diseases"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D058729",
+     "term": "Peripheral Arterial Disease"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2017-06-01",
+     "filename": "Prot_SAP_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": true,
+     "label": "Study Protocol and Statistical Analysis Plan",
+     "size": 505367,
+     "typeAbbrev": "Prot_SAP",
+     "uploadDate": "2023-06-27T12:24"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter",
+     "interventionNames": [
+      "Device: Lutonix"
+     ],
+     "label": "Lutonix Drug Coated Balloon",
+     "type": "ACTIVE_COMPARATOR"
+    },
+    {
+     "description": "IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter",
+     "interventionNames": [
+      "Device: IN.PACT"
+     ],
+     "label": "IN.PACT Drug Coated Balloon",
+     "type": "ACTIVE_COMPARATOR"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Lutonix Drug Coated Balloon"
+     ],
+     "description": "Drug Coated Balloons",
+     "name": "Lutonix",
+     "type": "DEVICE"
+    },
+    {
+     "armGroupLabels": [
+      "IN.PACT Drug Coated Balloon"
+     ],
+     "description": "Drug Coated Balloons",
+     "name": "IN.PACT",
+     "type": "DEVICE"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Peripheral Arterial Disease"
+   ],
+   "keywords": [
+    "peripheral arterial disease",
+    "drug coated balloon"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "Chicago",
+     "country": "United States",
+     "facility": "Advocate Illinois Masonic Medical Center",
+     "geoPoint": {
+      "lat": 41.85003,
+      "lon": -87.65005
+     },
+     "state": "Illinois",
+     "zip": "60657"
+    },
+    {
+     "city": "Downers Grove",
+     "country": "United States",
+     "facility": "Advocate Good Samaritan Hospital",
+     "geoPoint": {
+      "lat": 41.80892,
+      "lon": -88.01117
+     },
+     "state": "Illinois",
+     "zip": "60515"
+    },
+    {
+     "city": "Hazel Crest",
+     "country": "United States",
+     "facility": "Advocate South Suburban Hospital",
+     "geoPoint": {
+      "lat": 41.5717,
+      "lon": -87.69449
+     },
+     "state": "Illinois",
+     "zip": "60429"
+    },
+    {
+     "city": "Naperville",
+     "country": "United States",
+     "facility": "Edward Hospital",
+     "geoPoint": {
+      "lat": 41.78586,
+      "lon": -88.14729
+     },
+     "state": "Illinois",
+     "zip": "60540"
+    },
+    {
+     "city": "Oak Lawn",
+     "country": "United States",
+     "facility": "Advocate Christ Medical Center",
+     "geoPoint": {
+      "lat": 41.71087,
+      "lon": -87.75811
+     },
+     "state": "Illinois",
+     "zip": "60453"
+    },
+    {
+     "city": "Springfield",
+     "country": "United States",
+     "facility": "Prairie Education and Research Collaborative",
+     "geoPoint": {
+      "lat": 39.80172,
+      "lon": -89.64371
+     },
+     "state": "Illinois",
+     "zip": "62701"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "Wake Forest University Health Sciences",
+     "name": "Jaafer Golzar, MD",
+     "role": "PRINCIPAL_INVESTIGATOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "Investigators hypothesize in patients presenting with significant peripheral arterial disease with clinical indications for treatment with angioplasty, there will be a difference in 12 month patency between the subjects with Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter and IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter.",
+   "detailedDescription": "Investigators hypothesize in patients presenting with significant peripheral arterial disease with clinical indications for treatment with angioplasty, there will be a difference in the 12 month patency (defined as peak systolic velocity ratio \\<=2.4 at 12 month follow-up visit with no target lesion revascularization or target lesion bypass) between the subjects with Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter and IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter. Investigators will also assess and compare target lesion revascularization rates, safety profiles, adverse events, healthcare costs, and healthcare utilization."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "RANDOMIZED",
+    "interventionModel": "PARALLEL",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 35,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "NA"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\n1. Patient is willing and able to provide informed consent, willing and agrees to comply with regular follow up visits, testing, medication regimen compliance any another treatments deemed necessary for treatment of vascular disease.\n2. Male or non-pregnant female\n3. Age greater \\>=18 years of age\n4. Patients with moderate to severe claudication or ischemic rest pain as defined by Rutherford 2-4 class symptoms\n5. \\>=1 tibial run-off vessel at baseline\n6. Angiographic criteria\n\n   * \\>=70% stenosis (via visual angiographic estimate in the superficial femoral artery and/or popliteal arteries as appropriate)\n   * 4-7 mm vessel diameter\n   * \\<=15 cm for planned treatment segment length.\n   * Planned treatment segments are to no further proximal than 1 cm from the bifurcation of the common femoral artery and no further distal than the 1 cm above the tibioperoneal trunk.\n   * Lesions treated within the target vessel are either De Novo lesions or not previously stented restenotic segments of the superficial femoral artery and/or popliteal artery that are greater than 90 days from prior angioplasty procedure\n   * If the target vessel was previously stented the treated lesion must be at least 3 cm from the previously placed stent\n   * Lesion must be able to be treated with either drug coated balloon device based on the sizes specifications of both devices\n   * Successful, uncomplicated crossing must be possible within the treated lesion either with or without a crossing device\n   * Inflow artery must be free from significant occlusive disease (\\< 50%) as confirmed by visual estimation by angiography otherwise the inflow artery must be treated beforehand.\n   * At least 1 patent vessel outflow from the target vessel treated must be present by angiography\n\nExclusion Criteria:\n\n1. Unable to meet clinical criteria to have peripheral angioplasty and follow-up treatment (lab values and pregnancy test)\n2. Contra-indicated to either drug coated balloon\n3. \\< 18 years of age at time of consent and/or index procedure\n4. Pregnant or breastfeeding\n5. In-stent restenosis within the target lesion\n6. Previously stented target lesion/vessel.\n7. Target lesion/vessel previously treated with drug-coated balloon \\<12 months prior to randomization/enrollment.\n8. Perforated vessel as evidenced by extravasation of contrast media prior to consent or enrollment.\n9. Presence of other hemodynamically significant outflow lesions in the target limb requiring intervention \\<=30 days of consent or randomization.\n10. Presence of aneurysm in the target vessel.\n11. Major amputation in the target limb.\n12. Subjects who have undergone prior surgery of the superficial femoral artery/proximal popliteal artery in the target limb to treat atherosclerotic disease.\n13. Use of atherectomy, laser or other debulking devices in the target limb superficial femoral artery/proximal popliteal artery during the index procedure.\n14. Acute ischemia and/or acute thrombosis of the superficial femoral artery/proximal popliteal artery prior to consent or randomization.\n15. Known hypersensitivity or contraindication to contrast dye that, in the opinion of the local investigator, cannot be adequately pre-medicated.\n16. Known hypersensitivity/allergy to the investigational stent system or protocol related therapies.\n17. On dialysis or on an immunosuppressant therapy.\n18. Concomitant renal failure (including serum creatinine \\>2.0 mg/dL.)\n19. Occurrence of myocardial infarction or cerebrovascular accident \\<=6 months prior to consent.\n20. Platelet count \\<80,000 mm3 or \\>600,000 mm3 or history of bleeding diathesis.\n21. Unstable angina pectoris at the time of consent or randomization.\n22. Septicemia at the time of consent or randomization.\n23. Moderate to severely calcified lesions.",
+   "healthyVolunteers": false,
+   "minimumAge": "18 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "acronym": "HEROES-DCB",
+   "briefTitle": "Lutonix or Inpact for tHE tReatment Of fEmeropopliteal Stenosis - Drug Coated Balloon",
+   "nctId": "NCT02812966",
+   "officialTitle": "Lutonix or Inpact for tHE tReatment Of fEmeropopliteal Stenosis - Drug Coated Balloon",
+   "orgStudyIdInfo": {
+    "id": "C5000163"
+   },
+   "organization": {
+    "class": "OTHER",
+    "fullName": "Wake Forest University Health Sciences"
+   }
+  },
+  "ipdSharingStatementModule": {
+   "ipdSharing": "NO"
+  },
+  "outcomesModule": {
+   "primaryOutcomes": [
+    {
+     "description": "Peak systolic velocity ratio \\<=2.4 (by duplex ultrasound scanning) with no target lesion revascularization or target lesion bypass",
+     "measure": "Primary Patency (Peak Systolic Velocity Ratio<=2.4)",
+     "timeFrame": "12 months"
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "To examine, describe and compare/contrast within and between Drug Coated Balloon groups.\n\n1. Target lesion revascularization rate\n2. Safety event rate\n3. Healthcare utilization costs",
+     "measure": "Target Lesion Revascularization Rate",
+     "timeFrame": "12 months"
+    }
+   ]
+  },
+  "oversightModule": {
+   "oversightHasDmc": false
+  },
+  "sponsorCollaboratorsModule": {
+   "leadSponsor": {
+    "class": "OTHER",
+    "name": "Wake Forest University Health Sciences"
+   },
+   "responsibleParty": {
+    "type": "SPONSOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2019-12-02",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2024-10-08",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2024-10-02",
+   "overallStatus": "TERMINATED",
+   "primaryCompletionDateStruct": {
+    "date": "2019-12-02",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2024-07-30",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2023-07-12",
+   "resultsFirstSubmitQcDate": "2024-07-29",
+   "startDateStruct": {
+    "date": "2016-04"
+   },
+   "statusVerifiedDate": "2024-07",
+   "studyFirstPostDateStruct": {
+    "date": "2016-06-24",
+    "type": "ESTIMATED"
+   },
+   "studyFirstSubmitDate": "2016-06-21",
+   "studyFirstSubmitQcDate": "2016-06-22",
+   "whyStopped": "new FDA information regarding drug-coated balloons"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "description": "Participants asked when they came in if there was an adverse event",
+   "eventGroups": [
+    {
+     "deathsNumAffected": 1,
+     "deathsNumAtRisk": 18,
+     "description": "Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter\n\nLutonix: Drug Coated Balloons",
+     "id": "EG000",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 18,
+     "seriousNumAffected": 1,
+     "seriousNumAtRisk": 18,
+     "title": "Lutonix Drug Coated Balloon"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 17,
+     "description": "IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter\n\nIN.PACT: Drug Coated Balloons",
+     "id": "EG001",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 17,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 17,
+     "title": "IN.PACT Drug Coated Balloon"
+    }
+   ],
+   "frequencyThreshold": "0",
+   "seriousEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "Subject presented with neck pain, left arm weakness, and was diagnosed subdural hematoma attributed to a fall. Subject was hospitalized and underwent multiple surgeries. Subject developed seizures, pneumonia, and required mechanical ventilation.",
+     "organSystem": "Nervous system disorders",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 18,
+       "numEvents": 1
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 17,
+       "numEvents": 0
+      }
+     ],
+     "term": "subdural hematoma"
+    }
+   ],
+   "timeFrame": "In this study we will only be collecting Adverse Events (AEs) related to the procedure or device, unanticipated adverse device effects (UADE), and all Serious Adverse Events (SAEs) from the time of enrollment/randomization through study exit, up to 12 months."
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "18"
+      },
+      {
+       "groupId": "BG001",
+       "value": "17"
+      },
+      {
+       "groupId": "BG002",
+       "value": "35"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter\n\nLutonix: Drug Coated Balloons",
+     "id": "BG000",
+     "title": "Lutonix Drug Coated Balloon"
+    },
+    {
+     "description": "IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter\n\nIN.PACT: Drug Coated Balloons",
+     "id": "BG001",
+     "title": "IN.PACT Drug Coated Balloon"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG002",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "<=18 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "9"
+          },
+          {
+           "groupId": "BG001",
+           "value": "8"
+          },
+          {
+           "groupId": "BG002",
+           "value": "17"
+          }
+         ],
+         "title": "Between 18 and 65 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "9"
+          },
+          {
+           "groupId": "BG001",
+           "value": "9"
+          },
+          {
+           "groupId": "BG002",
+           "value": "18"
+          }
+         ],
+         "title": ">=65 years"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "18"
+          },
+          {
+           "groupId": "BG001",
+           "value": "17"
+          },
+          {
+           "groupId": "BG002",
+           "value": "35"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Age, Categorical",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "10"
+          },
+          {
+           "groupId": "BG001",
+           "value": "8"
+          },
+          {
+           "groupId": "BG002",
+           "value": "18"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "4"
+          },
+          {
+           "groupId": "BG001",
+           "value": "5"
+          },
+          {
+           "groupId": "BG002",
+           "value": "9"
+          }
+         ],
+         "title": "Male"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "14"
+          },
+          {
+           "groupId": "BG001",
+           "value": "13"
+          },
+          {
+           "groupId": "BG002",
+           "value": "27"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "No data received on 4 subjects in the Lutonix Drug Coated Balloon arm. No data received on 4 subjects in the IN.PACT Drug Coated Balloon arm.",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "2"
+          }
+         ],
+         "title": "Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "12"
+          },
+          {
+           "groupId": "BG001",
+           "value": "12"
+          },
+          {
+           "groupId": "BG002",
+           "value": "24"
+          }
+         ],
+         "title": "Not Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "5"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "9"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "18"
+          },
+          {
+           "groupId": "BG001",
+           "value": "17"
+          },
+          {
+           "groupId": "BG002",
+           "value": "35"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Ethnicity (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "American Indian or Alaska Native"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "Asian"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "Native Hawaiian or Other Pacific Islander"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "5"
+          },
+          {
+           "groupId": "BG001",
+           "value": "9"
+          },
+          {
+           "groupId": "BG002",
+           "value": "14"
+          }
+         ],
+         "title": "Black or African American"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "8"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "12"
+          }
+         ],
+         "title": "White"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "More than one race"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "5"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "9"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "18"
+          },
+          {
+           "groupId": "BG001",
+           "value": "17"
+          },
+          {
+           "groupId": "BG002",
+           "value": "35"
+          }
+         ],
+         "units": "Participants"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Race (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "18"
+          },
+          {
+           "groupId": "BG001",
+           "value": "17"
+          },
+          {
+           "groupId": "BG002",
+           "value": "35"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "BG000",
+           "value": "18"
+          },
+          {
+           "groupId": "BG001",
+           "value": "17"
+          },
+          {
+           "groupId": "BG002",
+           "value": "35"
+          }
+         ],
+         "units": "Participants"
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "NUMBER",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "participants"
+    }
+   ]
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": true
+   },
+   "pointOfContact": {
+    "email": "laura.wrona@aah.org",
+    "organization": "Advocate Aurora Research Institute",
+    "phone": "708-860-7792",
+    "title": "Director, Clinical Trials Research Cardiovascular and Multiple Specialties"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "0"
+        },
+        {
+         "groupId": "OG001",
+         "value": "0"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Peak systolic velocity ratio \\<=2.4 (by duplex ultrasound scanning) with no target lesion revascularization or target lesion bypass",
+     "groups": [
+      {
+       "description": "Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter\n\nLutonix: Drug Coated Balloons",
+       "id": "OG000",
+       "title": "Lutonix Drug Coated Balloon"
+      },
+      {
+       "description": "IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter\n\nIN.PACT: Drug Coated Balloons",
+       "id": "OG001",
+       "title": "IN.PACT Drug Coated Balloon"
+      }
+     ],
+     "populationDescription": "Data were not collected.\n\nInsufficient number of participants enrolled to perform data analysis prior to study closure. No data displayed because outcome measure had zero total participants analyzed.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "12 months",
+     "title": "Primary Patency (Peak Systolic Velocity Ratio<=2.4)",
+     "type": "PRIMARY"
+    },
+    {
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "0"
+        },
+        {
+         "groupId": "OG001",
+         "value": "0"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "To examine, describe and compare/contrast within and between Drug Coated Balloon groups.\n\n1. Target lesion revascularization rate\n2. Safety event rate\n3. Healthcare utilization costs",
+     "groups": [
+      {
+       "description": "Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter\n\nLutonix: Drug Coated Balloons",
+       "id": "OG000",
+       "title": "Lutonix Drug Coated Balloon"
+      },
+      {
+       "description": "IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter\n\nIN.PACT: Drug Coated Balloons",
+       "id": "OG001",
+       "title": "IN.PACT Drug Coated Balloon"
+      }
+     ],
+     "populationDescription": "Data were not collected.\n\nInsufficient number of participants enrolled to perform data analysis prior to study closure.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "12 months",
+     "title": "Target Lesion Revascularization Rate",
+     "type": "SECONDARY"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Lutonix 035 Drug coated Balloon Percutaneous Transluminal Angioplasty Catheter\n\nLutonix: Drug Coated Balloons",
+     "id": "FG000",
+     "title": "Lutonix Drug Coated Balloon"
+    },
+    {
+     "description": "IN.PACT Admiral Paclitaxel-Coated Percutaneous Transluminal Angioplasty Balloon Catheter\n\nIN.PACT: Drug Coated Balloons",
+     "id": "FG001",
+     "title": "IN.PACT Drug Coated Balloon"
+    }
+   ],
+   "periods": [
+    {
+     "dropWithdraws": [
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "0"
+        }
+       ],
+       "type": "Death"
+      }
+     ],
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "18"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "17"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "17"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "17"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "0"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,155 @@
+"""SelfGraph clinical ontology for TrialGraph (master plan section 6.1).
+
+Entity and relation types mirror the ClinicalTrials.gov fields the Parexel QA templates query:
+intervention type, outcome designation, age-group eligibility, start date, and official title.
+
+Single-valued protocol attributes carry ``max_count=1`` on their ``from`` side. Ingesting with
+``contradiction="supersede"`` then retires the older value when an amendment changes it, so
+``as_of`` reads and ``graph.diff`` show the change.
+"""
+
+from __future__ import annotations
+
+from selfgraph import Schema
+
+# CT.gov enum -> display name. Display names match the Parexel answers ("Dietary Supplement").
+INTERVENTION_TYPES: dict[str, str] = {
+    "DRUG": "Drug",
+    "BIOLOGICAL": "Biological",
+    "DEVICE": "Device",
+    "BEHAVIORAL": "Behavioral",
+    "PROCEDURE": "Procedure",
+    "DIETARY_SUPPLEMENT": "Dietary Supplement",
+    "DIAGNOSTIC_TEST": "Diagnostic Test",
+    "RADIATION": "Radiation",
+    "GENETIC": "Genetic",
+    "COMBINATION_PRODUCT": "Combination Product",
+    "OTHER": "Other",
+}
+
+OUTCOME_DESIGNATIONS: dict[str, str] = {
+    "PRIMARY": "Primary",
+    "SECONDARY": "Secondary",
+    "OTHER_PRE_SPECIFIED": "Other Pre Specified",
+    "POST_HOC": "Post Hoc",
+}
+
+AGE_GROUPS: dict[str, str] = {
+    "CHILD": "Child",
+    "ADULT": "Adult",
+    "OLDER_ADULT": "Older Adult",
+}
+
+# Aliases on value entities, so query words ground to the stored entity.
+VALUE_ALIASES: dict[str, list[str]] = {
+    "Biological": ["biologic", "biologics", "biological product"],
+    "Drug": ["medication", "pharmaceutical"],
+    "Dietary Supplement": ["supplement", "nutraceutical"],
+    "Behavioral": ["behavioural", "behavioral intervention"],
+    "Child": ["pediatric", "paediatric", "children", "minors"],
+    "Older Adult": ["elderly", "geriatric", "older adults", "seniors"],
+    "Adult": ["adults"],
+    "Primary": ["primary endpoint", "primary outcome"],
+    "Secondary": ["secondary endpoint", "secondary outcome"],
+    "Other Pre Specified": ["other pre-specified", "other prespecified", "exploratory endpoint"],
+    "Post Hoc": ["post-hoc"],
+}
+
+ENTITY_TYPES: list[dict] = [
+    {
+        "name": "Trial",
+        "description": "A registered clinical study, keyed by NCT ID; the official title is an alias.",
+        "aliases": ["Study", "Protocol"],
+        "synonyms": ["clinical trial", "study", "protocol"],
+        "properties": [
+            {"name": "nct_id", "type": "string", "required": True},
+            {"name": "official_title", "type": "string"},
+            {"name": "brief_title", "type": "string"},
+            {"name": "start_date", "type": "string"},
+            {"name": "overall_status", "type": "string"},
+            {"name": "study_type", "type": "string"},
+        ],
+    },
+    {
+        "name": "Intervention",
+        "description": "A drug, biologic, device, supplement, procedure, or other intervention a trial tests.",
+        "synonyms": ["treatment", "therapy", "investigational product"],
+    },
+    {
+        "name": "InterventionType",
+        "description": "The ClinicalTrials.gov intervention category, such as Drug or Biological.",
+        "synonyms": ["intervention type", "intervention category"],
+    },
+    {
+        "name": "Condition",
+        "description": "A disease or indication a trial studies.",
+        "synonyms": ["disease", "indication", "disorder"],
+    },
+    {
+        "name": "OutcomeMeasure",
+        "description": "A registered endpoint of one trial.",
+        "synonyms": ["endpoint", "outcome", "outcome measure"],
+        "properties": [{"name": "time_frame", "type": "string"}],
+    },
+    {
+        "name": "OutcomeDesignation",
+        "description": "The priority level of an outcome: Primary, Secondary, Other Pre Specified, or Post Hoc.",
+        "synonyms": ["priority level", "outcome designation", "outcome type"],
+    },
+    {
+        "name": "EligibilityCriterion",
+        "description": "An eligibility rule: age group, sex, age limit, or an inclusion/exclusion criterion.",
+        "synonyms": ["eligibility", "inclusion criterion", "exclusion criterion", "criterion"],
+        "properties": [{"name": "kind", "type": "string", "required": True}],
+    },
+    {"name": "Sponsor", "description": "The lead sponsor organization.", "synonyms": ["sponsor"]},
+    {"name": "Phase", "description": "The trial phase, such as Phase 2.", "synonyms": ["trial phase"]},
+    {
+        "name": "StudyDesign",
+        "description": "Allocation, intervention model, masking, and primary purpose of a trial.",
+        "synonyms": ["design", "study design"],
+    },
+]
+
+
+def _rel(rel_type: str, src: str, dst: str, *, from_max: int | None = None, synonyms: list[str] | None = None):
+    rel: dict = {"type": rel_type, "from": {"types": [src]}, "to": {"types": [dst]}}
+    if from_max is not None:
+        rel["from"]["max_count"] = from_max
+    if synonyms:
+        rel["synonyms"] = synonyms
+    return rel
+
+
+RELATION_TYPES: list[dict] = [
+    _rel("USES_INTERVENTION", "Trial", "Intervention", synonyms=["uses", "tests", "investigates"]),
+    _rel("HAS_INTERVENTION_TYPE", "Intervention", "InterventionType"),
+    _rel("TARGETS_CONDITION", "Trial", "Condition", synonyms=["studies", "treats"]),
+    _rel("HAS_OUTCOME", "Trial", "OutcomeMeasure", synonyms=["measures", "has endpoint"]),
+    _rel("HAS_DESIGNATION", "OutcomeMeasure", "OutcomeDesignation", from_max=1),
+    _rel("REQUIRES_CRITERION", "Trial", "EligibilityCriterion", synonyms=["eligibility", "enrolls"]),
+    # Age limits are separate relation types so an amended cutoff supersedes the old one.
+    _rel("HAS_MIN_AGE", "Trial", "EligibilityCriterion", from_max=1),
+    _rel("HAS_MAX_AGE", "Trial", "EligibilityCriterion", from_max=1),
+    _rel("HAS_PHASE", "Trial", "Phase", from_max=1),
+    _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
+    _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),
+]
+
+SCHEMA_NAME = "trialgraph-clinical"
+SCHEMA_VERSION = "1"
+
+
+def build_schema() -> Schema:
+    """Return the validated SelfGraph schema used for every TrialGraph write."""
+    return Schema(
+        name=SCHEMA_NAME,
+        version=SCHEMA_VERSION,
+        entities=ENTITY_TYPES,
+        relations=RELATION_TYPES,
+    )
+
+
+SINGLE_VALUED_RELATIONS: frozenset[str] = frozenset(
+    r["type"] for r in RELATION_TYPES if r["from"].get("max_count") == 1
+)

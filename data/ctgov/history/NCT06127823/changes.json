@@ -1,0 +1,103 @@
+{
+ "changes": [
+  {
+   "version": 0,
+   "date": "2023-11-08",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [],
+   "lastUpdateSubmitQcDate": "2023-11-08"
+  },
+  {
+   "version": 1,
+   "date": "2023-12-22",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Document Section"
+   ],
+   "lastUpdateSubmitQcDate": "2023-12-22"
+  },
+  {
+   "version": 2,
+   "date": "2024-01-02",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2024-01-02"
+  },
+  {
+   "version": 3,
+   "date": "2024-05-30",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Description",
+    "Study Design",
+    "Eligibility",
+    "Document Section"
+   ],
+   "lastUpdateSubmitQcDate": "2024-05-30"
+  },
+  {
+   "version": 4,
+   "date": "2026-01-09",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Sponsor/Collaborators",
+    "Study Design",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2026-01-09"
+  },
+  {
+   "version": 5,
+   "date": "2026-07-01",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Document Section"
+   ],
+   "lastUpdateSubmitQcDate": "2026-07-01"
+  },
+  {
+   "version": 6,
+   "date": "2026-07-03",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Document Section"
+   ],
+   "lastUpdateSubmitQcDate": "2026-07-03"
+  }
+ ],
+ "originalData": {
+  "primaryOutcomesSame": true,
+  "secondaryOutcomesSame": true,
+  "otherOutcomesSame": true,
+  "enrollmentInfo": {
+   "count": 232,
+   "type": "ESTIMATED"
+  },
+  "orgFullNameSame": true,
+  "responsiblePartySame": true,
+  "leadSponsorSame": true
+ },
+ "lastUpdateVersions": {
+  "outcomes": 0,
+  "primaryOutcomes": 0,
+  "secondaryOutcomes": 0,
+  "otherOutcomes": 0,
+  "enrollmentInfo": 4
+ },
+ "outcomesUpdateCount": 0
+}

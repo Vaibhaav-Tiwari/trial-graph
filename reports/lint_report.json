@@ -1,0 +1,58 @@
+{
+  "counts": {
+    "decisions": 0,
+    "entities": 845,
+    "entity_types": {
+      "Condition": 21,
+      "EligibilityCriterion": 425,
+      "Intervention": 23,
+      "InterventionType": 6,
+      "OutcomeDesignation": 3,
+      "OutcomeMeasure": 330,
+      "Phase": 5,
+      "Sponsor": 12,
+      "StudyDesign": 7,
+      "Trial": 13
+    },
+    "preferences": 0,
+    "relation_types": {
+      "HAS_DESIGNATION": 297,
+      "HAS_INTERVENTION_TYPE": 20,
+      "HAS_MAX_AGE": 5,
+      "HAS_MIN_AGE": 11,
+      "HAS_OUTCOME": 297,
+      "HAS_PHASE": 8,
+      "HAS_STUDY_DESIGN": 13,
+      "REQUIRES_CRITERION": 349,
+      "SPONSORED_BY": 13,
+      "TARGETS_CONDITION": 21,
+      "USES_INTERVENTION": 19
+    },
+    "relations": 1053,
+    "sources": 13
+  },
+  "critical_codes": [
+    "type_off_schema",
+    "unsupported_fact",
+    "unresolved_placeholder"
+  ],
+  "critical_issue_count": 0,
+  "generated_at": "2026-12-13T10:32:10+00:00",
+  "has_schema": true,
+  "lint": [
+    {
+      "code": "orphan_entity",
+      "count": 140,
+      "sample": [
+        "eligibilitycriterion:nct01435018-exc-06e0eae8c76e",
+        "eligibilitycriterion:nct01435018-exc-0fd80925cd39",
+        "eligibilitycriterion:nct01435018-exc-2bb7c648303b",
+        "eligibilitycriterion:nct01435018-exc-427b0688f682",
+        "eligibilitycriterion:nct01435018-exc-79987c5744c0"
+      ]
+    }
+  ],
+  "namespace": "trialgraph_eval",
+  "reachable": true,
+  "store": "HydraDBStore"
+}
