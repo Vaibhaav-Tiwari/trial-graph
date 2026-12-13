@@ -27,6 +27,7 @@ from datetime import datetime
 from typing import Any
 
 from trialgraph.config import Settings
+from trialgraph.ingest import _date
 from trialgraph.llm import LLM, answer_from_context, cited_numbers, count_tokens, final_answer, is_abstention
 from trialgraph.models import Citation, GraphAnswer, PathEdge
 
@@ -115,6 +116,7 @@ class TrialGraphQA:
         self.llm = llm
         self.ppr_budget = ppr_budget
         self._trial_ids: list[str] | None = None
+        self._start_lines: dict[str, dict[str, set[str]]] = {}
 
     async def trial_ids(self) -> list[str]:
         if self._trial_ids is None:
@@ -171,6 +173,25 @@ class TrialGraphQA:
             out.append((nct, sec, body))
         return out
 
+    async def start_date_lines(self, as_of: datetime | None) -> dict[str, set[str]]:
+        """NCT id -> the verbatim ``Start date:`` lines of its stored Status passages (one search, cached).
+
+        The Trial entity stores the date padded to YYYY-MM-DD; the protocol line keeps CT.gov's form
+        (``2013-01``), so a citation must quote the passage, not the property.
+        """
+        key = as_of.isoformat() if as_of else ""
+        if key not in self._start_lines:
+            res = await self.graph.search("Start date", kinds=["passage"], k=1000, as_of=as_of)
+            lines: dict[str, set[str]] = {}
+            for hit in res.hits:
+                if hit.passage is None:
+                    continue
+                nct = hit.passage.source_id.removeprefix("ctgov:")
+                for m in re.finditer(r"^- (Start date: .+)$", hit.passage.text, flags=re.MULTILINE):
+                    lines.setdefault(nct, set()).add(m.group(1).strip())
+            self._start_lines[key] = lines
+        return self._start_lines[key]
+
     async def _evidence(self, rel_id: str) -> tuple[str, str]:
         """(quote, nct_id) of a relation's first stored evidence; the NCT id comes from ``ctgov:<NCT>``."""
         page = await self.graph.relations.evidence(rel_id, limit=1)
@@ -205,8 +226,9 @@ class TrialGraphQA:
 
         if "start" in attrs:
             start = props.get("start_date")
-            rows.append((f"start date: {start or 'not stated'}", "Status",
-                         [f"Start date: {start}"] if start else [], []))
+            stored = sorted((await self.start_date_lines(as_of)).get(nct, set()))
+            quote = [x for x in stored if _date(x.removeprefix("Start date: ")) == start][:1]
+            rows.append((f"start date: {start or 'not stated'}", "Status", quote, []))
         if "interventions" in attrs:
             types, quotes, edges = [], [], []
             for r in (r for r in out_rels if r.type == "USES_INTERVENTION"):

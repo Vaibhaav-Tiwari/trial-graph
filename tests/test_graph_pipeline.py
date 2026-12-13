@@ -69,6 +69,10 @@ class FakeGraph:
         text = "[section: NCT00000001: Trial One > Eligibility]\n- Eligible age group: Adult"
         return NS(evidence=[NS(kind="passage", id="p1", text=text)])
 
+    async def search(self, query, kinds=None, k=20, as_of=None):
+        text = "## Status\n- Start date: 2012-03\n- First posted: 2012-04"
+        return NS(hits=[NS(passage=NS(source_id="ctgov:NCT00000001", text=text))])
+
     async def neighbors(self, eid, depth=2, direction="out", limit=1000, as_of=None):
         self.calls.append("neighbors")
         return NS(start=TRIAL, neighbors=[NS(entity=e) for e in ENTS], relations=RELS)
@@ -114,6 +118,15 @@ def test_citations_and_path_follow_cited_items():
     assert {e.rel_type for e in out.path} == {"USES_INTERVENTION", "HAS_INTERVENTION_TYPE", "HAS_OUTCOME",
                                               "HAS_DESIGNATION"}
     assert out.retrieved_tokens > 0 and out.cost_usd == 0.001 and not out.abstained
+
+
+def test_start_date_cites_the_protocol_line_not_the_padded_property():
+    llm = FakeLLM("x")
+    run(TrialGraphQA(FakeGraph(), llm).run("Which trial started earliest?"))
+    qa = TrialGraphQA(FakeGraph(), llm)
+    _, items, _ = run(qa.build_context("Which trial started earliest?", None, set()))
+    status = [i.citation for i in items.values() if i.citation.section == "Status"]
+    assert [c.text for c in status] == ["Start date: 2012-03"]
 
 
 def test_llm_abstention_is_reported():
