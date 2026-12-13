@@ -333,15 +333,18 @@ def trial_documents(study: dict[str, Any], versions: list | None = None) -> list
     """Documents to write for one trial, oldest first.
 
     Without history this is the current record dated at first posting. With history, each protocol
-    version comes first, dated at its effective date, then the current record (which adds posted
-    results) dated at its last update, never earlier than the newest version.
+    version comes first, dated at its effective date. The last document adds the current record's
+    posted results to the newest version's protocol, dated at the record's last update. The v2 API
+    formats free text (eligibility criteria) differently from the history pages, so taking its
+    protocolSection would re-split unchanged criteria and look like an amendment.
     """
     if not versions:
         return [build_document(study)]
     docs = [build_document(v.study, event_time=v.effective_at) for v in versions]
     status = study["protocolSection"].get("statusModule", {})
     last_update = _date((status.get("lastUpdatePostDateStruct") or {}).get("date")) or versions[-1].effective_at
-    docs.append(build_document(study, event_time=max(last_update, versions[-1].effective_at)))
+    final = {**study, "protocolSection": versions[-1].study["protocolSection"]}
+    docs.append(build_document(final, event_time=max(last_update, versions[-1].effective_at)))
     return docs
 
 
