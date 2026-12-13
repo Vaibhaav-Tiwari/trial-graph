@@ -1,0 +1,592 @@
+"""``make eval``: run TrialGraph and both vector baselines on a QA split, grade, and write reports (section 7).
+
+Outputs (under ``reports/``): ``eval_results.json`` (per-question records plus the summary),
+``eval_summary.md``, ``charts/accuracy_by_type.png`` and ``charts/latency_vs_accuracy.png``.
+
+Order matters: TrialGraph runs first, and Baseline B's token target is TrialGraph's mean retrieved tokens
+over the questions it sent to the LLM.
+
+``--retrieval-only`` runs every retrieval stage with no LLM call and prints token and latency figures. It
+writes nothing under ``reports/``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import math
+import re
+import statistics
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from trialgraph.config import Settings
+from trialgraph.data_loader import QAItem, history_trials, load_history, load_qa
+from trialgraph.grader import grade
+from trialgraph.llm import LLM, final_answer
+
+SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx")
+COMPETITORS = ("dense", "hybrid", "trialgraph")  # longctx is a reference ceiling, not a competitor
+LABELS = {"dense": "Baseline A: dense top-10", "hybrid": "Baseline B: hybrid RRF, token-matched",
+          "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)"}
+SHORT = {"dense": "A", "hybrid": "B", "trialgraph": "TrialGraph", "longctx": "C (ceiling)"}
+COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100"}
+
+
+# Checked 2026-12-13 against https://platform.claude.com/docs/en/about-claude/pricing
+# ("Claude Sonnet 4.6 | $3 / MTok | ... | $15 / MTok"); litellm's table, which prices each call, agrees.
+PRICE_SOURCE = "litellm model_cost; matches platform.claude.com/docs/en/about-claude/pricing on 2026-12-13"
+
+
+def llm_prices(model: str) -> dict[str, Any]:
+    import litellm
+
+    entry = litellm.model_cost.get(model.split("/", 1)[-1], {})
+
+    def per_mtok(key: str) -> float | None:
+        return round(entry[key] * 1e6, 6) if entry.get(key) is not None else None
+
+    return {"input": per_mtok("input_cost_per_token"), "output": per_mtok("output_cost_per_token"),
+            "source": PRICE_SOURCE}
+
+
+def embedding_info() -> dict[str, Any]:
+    from importlib.metadata import version
+
+    from trialgraph.vector_rag import EMBED_MODEL
+
+    return {"name": EMBED_MODEL, "library": f"fastembed {version('fastembed')}", "dims": 384,
+            "used_by": ["dense", "hybrid"]}
+
+
+def protocol_lines(settings: Settings, nct_ids: list[str]) -> dict[str, set[str]]:
+    """NCT id -> every content line of its current document and of each stored protocol version."""
+    from trialgraph.ingest import build_document
+    from trialgraph.vector_rag import corpus_documents
+
+    docs: dict[str, list[str]] = {n: [md] for n, md in corpus_documents(settings, nct_ids).items()}
+    for n in set(history_trials(settings)) & set(nct_ids):
+        docs[n].extend(build_document(v.study, event_time=v.effective_at).markdown for v in load_history(n, settings))
+    out: dict[str, set[str]] = {}
+    for n, mds in docs.items():
+        lines = set()
+        for md in mds:
+            for line in md.splitlines():
+                line = line.strip()
+                if line:
+                    lines.add(line)
+                    lines.add(line.removeprefix("- "))
+        out[n] = lines
+    return out
+
+
+def grounded(cited: list[int], items: dict[int, Any], lines: dict[str, set[str]]) -> bool:
+    """True when the reply cites at least one item and every cited item's text is verbatim protocol text."""
+    if not cited:
+        return False
+    for k in cited:
+        item = items.get(k)
+        if item is None:
+            return False
+        doc = lines.get(item.nct_id, set())
+        if not all(line.strip() in doc for line in item.text.splitlines() if line.strip()):
+            return False
+    return True
+
+
+def _pct(values: list[float], q: float) -> float:
+    if not values:
+        return float("nan")
+    s = sorted(values)
+    idx = (len(s) - 1) * q
+    lo, hi = math.floor(idx), math.ceil(idx)
+    return s[lo] + (s[hi] - s[lo]) * (idx - lo)
+
+
+def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for system in SYSTEMS:
+        rs = [r for r in records if r["system"] == system]
+        if not rs:
+            continue
+        answered = [r for r in rs if not r["abstained"] and not r.get("error")]
+        costs = [r["cost_usd"] for r in rs if r["cost_usd"] is not None and not math.isnan(r["cost_usd"])]
+        by_type: dict[str, dict[str, Any]] = {}
+        for qt in sorted({r["question_type"] for r in rs}):
+            sub = [r for r in rs if r["question_type"] == qt]
+            by_type[qt] = {"n": len(sub), "correct": sum(r["correct"] for r in sub),
+                           "accuracy": sum(r["correct"] for r in sub) / len(sub)}
+        out[system] = {
+            "n": len(rs),
+            "correct": sum(r["correct"] for r in rs),
+            "accuracy": sum(r["correct"] for r in rs) / len(rs),
+            "by_question_type": by_type,
+            "abstained": sum(r["abstained"] for r in rs),
+            "errors": sum(bool(r.get("error")) for r in rs),
+            "avg_retrieved_tokens": statistics.fmean(r["retrieved_tokens"] for r in rs),
+            "citation_grounding_rate": (sum(r["grounded"] for r in answered) / len(answered)) if answered else 0.0,
+            "cost_per_question_usd": statistics.fmean(costs) if costs else None,
+            "cost_priced_questions": len(costs),
+            "latency_p50_ms": _pct([r["latency_ms"] for r in rs], 0.5),
+            "latency_p95_ms": _pct([r["latency_ms"] for r in rs], 0.95),
+            "llm_judge_calls": sum(r["judged_by_llm"] for r in rs),
+            "total_cost_usd": sum(costs),
+            "cache_read_tokens": sum(r.get("cache_read_tokens", 0) for r in rs),
+            "cache_write_tokens": sum(r.get("cache_write_tokens", 0) for r in rs),
+            "mean_trials_in_context": statistics.fmean(r.get("trials_in_context", 0) for r in rs),
+        }
+        for qt, entry in by_type.items():
+            sub = [r for r in rs if r["question_type"] == qt]
+            entry["mean_trials_in_context"] = statistics.fmean(r.get("trials_in_context", 0) for r in sub)
+            entry["abstained"] = sum(r["abstained"] for r in sub)
+    return out
+
+
+def _price(meta: dict[str, Any], key: str) -> str:
+    v = (meta.get("llm_price_per_mtok_usd") or {}).get(key)
+    return "n/a" if v is None else f"{v:g}"
+
+
+def _temperature(meta: dict[str, Any]) -> str:
+    t = meta.get("llm_temperature")
+    if t is None:
+        return ("model default sampling (this model rejects temperature 0, so the plan's temperature-0 rule "
+                "could not be applied; all three systems share the same setting)")
+    return f"temperature {t:g}"
+
+
+_POSTED_RE = re.compile(r"posted|results section", re.IGNORECASE)
+
+
+def why_baselines_miss(summary: dict[str, Any], qtypes: list[str], records: list[dict[str, Any]]) -> list[str]:
+    systems = [s for s in SYSTEMS if s in summary]
+    L = ["", "## Why the baselines abstain or miss", "",
+         ("Every tier_a template asks about a set of trials (\"trials using Drug interventions\", \"Primary outcome "
+          "designation trials\") or names two trials. A correct answer needs the relevant field from every trial "
+          "in that set. The table gives the mean number of distinct trials with at least one item in each system's "
+          "context, and the abstentions, per question type."), "",
+         "| Question type | " + " | ".join(f"{LABELS[s]}: trials / abstained" for s in systems) + " |",
+         "|---|" + "---:|" * len(systems)]
+    for qt in qtypes:
+        cells = [f"{summary[s]['by_question_type'][qt]['mean_trials_in_context']:.1f} / "
+                 f"{summary[s]['by_question_type'][qt]['abstained']}" for s in systems]
+        L.append(f"| {qt} | " + " | ".join(cells) + " |")
+    L.append("| All | " + " | ".join(f"{summary[s]['mean_trials_in_context']:.1f} / {summary[s]['abstained']}"
+                                     for s in systems) + " |")
+    L += ["", ("A trial counts above when any chunk of it is in context. That is not enough to answer: a set "
+               "question like \"intervention types in Primary outcome trials\" needs two sections of each trial "
+               "(Interventions and Outcome Measures), and chunks ranked by similarity to the question rarely bring "
+               "both for every trial. The LLM is told to use only the context, so it abstains or answers from a "
+               "partial set. TrialGraph's fact table puts the asked-for fields of every trial side by side. "
+               "Reference C has every section of every trial.")]
+    posted = []
+    for s in ("dense", "hybrid"):
+        ab = [r for r in records if r["system"] == s and r["abstained"]]
+        if ab:
+            n = sum(bool(_POSTED_RE.search(r["reply"])) for r in ab)
+            posted.append(f"{LABELS[s]}: {n} of {len(ab)}")
+    if posted:
+        L += ["", ("Effect of the shared outcome-designation sentence: abstentions whose reply says posted results "
+                   "were missing from the context: " + "; ".join(posted) + ". The sentence tells every system that "
+                   "registered protocol outcomes do not count, so a baseline that retrieved only a trial's "
+                   "registered outcomes now abstains instead of answering from them.")]
+    return L
+
+
+def limits(meta: dict[str, Any], summary: dict[str, Any], records: list[dict[str, Any]]) -> list[str]:
+    from trialgraph.graph_rag import ATTRIBUTES
+
+    tg = [r for r in records if r["system"] == "trialgraph" and r.get("fact_table_trials")]
+    per_trial = statistics.fmean(r["fact_table_tokens"] / r["fact_table_trials"] for r in tg) if tg else float("nan")
+    fact = statistics.fmean(r["fact_table_tokens"] for r in tg) if tg else float("nan")
+    L = ["", "## Limits of this comparison", "",
+         ("- **How the outcome rule was chosen.** The benchmark's outcome designations come from posted-results "
+          "outcome measures. We found this by computing the 11 tier_a designation-filter answers both ways "
+          "(results: 11/11, registered protocol outcomes: 0/11; `docs/dataset_audit.md`). That check used ground "
+          "truth. TrialGraph applies it as a filter (`OutcomeMeasure.source == results`); all systems get the "
+          "same rule as a sentence in the shared system prompt."),
+         ("- **Attribute selection matches question wording.** `graph_rag.select_attributes` picks fact-table "
+          "fields with fixed keyword lists written for this ontology: "
+          + "; ".join(f"{a}: {', '.join(w)}" for a, (w, _) in ATTRIBUTES.items())
+          + ". Questions phrased with other words fall back to intervention types and outcome designations."),
+         (f"- **The fact table lists every trial.** Mean fact table: {fact:.0f} tokens for "
+          f"{meta.get('corpus_trials')} trials, about {per_trial:.0f} tokens per trial. It grows linearly with "
+          "the number of trials (tier_b: 129). The graph does not yet pick the trials a question needs."),
+         ]
+    if "trialgraph" in summary and "hybrid" in summary:
+        ratio = summary["trialgraph"]["latency_p50_ms"] / summary["hybrid"]["latency_p50_ms"]
+        L.append(f"- **TrialGraph is slower.** p50 latency is {ratio:.1f}x Baseline B's "
+                 f"({summary['trialgraph']['latency_p50_ms']:.0f} ms vs {summary['hybrid']['latency_p50_ms']:.0f} ms); "
+                 "`check_answerable` and 13 `neighbors` reads run before generation.")
+    by_id: dict[str, dict[str, dict[str, Any]]] = {}
+    for r in records:
+        by_id.setdefault(r["id"], {})[r["system"]] = r
+    wins = [(i, rs) for i, rs in by_id.items() if "trialgraph" in rs and not rs["trialgraph"]["correct"]
+            and any(rs.get(s, {}).get("correct") for s in ("dense", "hybrid"))]
+    L += ["", f"### Questions where Baseline A or B is right and TrialGraph is wrong ({len(wins)})", "",
+          "| id | template | right | gold | TrialGraph answered |", "|---|---|---|---|---|"]
+    for i, rs in sorted(wins, key=lambda x: (x[1]["trialgraph"]["qa_template"], x[0])):
+        right = ", ".join(LABELS[s].split(":")[0] for s in ("dense", "hybrid") if rs.get(s, {}).get("correct"))
+        pred = rs["trialgraph"]["predicted"].replace("|", "/")[:80]
+        L.append(f"| `{i}` | {rs['trialgraph']['qa_template']} | {right} | {rs['trialgraph']['gold'][:40]} | {pred} |")
+    return L
+
+
+def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
+                   records: list[dict[str, Any]] | None = None) -> None:
+    records = records or []
+    systems = [s for s in SYSTEMS if s in summary]
+    qtypes = sorted({qt for s in systems for qt in summary[s]["by_question_type"]})
+    L = [
+        "# Evaluation summary",
+        "",
+        (f"Generated by `make eval` at {meta['generated_at']}. Split `{meta['split']}`, {meta['questions']} questions. "
+        f"LLM `{meta['llm_model']}`, {_temperature(meta)}, one shared answer prompt. Every number below is in "
+        "`reports/eval_results.json`."),
+        "",
+        "## Overall",
+        "",
+        ("| System | Accuracy | Correct | Abstained | Avg retrieved tokens | Citation grounding | Cost / question | "
+        "p50 latency | p95 latency |"),
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for s in systems:
+        r = summary[s]
+        cost = "n/a" if r["cost_per_question_usd"] is None else f"${r['cost_per_question_usd']:.5f}"
+        L.append(f"| {LABELS[s]} | {r['accuracy']:.1%} | {r['correct']}/{r['n']} | {r['abstained']} | "
+                 f"{r['avg_retrieved_tokens']:.0f} | {r['citation_grounding_rate']:.1%} | {cost} | "
+                 f"{r['latency_p50_ms']:.0f} ms | {r['latency_p95_ms']:.0f} ms |")
+    L += ["", "## Accuracy by question type", "",
+          "| Question type | n | " + " | ".join(LABELS[s] for s in systems) + " |",
+          "|---|---:|" + "---:|" * len(systems)]
+    for qt in qtypes:
+        n = summary[systems[0]]["by_question_type"].get(qt, {}).get("n", 0)
+        cells = [f"{summary[s]['by_question_type'][qt]['accuracy']:.1%}" for s in systems]
+        L.append(f"| {qt} | {n} | " + " | ".join(cells) + " |")
+    if "longctx" in summary:
+        c = summary["longctx"]
+        L += ["", (f"Reference C puts all {meta.get('corpus_trials')} protocol documents ({c['avg_retrieved_tokens']:.0f} "
+                   "tokens) in every prompt. It is a ceiling for what the LLM can do with the whole corpus in view, "
+                   "not a retrieval system: its prompt grows with the corpus. With prompt caching its query-time cost "
+                   f"was ${c['cost_per_question_usd']:.5f} per question (cache reads {c['cache_read_tokens']:,} tokens, "
+                   f"cache writes {c['cache_write_tokens']:,} tokens, ${c['total_cost_usd']:.2f} for the run).")]
+    competitors = [s for s in COMPETITORS if s in summary]
+    L += ["", "## Where each system wins (A, B, TrialGraph)", ""]
+    if "trialgraph" in summary:
+        for qt in qtypes:
+            acc = {s: summary[s]["by_question_type"][qt]["accuracy"] for s in competitors}
+            best = max(acc.values())
+            winners = [LABELS[s] for s in competitors if acc[s] == best]
+            L.append(f"- {qt}: {' and '.join(winners)} ({best:.1%})"
+                     + (" (tie)" if len(winners) > 1 else ""))
+    L += why_baselines_miss(summary, qtypes, records)
+    L += limits(meta, summary, records)
+    tg_tokens = summary.get("trialgraph", {}).get("avg_retrieved_tokens")
+    hy_tokens = summary.get("hybrid", {}).get("avg_retrieved_tokens")
+    L += ["", "## Fairness and method", "",
+          "- All systems read the markdown `ingest.build_document` renders from the same frozen CT.gov records.",
+          ("- Tokens are counted with tiktoken `cl100k_base` over the full numbered context each system passes to "
+          "the LLM."),
+          f"- Baseline B token target: {meta.get('hybrid_target_tokens')} (TrialGraph's mean over questions that "
+          "reached generation)."
+          + (f" Measured: TrialGraph {tg_tokens:.0f}, Baseline B {hy_tokens:.0f} "
+             f"({(hy_tokens / tg_tokens - 1):+.1%})." if tg_tokens and hy_tokens else ""),
+          (f"- LLM prices: ${_price(meta, 'input')} / Mtok input, ${_price(meta, 'output')} / Mtok output "
+           "(litellm's table; matches Anthropic's published pricing page on 2026-12-13)."),
+          ("- Dense embeddings: local `BAAI/bge-small-en-v1.5` (fastembed), the only embedding model in the run, used "
+           "by both baselines. TrialGraph's PPR seeding uses synonym matching and makes no embedding call. "
+           "Query-time cost is LLM tokens only."),
+          ("- Citation grounding: share of non-abstained answers that cite at least one `[n]`, where every cited item "
+          "exists and its text is verbatim lines of that trial's protocol (current record or a stored version)."),
+          (f"- Questions ran with concurrency {meta['concurrency']}; latency is wall time per question and includes "
+          "queueing at the shared HydraDB node."),
+          "- Grading rules are in `src/trialgraph/grader.py`; an abstention counts as incorrect.",
+          "",
+          "## One-time indexing cost", "",
+          "| Item | Value |", "|---|---|",
+          "| Graph ingestion (`make ingest`) | $0 in LLM calls: facts come from structured CT.gov fields |",
+          (f"| Vector index build | {meta.get('vector_index_seconds', float('nan')):.1f} s, {meta.get('vector_chunks')} "
+          "chunks, $0 (local embeddings) |"),
+          ""]
+    path.write_text("\n".join(L))
+
+
+def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    charts_dir.mkdir(parents=True, exist_ok=True)
+    systems = [s for s in SYSTEMS if s in summary]
+    qtypes = sorted({qt for s in systems for qt in summary[s]["by_question_type"]})
+    plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.right": False,
+                         "axes.edgecolor": "#8a8a85", "axes.labelcolor": "#3d3d3a", "xtick.color": "#3d3d3a",
+                         "ytick.color": "#3d3d3a"})
+
+    fig, ax = plt.subplots(figsize=(10, 5), dpi=160)
+    groups = ["Overall"] + qtypes
+    width = 0.8 / len(systems)
+    for i, s in enumerate(systems):
+        vals = [summary[s]["accuracy"]] + [summary[s]["by_question_type"][qt]["accuracy"] for qt in qtypes]
+        xs = [g + (i - (len(systems) - 1) / 2) * width for g in range(len(groups))]
+        bars = ax.bar(xs, [v * 100 for v in vals], width * 0.92, color=COLORS[s], label=LABELS[s])
+        for b, v in zip(bars, vals, strict=True):
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{v:.0%}", ha="center", va="bottom",
+                    fontsize=7.5, color="#3d3d3a")
+    ns = [summary[systems[0]]["n"]] + [summary[systems[0]]["by_question_type"][qt]["n"] for qt in qtypes]
+    ax.set_xticks(range(len(groups)), [f"{g.replace(' ', chr(10))}\n(n={n})" for g, n in zip(groups, ns, strict=True)])
+    ax.set_ylabel("Accuracy (%)")
+    ax.set_ylim(0, 110)
+    ax.yaxis.grid(True, color="#e6e5e0", linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
+    ax.set_title("Accuracy by question type", loc="left", color="#1f1f1d")
+    fig.tight_layout()
+    fig.savefig(charts_dir / "accuracy_by_type.png")
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(7, 5), dpi=160)
+    for s in systems:
+        r = summary[s]
+        ax.scatter(r["latency_p50_ms"], r["accuracy"] * 100, s=90, color=COLORS[s], edgecolor="white",
+                   linewidth=2, label=LABELS[s], zorder=3)
+        cost = "cost n/a" if r["cost_per_question_usd"] is None else f"${r['cost_per_question_usd']:.4f}/question"
+        ax.annotate(f"{SHORT[s]}: {cost}", (r["latency_p50_ms"], r["accuracy"] * 100), textcoords="offset points",
+                    xytext=(8, 6), fontsize=8, color="#3d3d3a")
+    ax.set_xlabel("p50 latency per question (ms)")
+    ax.set_ylabel("Accuracy (%)")
+    ax.set_ylim(0, 105)
+    ax.set_xlim(left=0, right=max(summary[s]["latency_p50_ms"] for s in systems) * 1.6)
+    ax.grid(True, color="#e6e5e0", linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, loc="center right", fontsize=8)
+    ax.set_title("p50 latency vs accuracy (labels: query-time cost)", loc="left", color="#1f1f1d")
+    fig.tight_layout()
+    fig.savefig(charts_dir / "latency_vs_accuracy.png")
+    plt.close(fig)
+
+
+async def _gather(items: list[QAItem], fn, concurrency: int) -> list[Any]:
+    sem = asyncio.Semaphore(concurrency)
+    done = 0
+
+    async def one(item: QAItem):
+        nonlocal done
+        async with sem:
+            try:
+                res = await fn(item)
+            except Exception as exc:  # noqa: BLE001 - one failed question must not stop the run
+                res = exc
+        done += 1
+        if done % 25 == 0 or done == len(items):
+            print(f"    {done}/{len(items)}", flush=True)
+        return res
+
+    return await asyncio.gather(*(one(i) for i in items))
+
+
+async def ensure_graph(graph, settings: Settings, split: str) -> None:
+    counts = (await graph.readiness()).counts
+    if not counts.get("entities"):
+        print(f"namespace {settings.namespace} is empty; ingesting {split}")
+        from trialgraph.ingest import main as ingest_main
+
+        await asyncio.to_thread(ingest_main, ["--split", split])
+
+
+def render_only(settings: Settings) -> int:
+    """Rewrite eval_summary.md and the charts from reports/eval_results.json; no graph or LLM calls."""
+    data = json.loads((settings.reports_dir / "eval_results.json").read_text())
+    write_markdown(settings.reports_dir / "eval_summary.md", data["meta"], data["summary"], data["records"])
+    write_charts(settings.reports_dir / "charts", data["summary"])
+    return 0
+
+
+async def run(args: argparse.Namespace) -> int:
+    from trialgraph.graph_rag import TrialGraphQA
+    from trialgraph.ingest import open_graph
+    from trialgraph.vector_rag import VectorIndex, answer_with, corpus_documents, fastembed_embedder
+
+    settings = Settings.from_env()
+    if args.render_only:
+        return render_only(settings)
+    llm: LLM | None = None
+    if not args.retrieval_only:
+        from trialgraph.llm import LiteLLM
+
+        llm = LiteLLM(settings)
+        if llm.temperature != 0.0 and not args.allow_default_temperature:
+            raise SystemExit(
+                f"{llm.model} does not accept temperature 0, so this would not be the official run. "
+                "Set LLM_MODEL to a model that accepts it (claude-sonnet-4-6) or pass --allow-default-temperature."
+            )
+    items: list[QAItem] = []
+    for split in args.split.split(","):
+        items.extend(load_qa(split, settings))
+    if args.limit:
+        items = items[: args.limit]
+    nct_ids = sorted(p.stem for p in (settings.data_dir / "ctgov" / "snapshots").glob("NCT*.json"))
+    lines = protocol_lines(settings, nct_ids)
+    records: list[dict[str, Any]] = []
+
+    def record(item: QAItem, system: str, **kw) -> dict[str, Any]:
+        rec = {"id": item.id, "question": item.question, "question_type": item.question_type,
+               "qa_template": item.qa_template, "gold": item.answer, "system": system, **kw}
+        records.append(rec)
+        return rec
+
+    async def finish(item: QAItem, system: str, res, extra=None) -> None:
+        if isinstance(res, Exception):
+            record(item, system, reply="", predicted="", correct=False, kind="", abstained=False, grounded=False,
+                   retrieved_tokens=0, latency_ms=0.0, cost_usd=None, judged_by_llm=False,
+                   error=f"{type(res).__name__}: {res}")
+            return
+        g = await grade(item, res["reply"], judge=llm)
+        cited = res["cited"]
+        record(item, system, reply=res["reply"], predicted=final_answer(res["reply"]) if res["reply"] else "",
+               correct=g.correct, kind=g.kind, grade_detail=g.detail, judged_by_llm=g.judged_by_llm,
+               abstained=res["abstained"], abstain_reason=res.get("abstain_reason"),
+               cited=cited, grounded=grounded(cited, res["items"], lines),
+               retrieved_tokens=res["tokens"], latency_ms=res["latency_ms"], cost_usd=res["cost_usd"],
+               input_tokens=res.get("input_tokens", 0), output_tokens=res.get("output_tokens", 0),
+               cache_read_tokens=res.get("cache_read_tokens", 0), cache_write_tokens=res.get("cache_write_tokens", 0),
+               trials_in_context=len({c.nct_id for c in res["items"].values() if c.nct_id}),
+               **(extra or {}))
+
+    from trialgraph.llm import cited_numbers
+
+    meta: dict[str, Any] = {"split": args.split, "questions": len(items), "concurrency": args.concurrency,
+                            "llm_model": llm.model if llm else None,
+                            "llm_temperature": getattr(llm, "temperature", None) if llm else None,
+                            "llm_price_per_mtok_usd": llm_prices(llm.model) if llm else None,
+                            "embedding_model": embedding_info(),
+                            "selfgraph_seeds": "synonyms (no embedder configured; PPR seeding makes no embedding call)",
+                            "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}
+    systems = [s for s in args.systems.split(",") if s]
+
+    # TrialGraph first: Baseline B needs its mean token count.
+    tg_tokens: list[int] = []
+    async with open_graph(settings) as graph:
+        await ensure_graph(graph, settings, args.split.split(",")[0])
+        qa = TrialGraphQA(graph, llm)
+        print(f"TrialGraph: {len(items)} questions")
+
+        async def tg(item: QAItem):
+            if args.retrieval_only:
+                start = time.perf_counter()
+                reason, rep = await qa.gate(item.question, None)
+                if reason:
+                    return {"tokens": 0, "latency_ms": (time.perf_counter() - start) * 1000, "gated": True}
+                ctx, _, _ = await qa.build_context(item.question, None,
+                                                   {m for t in rep.terms if t.status == "type" for m in t.matches})
+                from trialgraph.llm import count_tokens
+
+                return {"tokens": count_tokens(ctx), "latency_ms": (time.perf_counter() - start) * 1000,
+                        "gated": False}
+            r = await qa.run(item.question, options=item.possible_answers)
+            return {"reply": r.raw_reply, "cited": cited_numbers(r.raw_reply) if r.raw_reply else [],
+                    "items": r.items, "abstained": r.answer.abstained, "abstain_reason": r.answer.abstain_reason,
+                    "tokens": r.answer.retrieved_tokens, "latency_ms": r.answer.latency_ms,
+                    "cost_usd": r.answer.cost_usd if r.raw_reply else 0.0, "input_tokens": r.input_tokens,
+                    "output_tokens": r.output_tokens, "verdict": r.verdict, "gated": not r.raw_reply,
+                    "fact_table_tokens": r.fact_table_tokens, "fact_table_trials": r.fact_table_trials}
+
+        tg_results = await _gather(items, tg, args.concurrency)
+    for item, res in zip(items, tg_results, strict=True):
+        if not isinstance(res, Exception) and not res.get("gated"):
+            tg_tokens.append(res["tokens"])
+    target = round(statistics.fmean(tg_tokens)) if tg_tokens else args.default_target
+    meta["hybrid_target_tokens"] = target
+
+    print("Building vector index")
+    embed_docs, embed_query = fastembed_embedder()
+    index = VectorIndex.from_documents(corpus_documents(settings, nct_ids), embed_docs, embed_query)
+    meta["vector_index_seconds"] = index.index_seconds
+    meta["vector_chunks"] = len(index.chunks)
+    full_corpus = index.retrieve_all()
+    meta["corpus_trials"] = len(nct_ids)
+    meta["corpus_context_tokens"] = full_corpus.tokens
+
+    async def vector(item: QAItem, system: str):
+        if system == "dense":
+            retr = index.retrieve_dense(item.question)
+        elif system == "hybrid":
+            retr = index.retrieve_hybrid(item.question, target)
+        else:
+            retr = full_corpus
+        if args.retrieval_only:
+            return {"tokens": retr.tokens, "latency_ms": retr.retrieval_ms}
+        assert llm is not None
+        v = await answer_with(llm, retr, item.question, item.possible_answers, cache_context=system == "longctx")
+        return {"reply": v.answer, "cited": cited_numbers(v.answer), "items": v.items, "abstained": v.abstained,
+                "tokens": v.retrieved_tokens, "latency_ms": v.latency_ms, "cost_usd": v.cost_usd,
+                "input_tokens": v.input_tokens, "output_tokens": v.output_tokens,
+                "cache_read_tokens": v.cache_read_tokens, "cache_write_tokens": v.cache_write_tokens}
+
+    results = {"trialgraph": tg_results}
+    for system in ("dense", "hybrid", "longctx"):
+        if system not in systems:
+            continue
+        print(f"{LABELS[system]}: {len(items)} questions")
+        if system == "longctx" and items and not args.retrieval_only:
+            # One call first writes the cached corpus prefix; the rest read it.
+            first = await _gather(items[:1], lambda it: vector(it, "longctx"), 1)
+            results[system] = first + await _gather(items[1:], lambda it: vector(it, "longctx"), args.concurrency)
+        else:
+            results[system] = await _gather(items, lambda it, s=system: vector(it, s), args.concurrency)
+
+    if args.retrieval_only:
+        for system, res in results.items():
+            ok = [r for r in res if not isinstance(r, Exception)]
+            lat = [r["latency_ms"] for r in ok]
+            toks = [r["tokens"] for r in ok if not r.get("gated")]
+            print(f"{system:10s} questions={len(res)} errors={len(res) - len(ok)} "
+                  f"gated={sum(bool(r.get('gated')) for r in ok)} mean_tokens={statistics.fmean(toks):.1f} "
+                  f"retrieval_p50_ms={_pct(lat, .5):.0f} p95_ms={_pct(lat, .95):.0f}")
+        print(f"hybrid target tokens: {target}")
+        return 0
+
+    for system in SYSTEMS:
+        if system not in results or (system != "trialgraph" and system not in systems):
+            continue
+        for item, res in zip(items, results[system], strict=True):
+            extra = ({"gate_verdict": res.get("verdict"), "fact_table_tokens": res.get("fact_table_tokens", 0),
+                      "fact_table_trials": res.get("fact_table_trials", 0)}
+                     if system == "trialgraph" and isinstance(res, dict) else None)
+            await finish(item, system, res, extra)
+
+    summary = summarize(records)
+    reports = settings.reports_dir
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / "eval_results.json").write_text(
+        json.dumps({"meta": meta, "summary": summary, "records": records}, indent=2, default=str) + "\n")
+    write_markdown(reports / "eval_summary.md", meta, summary, records)
+    write_charts(reports / "charts", summary)
+    for s, r in summary.items():
+        print(f"{LABELS[s]}: accuracy {r['accuracy']:.1%}, tokens {r['avg_retrieved_tokens']:.0f}, "
+              f"p50 {r['latency_p50_ms']:.0f} ms")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--split", default="tier_a")
+    p.add_argument("--limit", type=int, default=0, help="first N questions only (smoke runs)")
+    p.add_argument("--concurrency", type=int, default=4)
+    p.add_argument("--systems", default="dense,hybrid,trialgraph,longctx")
+    p.add_argument("--retrieval-only", action="store_true", help="no LLM calls; print token/latency figures")
+    p.add_argument("--allow-default-temperature", action="store_true",
+                   help="run with a model that rejects temperature 0 (not an official run)")
+    p.add_argument("--render-only", action="store_true",
+                   help="rebuild eval_summary.md and charts from the existing eval_results.json")
+    p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
+    return asyncio.run(run(p.parse_args(argv)))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

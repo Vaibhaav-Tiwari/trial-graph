@@ -46,8 +46,10 @@ lint: up
 test:
 	$(PY) -m pytest -q
 
-eval:
-	@echo "make eval is implemented in Phase 2 (eval_runner.py)." >&2; exit 1
+# Runs TrialGraph, Baseline A and Baseline B on $(SPLIT); writes reports/eval_results.json, eval_summary.md, charts/.
+# Needs LLM_API_KEY in .env. Ingests the split first only if the namespace is empty.
+eval: up
+	$(PY) -m trialgraph.eval_runner --split $(SPLIT)
 
 ui:
 	@echo "make ui is implemented in Phase 2 (api.py + web/)." >&2; exit 1

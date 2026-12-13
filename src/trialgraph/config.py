@@ -38,7 +38,7 @@ class Settings:
     hydradb_token: str = "local-development-token-32-bytes"
     namespace: str = "trialgraph_eval"
     llm_provider: str = "anthropic"
-    llm_model: str = "claude-sonnet-5-5"
+    llm_model: str = "claude-sonnet-4-6"
     llm_api_key: str | None = None
     hf_token: str | None = None
     data_dir: Path = field(default_factory=lambda: REPO_ROOT / "data")

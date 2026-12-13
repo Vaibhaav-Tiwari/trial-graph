@@ -1,0 +1,391 @@
+"""TrialGraph retrieval and answering over HydraDB through SelfGraph (plan section 6.3).
+
+Four stages:
+
+1. ``check_answerable(question, depth=3)``: no LLM call. ``not_answerable``, or hub-only matches with
+   no connected terms, returns an abstention without calling the LLM.
+2. ``retrieve(question, strategy="ppr", skip_hubs=True, numbered=True)``: numbered protocol passages.
+3. Typed-edge traversal: ``neighbors(trial, depth=2, direction="out")`` for every trial gives a fact table
+   (intervention types, outcome designations, age groups, start date, ...) for the attributes the question
+   names. Each row cites the verbatim evidence quote stored on its relation. Outcome designations come only
+   from ``OutcomeMeasure`` entities with ``properties.source == "results"``, the posted-results measures the
+   benchmark's SQL reads (docs/dataset_audit.md: 11/11 vs 0/11).
+4. Generation at temperature 0 with the shared prompt in ``trialgraph.llm``; the LLM cites ``[n]``.
+
+The PPR passages alone do not cover set questions: on "intervention types in both Other Pre Specified
+and Primary trials" PPR seeds on NCT06127823's registered outcomes, which the benchmark does not count.
+The fact table is what lets the LLM compare all trials at once.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from trialgraph.config import Settings
+from trialgraph.ingest import _date
+from trialgraph.llm import LLM, answer_from_context, cited_numbers, count_tokens, final_answer, is_abstention
+from trialgraph.models import Citation, GraphAnswer, PathEdge
+
+# Passage budget for stage 2. The fact table is added on top of this.
+PPR_BUDGET_TOKENS = 800
+PPR_MAX_ITEMS = 8
+
+_SECTION_RE = re.compile(r"^\[section: (?P<doc>[^\]>]*?)(?: > (?P<sec>[^\]]*))?\]\s*\n?", re.MULTILINE)
+_NCT_RE = re.compile(r"NCT\d{8}")
+
+# Document section that holds each relation type's evidence line (see ingest.build_document).
+REL_SECTION = {
+    "SPONSORED_BY": "Sponsor", "TARGETS_CONDITION": "Conditions", "USES_INTERVENTION": "Interventions",
+    "HAS_INTERVENTION_TYPE": "Interventions", "HAS_OUTCOME": "Outcomes", "HAS_DESIGNATION": "Outcomes",
+    "REQUIRES_CRITERION": "Eligibility", "HAS_MIN_AGE": "Eligibility", "HAS_MAX_AGE": "Eligibility",
+    "HAS_PHASE": "Design", "HAS_STUDY_DESIGN": "Design",
+}
+
+# Attribute -> words in a question that ask for it, plus SelfGraph types whose match also selects it.
+ATTRIBUTES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "interventions": (("intervention", "drug", "biologic", "device", "behavioral", "supplement", "treatment"),
+                      ("Intervention", "InterventionType")),
+    "designations": (("outcome", "designation", "priority", "endpoint", "primary", "secondary", "pre specified"),
+                     ("OutcomeMeasure", "OutcomeDesignation")),
+    "ages": (("eligib", "adult", "child", "older", "age", "pediatric", "elderly"), ()),
+    "start": (("start", "date", "earliest", "latest", "since", "before", "after", "between", "year"), ()),
+    "phase": (("phase",), ("Phase",)),
+    "sponsor": (("sponsor",), ("Sponsor",)),
+    "conditions": (("condition", "disease", "indication"), ("Condition",)),
+}
+
+
+def select_attributes(question: str, matched_types: set[str] | None = None) -> list[str]:
+    """Attributes the fact table should hold for this question. Keyword and type matches, no LLM."""
+    q = question.lower()
+    matched_types = matched_types or set()
+    out = [a for a, (words, types) in ATTRIBUTES.items()
+           if any(w in q for w in words) or matched_types.intersection(types)]
+    return out or ["interventions", "designations"]
+
+
+@dataclass
+class _Item:
+    """One numbered context item: a citation plus the graph edges behind it."""
+
+    citation: Citation
+    edges: list[PathEdge] = field(default_factory=list)
+
+
+@dataclass
+class GraphRun:
+    """GraphAnswer plus the internals the eval harness grades (full context, raw reply)."""
+
+    answer: GraphAnswer
+    context: str = ""
+    items: dict[int, Citation] = field(default_factory=dict)
+    raw_reply: str = ""
+    verdict: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+    fact_table_tokens: int = 0  # tokens of the per-trial fact table alone (stage 3)
+    fact_table_trials: int = 0
+
+
+def _edge(rel, ents: dict[str, Any]) -> PathEdge:
+    src, dst = ents.get(rel.from_entity), ents.get(rel.to_entity)
+    return PathEdge(
+        src_id=rel.from_entity, src_type=src.type if src else "", src_label=src.name if src else rel.from_entity,
+        rel_type=rel.type,
+        dst_id=rel.to_entity, dst_type=dst.type if dst else "", dst_label=dst.name if dst else rel.to_entity,
+    )
+
+
+def split_passage(text: str) -> tuple[str, str, str]:
+    """(nct_id, section, body) from a SelfGraph passage that starts with ``[section: doc > section]``."""
+    m = _SECTION_RE.match(text)
+    if not m:
+        nct = _NCT_RE.search(text)
+        return (nct.group(0) if nct else "", "", text.strip())
+    doc, sec = m.group("doc"), m.group("sec") or ""
+    nct = _NCT_RE.search(doc)
+    return (nct.group(0) if nct else "", sec.strip(), text[m.end():].strip())
+
+
+class TrialGraphQA:
+    def __init__(self, graph, llm: LLM | None, *, ppr_budget: int = PPR_BUDGET_TOKENS) -> None:
+        self.graph = graph
+        self.llm = llm
+        self.ppr_budget = ppr_budget
+        self._trial_ids: list[str] | None = None
+        self._start_lines: dict[str, dict[str, set[str]]] = {}
+
+    async def trial_ids(self) -> list[str]:
+        if self._trial_ids is None:
+            ids, cursor = [], None
+            while True:
+                page = await self.graph.entities.list(type="Trial", limit=1000, cursor=cursor)
+                ids.extend(e.id for e in page.items)
+                cursor = page.next_cursor
+                if not cursor:
+                    break
+            self._trial_ids = sorted(ids)
+        return self._trial_ids
+
+    # Stage 1
+    async def gate(self, question: str, as_of: datetime | None) -> tuple[str | None, Any]:
+        """Return (abstain_reason or None, report).
+
+        Only ``not_answerable`` abstains. ``hub_only`` lists term pairs that connect only through hub nodes;
+        a two-trial comparison is such a pair (both trials link to ``InterventionType: Drug``), so treating it
+        as unanswerable would drop valid questions.
+        """
+        rep = await self.graph.check_answerable(question, depth=3, as_of=as_of)
+        if rep.verdict == "not_answerable":
+            missing = ", ".join(rep.missing) or "the question's terms"
+            return f"No graph entity or type matches: {missing}.", rep
+        return None, rep
+
+    # Stage 2
+    async def passages(self, question: str, as_of: datetime | None) -> list[tuple[str, str, str]]:
+        """(nct_id, section, verbatim text) for PPR evidence, within ``ppr_budget`` tokens.
+
+        SelfGraph numbers two kinds of evidence: ``passage`` (a markdown chunk) and ``relation`` (an edge).
+        A relation item is cited by the protocol line stored as its evidence quote.
+        """
+        res = await self.graph.retrieve(
+            question, strategy="ppr", skip_hubs=True, numbered=True, as_of=as_of, budget_tokens=self.ppr_budget
+        )
+        out, used = [], 0
+        for ev in res.evidence:
+            if len(out) >= PPR_MAX_ITEMS:
+                break
+            if ev.kind == "passage":
+                nct, sec, body = split_passage(ev.text)
+            elif ev.kind == "relation":
+                rel_type = re.search(r"-\[(\w+)\]->", ev.text)
+                body, nct = await self._evidence(ev.id)
+                sec = REL_SECTION.get(rel_type.group(1), rel_type.group(1)) if rel_type else ""
+            else:
+                continue
+            cost = count_tokens(body)
+            if not body or used + cost > self.ppr_budget:
+                continue
+            used += cost
+            out.append((nct, sec, body))
+        return out
+
+    async def start_date_lines(self, as_of: datetime | None) -> dict[str, set[str]]:
+        """NCT id -> the verbatim ``Start date:`` lines of its stored Status passages (one search, cached).
+
+        The Trial entity stores the date padded to YYYY-MM-DD; the protocol line keeps CT.gov's form
+        (``2013-01``), so a citation must quote the passage, not the property.
+        """
+        key = as_of.isoformat() if as_of else ""
+        if key not in self._start_lines:
+            res = await self.graph.search("Start date", kinds=["passage"], k=1000, as_of=as_of)
+            lines: dict[str, set[str]] = {}
+            for hit in res.hits:
+                if hit.passage is None:
+                    continue
+                nct = hit.passage.source_id.removeprefix("ctgov:")
+                for m in re.finditer(r"^- (Start date: .+)$", hit.passage.text, flags=re.MULTILINE):
+                    lines.setdefault(nct, set()).add(m.group(1).strip())
+            self._start_lines[key] = lines
+        return self._start_lines[key]
+
+    async def _evidence(self, rel_id: str) -> tuple[str, str]:
+        """(quote, nct_id) of a relation's first stored evidence; the NCT id comes from ``ctgov:<NCT>``."""
+        page = await self.graph.relations.evidence(rel_id, limit=1)
+        if not page.items:
+            return "", ""
+        ev = page.items[0]
+        return ev.quote, (ev.source_id or "").removeprefix("ctgov:")
+
+    async def _quote_from(self, rel_id: str, nct: str) -> str:
+        """The relation's evidence quote from this trial's source, or "" when no evidence comes from it.
+
+        Intervention entities are shared by name (``intervention:placebo``), so an Intervention ->
+        InterventionType edge can exist because of another trial. Only edges this trial states count.
+        """
+        page = await self.graph.relations.evidence(rel_id, limit=200)
+        return next((e.quote for e in page.items if (e.source_id or "") == f"ctgov:{nct}"), "")
+
+    async def _quote(self, rel_id: str) -> str:
+        return (await self._evidence(rel_id))[0]
+
+    # Stage 3
+    async def trial_facts(self, trial_id: str, attrs: list[str], as_of: datetime | None) -> tuple[str, list]:
+        """Fact-table lines for one trial and the items they cite. Empty when the trial has no edges at as_of."""
+        nb = await self.graph.neighbors(trial_id, depth=2, direction="out", limit=1000, as_of=as_of)
+        if not nb.relations:
+            return "", []
+        ents = {n.entity.id: n.entity for n in nb.neighbors}
+        if nb.start is not None:
+            ents[nb.start.id] = nb.start
+        trial = ents.get(trial_id)
+        props = trial.properties if trial else {}
+        nct = props.get("nct_id") or trial_id.split(":", 1)[1].upper()
+        by_src: dict[str, list] = {}
+        for r in nb.relations:
+            by_src.setdefault(r.from_entity, []).append(r)
+        out_rels = by_src.get(trial_id, [])
+
+        rows: list[tuple[str, str, list[str], list[PathEdge]]] = []  # (label, section, quotes, edges)
+        title = props.get("official_title") or (trial.name if trial else nct)
+        rows.append(("official title: " + title, "Identification", [f"Official title: {title}"], []))
+
+        if "start" in attrs:
+            start = props.get("start_date")
+            stored = sorted((await self.start_date_lines(as_of)).get(nct, set()))
+            quote = [x for x in stored if _date(x.removeprefix("Start date: ")) == start][:1]
+            rows.append((f"start date: {start or 'not stated'}", "Status", quote, []))
+        if "interventions" in attrs:
+            types, quotes, edges = [], [], []
+            for r in (r for r in out_rels if r.type == "USES_INTERVENTION"):
+                for t in (t for t in by_src.get(r.to_entity, []) if t.type == "HAS_INTERVENTION_TYPE"):
+                    quote = await self._quote_from(t.id, nct)
+                    if not quote:
+                        continue
+                    tname = ents[t.to_entity].name if t.to_entity in ents else t.to_entity
+                    types.append(f"{tname} ({ents[r.to_entity].name if r.to_entity in ents else r.to_entity})")
+                    quotes.append(quote)
+                    edges += [_edge(r, ents), _edge(t, ents)]
+            rows.append(("intervention types: " + ("; ".join(types) or "none listed"), "Interventions", quotes, edges))
+        if "designations" in attrs:
+            seen: dict[str, tuple[str, list[PathEdge]]] = {}
+            for r in (r for r in out_rels if r.type == "HAS_OUTCOME"):
+                om = ents.get(r.to_entity)
+                if om is None or om.properties.get("source") != "results":
+                    continue
+                for d in (d for d in by_src.get(r.to_entity, []) if d.type == "HAS_DESIGNATION"):
+                    dname = ents[d.to_entity].name if d.to_entity in ents else d.to_entity
+                    if dname not in seen:
+                        seen[dname] = (await self._quote(d.id), [_edge(r, ents), _edge(d, ents)])
+            label = ", ".join(sorted(seen)) if seen else "none (no posted results)"
+            rows.append(("outcome designations (posted results): " + label, "Outcome Measures (posted results)",
+                         [q for q, _ in seen.values()], [e for _, es in seen.values() for e in es]))
+        if "ages" in attrs:
+            groups, quotes, edges = [], [], []
+            for r in out_rels:
+                tgt = ents.get(r.to_entity)
+                if tgt is None:
+                    continue
+                if (r.type == "REQUIRES_CRITERION" and tgt.properties.get("kind") == "age_group") or \
+                        r.type in ("HAS_MIN_AGE", "HAS_MAX_AGE"):
+                    groups.append(tgt.name)
+                    quotes.append(await self._quote(r.id))
+                    edges.append(_edge(r, ents))
+            rows.append(("eligible age groups: " + (", ".join(sorted(groups)) or "not stated"),
+                         "Eligibility", quotes, edges))
+        for attr, rel_type, section in (("phase", "HAS_PHASE", "Design"), ("sponsor", "SPONSORED_BY", "Sponsor"),
+                                        ("conditions", "TARGETS_CONDITION", "Conditions")):
+            if attr in attrs:
+                rels = [r for r in out_rels if r.type == rel_type]
+                names = [ents[r.to_entity].name for r in rels if r.to_entity in ents]
+                rows.append((f"{attr}: " + (", ".join(names) or "not stated"), section,
+                             [await self._quote(r.id) for r in rels], [_edge(r, ents) for r in rels]))
+
+        items = []
+        lines = [f"Trial {nct}:"]
+        for label, section, quotes, edges in rows:
+            quotes = [q for q in dict.fromkeys(quotes) if q]
+            if quotes:
+                items.append(_Item(Citation(n=0, nct_id=nct, section=section, text="\n".join(quotes)), edges))
+                lines.append(f"  - {label} {{cite}}")
+            else:
+                lines.append(f"  - {label}")
+        return "\n".join(lines), items
+
+    async def build_context(self, question: str, as_of: datetime | None, matched_types: set[str]):
+        attrs = select_attributes(question, matched_types)
+        trial_ids = await self.trial_ids()
+        facts, passages = await asyncio.gather(
+            asyncio.gather(*(self.trial_facts(t, attrs, as_of) for t in trial_ids)),
+            self.passages(question, as_of),
+        )
+        numbered: dict[int, _Item] = {}
+        blocks = ["Graph facts (one block per trial, from typed HydraDB edges):"]
+        n = 0
+        for text, items in facts:
+            if not text:
+                continue
+            for item in items:
+                n += 1
+                item.citation.n = n
+                numbered[n] = item
+                text = text.replace("{cite}", f"[{n}]", 1)
+            blocks.append(text)
+        if passages:
+            blocks.append("\nRetrieved protocol evidence (personalized PageRank):")
+            for nct, sec, body in passages:
+                n += 1
+                numbered[n] = _Item(Citation(n=n, nct_id=nct, section=sec, text=body))
+                blocks.append(f"[{n}] {nct} > {sec}\n{body}")
+        return "\n".join(blocks), numbered, attrs
+
+    async def run(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None) -> GraphRun:
+        start = time.perf_counter()
+        reason, rep = await self.gate(question, as_of)
+        verdict = rep.verdict
+        if reason:
+            return GraphRun(GraphAnswer(answer="", abstained=True, abstain_reason=reason,
+                                        latency_ms=(time.perf_counter() - start) * 1000), verdict=verdict)
+        matched = {m for t in rep.terms if t.status == "type" for m in t.matches}
+        context, numbered, _ = await self.build_context(question, as_of, matched)
+        tokens = count_tokens(context)
+        if self.llm is None:
+            raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
+        reply = await answer_from_context(self.llm, question, context, options)
+        cited = [k for k in cited_numbers(reply.text) if k in numbered]
+        abstained = is_abstention(reply.text)
+        path: list[PathEdge] = []
+        for k in cited:
+            for e in numbered[k].edges:
+                if e not in path:
+                    path.append(e)
+        ans = GraphAnswer(
+            answer=reply.text.strip(),
+            abstained=abstained,
+            abstain_reason="The retrieved graph facts and passages do not contain the answer." if abstained else None,
+            citations=[numbered[k].citation for k in cited],
+            path=path,
+            retrieved_tokens=tokens,
+            latency_ms=(time.perf_counter() - start) * 1000,
+            cost_usd=reply.cost_usd,
+        )
+        facts = context.split("\nRetrieved protocol evidence")[0]
+        return GraphRun(ans, context=context, items={k: v.citation for k, v in numbered.items()},
+                        fact_table_tokens=count_tokens(facts), fact_table_trials=facts.count("\nTrial NCT"),
+                        raw_reply=reply.text, verdict=verdict,
+                        input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+
+
+_default: TrialGraphQA | None = None
+_default_graph = None
+_default_lock = asyncio.Lock()
+
+
+async def _qa() -> TrialGraphQA:
+    """Shared instance. The lock stops concurrent first calls from each opening a SelfGraph connection."""
+    global _default, _default_graph
+    async with _default_lock:
+        if _default is not None:
+            return _default
+        from trialgraph.ingest import open_graph
+        from trialgraph.llm import LiteLLM
+
+        settings = Settings.from_env()
+        graph = open_graph(settings)
+        await graph.__aenter__()
+        _default_graph, _default = graph, TrialGraphQA(graph, LiteLLM(settings))
+        return _default
+
+
+async def answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:
+    """Answer one question from the trialgraph_eval graph. Shared interface for the API and UI."""
+    return (await (await _qa()).run(question, as_of=as_of)).answer
+
+
+def short_answer(run: GraphRun) -> str:
+    return final_answer(run.raw_reply) if run.raw_reply else ""
