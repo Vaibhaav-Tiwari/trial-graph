@@ -195,3 +195,34 @@ def test_stratified_sample_is_proportional_and_reproducible():
     counts = Counter(i.question_type for i in a)
     assert counts == {"Cross-Comparison": 52, "Evidence Synthesis": 28, "Multi-Hop Reasoning": 5, "Subset Reasoning": 15}
     assert a != eval_runner.stratified_sample(items, 100, seed=14)
+
+
+def test_answer_sees_every_successful_query_numbered_across_results(db):
+    llm = ScriptLLM([
+        "```sql\nSELECT nct_id, start_date FROM studies ORDER BY nct_id LIMIT 1\n```",
+        "```sql\nSELECT nope FROM studies\n```",
+        "```sql\nSELECT nct_id, intervention_type FROM interventions ORDER BY nct_id\n```",
+        "DONE",
+        "ANSWER: Drug [1][2]",
+    ])
+    run = asyncio.run(SQLAgent(db, llm).answer("q?"))
+    prompt = llm.calls[-1][1]
+    assert prompt.index("start_date=") < prompt.index("intervention_type=")  # oldest first
+    assert "nope" not in prompt  # failed queries are not context
+    assert sorted(run.items) == list(range(1, len(run.items) + 1)) and len(run.items) >= 2
+    assert run.items[1].text.startswith("nct_id=") and "start_date=" in run.items[1].text
+    assert run.context_note == {"results_used": 2, "results_dropped": 0, "rows_dropped": 0}
+    assert run.result_rows == len(run.items) and run.final_error is False
+
+
+def test_token_cap_keeps_the_most_recent_results():
+    from trialgraph.sql_agent import QueryResult, result_context
+
+    old = QueryResult("SELECT old", ["nct_id", "x"], [("NCT00000001", "a" * 400)] * 20)
+    new = QueryResult("SELECT new", ["nct_id", "y"], [("NCT00000002", "b")])
+    ctx, items, note = result_context([old, new], token_cap=300)
+    assert "SELECT new" in ctx and "SELECT old" not in ctx
+    assert note["results_dropped"] == 1 and "older results" in ctx
+    assert [c.nct_id for c in items.values()] == ["NCT00000002"]
+    _, items2, note2 = result_context([old], token_cap=300)  # one large result: rows trimmed, not dropped
+    assert note2["rows_dropped"] > 0 and 0 < len(items2) < 20

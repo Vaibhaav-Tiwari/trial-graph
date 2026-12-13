@@ -517,6 +517,7 @@ async def sql_system(settings: Settings, llm: LLM):
     from trialgraph.llm import cited_numbers
     from trialgraph.sql_agent import (
         CONTEXT_ROWS,
+        CONTEXT_TOKEN_CAP,
         MAX_SQL_STEPS,
         QUERY_TIMEOUT_S,
         TABLES,
@@ -535,11 +536,14 @@ async def sql_system(settings: Settings, llm: LLM):
                 "input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "grounded": None,
                 "extra": {"sql_steps": r.sql_steps, "llm_calls": r.llm_calls, "sql_final_error": r.final_error,
                           "final_sql": r.final_sql, "sql_queries": r.queries, "sql_rows": r.result_rows,
-                          "schema_tokens": r.schema_tokens,
+                          "schema_tokens": r.schema_tokens, "sql_context": r.context_note,
                           "cited_rows_valid": bool(cited) and all(k in r.items for k in cited)}}
 
     return fn, {"database": db.name, "tables": list(TABLES), "max_sql_steps": MAX_SQL_STEPS,
                 "query_timeout_s": QUERY_TIMEOUT_S, "context_row_cap": CONTEXT_ROWS,
+                "context": f"every successful query's rows, oldest first, numbered across results; above "
+                           f"{CONTEXT_TOKEN_CAP} tokens the oldest results are dropped first",
+                "context_token_cap": CONTEXT_TOKEN_CAP,
                 "leakage": "schema and prompts built from the CT.gov snapshots only; the dataset's sql_query, "
                            "sql_response, gold answers and questions are never read for them",
                 "grounding": "n/a: context items are SQL result rows, not protocol text; cited_rows_valid_rate "

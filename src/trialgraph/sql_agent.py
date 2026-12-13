@@ -24,8 +24,9 @@ they reach every system, through the eval runner.
 
 Agent. claude-sonnet-4-6 at temperature 0 (the shared `LiteLLM`). Up to `MAX_SQL_STEPS` turns: the model
 writes one SELECT, sees its rows or error, and either writes another or replies DONE. Queries run on a
-read-only connection with a time limit and a row cap. The last successful result becomes the numbered context
-(`[n]` = one result row) for the shared answer prompt and options rule, so grading matches the other systems.
+read-only connection with a time limit and a row cap. Every successful result, oldest first, becomes the
+numbered context (`[n]` = one result row, numbered across results; above `CONTEXT_TOKEN_CAP` tokens the oldest
+results are dropped first and the cut is stated in the context) for the shared answer prompt and options rule, so grading matches the other systems.
 The SQL turns get the same outcome-designation sentence the shared answer prompt carries.
 """
 
@@ -49,7 +50,8 @@ from trialgraph.models import Citation
 MAX_SQL_STEPS = 4
 QUERY_TIMEOUT_S = 2.0
 PREVIEW_ROWS = 50  # rows the agent sees after each query
-CONTEXT_ROWS = 200  # rows passed to the answer prompt
+CONTEXT_ROWS = 200  # rows kept per query result
+CONTEXT_TOKEN_CAP = 6000  # tokens of query results passed to the answer prompt; the most recent are kept
 ENUM_MAX_DISTINCT = 15
 
 TABLES: dict[str, list[tuple[str, str]]] = {
@@ -257,7 +259,8 @@ class SQLRun:
     final_error: bool  # the last query the agent ran returned an error
     queries: list[dict[str, Any]]
     schema_tokens: int
-    result_rows: int | None  # rows in the result used as context; None when no query succeeded
+    result_rows: int | None  # rows across successful results; None when no query succeeded
+    context_note: dict = field(default_factory=dict)  # results used, and any dropped by CONTEXT_TOKEN_CAP
 
 
 def _extract_sql(text: str) -> str | None:
@@ -268,22 +271,60 @@ def _extract_sql(text: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
-def result_context(res: QueryResult | None) -> tuple[str, dict[int, Citation]]:
-    """Numbered context: the query, then one [n] per result row."""
-    if res is None or res.error:
-        return "No SQL query returned a result.", {}
-    items: dict[int, Citation] = {}
-    lines = [f"SQL query run against the trial database:\n{res.sql}", f"Result ({len(res.rows)} rows):"]
+def _result_block(res: QueryResult, first_n: int, max_rows: int | None = None) -> tuple[list[str], list[Citation]]:
+    rows = _render_rows(res, CONTEXT_ROWS if max_rows is None else max_rows)
     nct_col = res.columns.index("nct_id") if "nct_id" in res.columns else None
-    for n, text in enumerate(_render_rows(res, CONTEXT_ROWS), 1):
-        nct = res.rows[n - 1][nct_col] if nct_col is not None else ""
-        items[n] = Citation(n=n, nct_id=str(nct or ""), section="SQL result row", text=text)
-        lines.append(f"[{n}] {text}")
-    if not items:
+    cites = [Citation(n=first_n + i, nct_id=str((res.rows[i][nct_col] if nct_col is not None else "") or ""),
+                      section="SQL result row", text=text) for i, text in enumerate(rows)]
+    lines = [f"SQL query:\n{res.sql}", f"Result ({len(res.rows)} rows):"] + [f"[{c.n}] {c.text}" for c in cites]
+    if not cites:
         lines.append("(no rows)")
     if res.truncated:
         lines.append(f"(result capped at {CONTEXT_ROWS} rows)")
-    return "\n".join(lines), items
+    return lines, cites
+
+
+def result_context(results: list[QueryResult], token_cap: int = CONTEXT_TOKEN_CAP) -> tuple[str, dict[int, Citation], dict]:
+    """Numbered context from every successful query, oldest first; [n] runs across all of them.
+
+    When the results exceed `token_cap`, the oldest results are dropped first, then rows from the end of the
+    oldest result kept, so the most recent results survive. The third value records what was dropped.
+    """
+    good = [r for r in results if not r.error]
+    if not good:
+        return "No SQL query returned a result.", {}, {"results_used": 0, "results_dropped": 0, "rows_dropped": 0}
+    kept: list[QueryResult] = []
+    used = 0
+    for res in reversed(good):
+        cost = count_tokens("\n".join(_result_block(res, 1)[0]))
+        if kept and used + cost > token_cap:
+            break
+        kept.insert(0, res)
+        used += cost
+    dropped_results = len(good) - len(kept)
+    rows_dropped = 0
+    # If even the kept results exceed the cap (one large result), trim rows of the oldest kept result.
+    while len(kept) >= 1 and used > token_cap:
+        oldest = kept[0]
+        n_rows = len(_render_rows(oldest, CONTEXT_ROWS))
+        if n_rows <= 1:
+            break
+        keep_rows = max(1, int(n_rows * token_cap / used) - 1)
+        rows_dropped += n_rows - keep_rows
+        oldest = QueryResult(oldest.sql, oldest.columns, oldest.rows[:keep_rows], True, None)
+        kept[0] = oldest
+        used = sum(count_tokens("\n".join(_result_block(r, 1)[0])) for r in kept)
+    lines = ["SQL queries run against the trial database, oldest first, with their results:"]
+    if dropped_results or rows_dropped:
+        lines.append(f"(context cap {token_cap} tokens: {dropped_results} older results and {rows_dropped} rows "
+                     "left out; the most recent results are kept)")
+    items: dict[int, Citation] = {}
+    for res in kept:
+        block, cites = _result_block(res, len(items) + 1)
+        lines += [""] + block
+        items |= {c.n: c for c in cites}
+    note = {"results_used": len(kept), "results_dropped": dropped_results, "rows_dropped": rows_dropped}
+    return "\n".join(lines), items, note
 
 
 class SQLAgent:
@@ -314,8 +355,7 @@ class SQLAgent:
             if sql is None:
                 break
             history.append(await asyncio.to_thread(run_query, self.db, sql))
-        good = next((r for r in reversed(history) if not r.error), None)
-        context, items = result_context(good)
+        context, items, cap_note = result_context(history)
         final = await answer_from_context(self.llm, question, context, options)
         calls += 1
         cost += final.cost_usd
@@ -337,5 +377,6 @@ class SQLAgent:
             final_error=bool(history and history[-1].error),
             queries=[{"sql": r.sql, "error": r.error, "rows": len(r.rows)} for r in history],
             schema_tokens=count_tokens(self.system),
-            result_rows=len(good.rows) if good else None,
+            result_rows=sum(len(r.rows) for r in history if not r.error) if any(not r.error for r in history) else None,
+            context_note=cap_note,
         )
