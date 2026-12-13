@@ -22,6 +22,7 @@ dependencies = [
     "matplotlib>=3.8",
     "fastembed>=0.4",
     "tiktoken>=0.7",
+    "lightrag-hku==1.5.8",  # Baseline D; pinned because its SDK changes between releases
 ]
 
 [project.optional-dependencies]
