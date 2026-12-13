@@ -208,6 +208,7 @@ def test_query_passes_question_and_as_of(env):
     assert body["path"][0]["rel_type"] == "HAS_OUTCOME"
     assert env.calls == [("Which types?", datetime(2014, 1, 1, 23, 59, 59, tzinfo=UTC), ["DRUG", "OTHER"])]
     assert body["options"] == ["DRUG", "OTHER"]
+    assert body["options_source"] == "benchmark:tier_a"
     assert body["final_answer"] == "DRUG [1]"
     assert body["reasoning"] == "NCT00000001 uses a drug [1]."
     assert body["answer"].endswith("ANSWER: DRUG [1]")  # the full reply is still returned
@@ -333,9 +334,11 @@ def test_certifications_ignores_malformed_ids():
 
 
 def test_query_free_question_gets_no_options_and_explicit_options_win(env):
-    env.client.post("/query", json={"question": "Something not in the benchmark"})
-    env.client.post("/query", json={"question": "Which types?", "options": ["YES", "NO"]})
+    free = env.client.post("/query", json={"question": "Something not in the benchmark"}).json()
+    explicit = env.client.post("/query", json={"question": "Which types?", "options": ["YES", "NO"]}).json()
     assert [c[2] for c in env.calls] == [None, ["YES", "NO"]]
+    assert (free["options"], free["options_source"]) == (None, None)
+    assert explicit["options_source"] == "request"
 
 
 def test_benchmark_options_match_tier_a_question_text(monkeypatch):
@@ -363,6 +366,7 @@ def test_split_answer_final_and_reasoning():
 
     assert split_answer("step one [1]\n**ANSWER:** Drug, Other") == ("Drug, Other", "step one [1]")
     assert split_answer("step\nANSWER:\nYes\ntrailing") == ("Yes", "step\ntrailing")
+    assert split_answer("step\n**ANSWER:**\nDrug") == ("Drug", "step")
     assert split_answer("no marker here") == ("", "no marker here")
     assert split_answer("") == ("", "")
 
@@ -398,5 +402,25 @@ def test_web_keeps_clause_line_breaks_and_renders_final_answer_and_path_groups()
     css, js = (web / "style.css").read_text(), (web / "app.js").read_text()
     clause = css[css.index(".clause {"):]
     assert "white-space: pre-wrap" in clause[: clause.index("}")]
-    for needle in ("r.final_answer", "Show reasoning", "trial-group", "toggle-all", "r.path_meta"):
+    for needle in ("r.final_answer", "Show reasoning", "trial-group", "toggle-all", "r.path_meta",
+                   'r.options_source !== "benchmark:tier_a"', "Answer options supplied from the benchmark (tier_a)"):
         assert needle in js
+
+
+def test_query_runs_options_lookup_off_the_event_loop(tmp_path):
+    import threading
+
+    seen = {}
+
+    def lookup(question):
+        seen["lookup"] = threading.current_thread()
+
+    async def fake_answer(question, *, as_of=None, options=None):
+        seen["loop"] = threading.current_thread()  # coroutines run on the event loop's thread
+        return GraphAnswer(answer="ANSWER: x", abstained=False)
+
+    app = create_app(settings=Settings(data_dir=tmp_path, reports_dir=tmp_path), graphs=NS(),
+                     answer_fn=fake_answer, options_lookup=lookup)
+    with TestClient(app) as client:
+        assert client.post("/query", json={"question": "q"}).status_code == 200
+    assert seen["lookup"] is not seen["loop"]

@@ -8,6 +8,7 @@ byte-for-byte what `make ingest` wrote, and the review namespace holds only what
 
 from __future__ import annotations
 
+import asyncio
 import difflib
 import json
 import logging
@@ -206,7 +207,8 @@ def split_answer(text: str) -> tuple[str, str]:
     lines = text.splitlines()
     for i in range(len(lines) - 1, -1, -1):
         if _ANSWER_LINE.match(lines[i]):
-            rest = lines[:i] + lines[i + 1:] if lines[i].split(":", 1)[1].strip() else lines[:i] + lines[i + 2:]
+            same_line = lines[i].split(":", 1)[1].strip().strip("*").strip()
+            rest = lines[:i] + lines[i + 1:] if same_line else lines[:i] + lines[i + 2:]
             return final, "\n".join(rest).strip()
     return final, text.strip()
 
@@ -352,7 +354,12 @@ def create_app(
     async def query(body: QueryIn) -> dict[str, Any]:
         if not body.question.strip():
             raise HTTPException(422, "question is empty")
-        options = body.options or lookup_options(body.question)
+        if body.options:
+            options, options_source = body.options, "request"
+        else:
+            # The first lookup reads the dataset (maybe a download); keep it off the event loop.
+            options = await asyncio.to_thread(lookup_options, body.question)
+            options_source = "benchmark:tier_a" if options else None
         result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of), options=options)
         body_out = result.model_dump()
         final, reasoning = split_answer(result.answer)
@@ -362,6 +369,7 @@ def create_app(
             "reasoning": reasoning,
             "path_meta": annotate_path(body_out["path"], body_out["citations"], result.answer),
             "options": options,
+            "options_source": options_source,
             "backend": backend,
         }
 

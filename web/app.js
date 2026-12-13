@@ -65,6 +65,14 @@ function formatAnswer(text, known) {
     known.has(Number(n)) ? `<button class="cite" data-n="${n}">[${n}]</button>` : m);
 }
 
+// Say so when /query supplied the benchmark's closed answer vocabulary, as make eval does.
+function optionsNote(r, max = 6) {
+  if (r.options_source !== "benchmark:tier_a" || !r.options || !r.options.length) return "";
+  const shown = r.options.slice(0, max).join(", ");
+  const more = r.options.length > max ? `, … (${r.options.length} options)` : "";
+  return `<div class="options-note muted small">Answer options supplied from the benchmark (tier_a): ${esc(shown + more)}</div>`;
+}
+
 function renderAnswer(r) {
   const el = $("#answer");
   el.classList.remove("muted");
@@ -76,6 +84,7 @@ function renderAnswer(r) {
     if (r.final_answer) {
       el.innerHTML = `<div class="final"><div class="final-label">Final answer</div>
         <div class="final-text">${formatAnswer(r.final_answer, known)}</div></div>` +
+        optionsNote(r) +
         (r.reasoning ? `<details class="reasoning"><summary>Show reasoning</summary>
           <div class="reasoning-text">${formatAnswer(r.reasoning, known)}</div></details>` : "");
     } else {

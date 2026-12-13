@@ -138,3 +138,4 @@ td { font-variant-numeric: tabular-nums; }
 .toggle-all { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 3px 8px; font-size: 12px; }
 .trial-group { border-top: 1px solid var(--line); padding: 4px 0; }
 .trial-group summary { color: var(--text); }
+.options-note { margin: -4px 0 10px 15px; }
