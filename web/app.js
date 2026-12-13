@@ -67,6 +67,9 @@ function formatAnswer(text, known) {
 
 // Say so when /query supplied the benchmark's closed answer vocabulary, as make eval does.
 function optionsNote(r, max = 6) {
+  if (r.options_status === "loading") {
+    return `<div class="options-note muted small">Benchmark answer options were still loading; answered without them.</div>`;
+  }
   if (r.options_source !== "benchmark:tier_a" || !r.options || !r.options.length) return "";
   const shown = r.options.slice(0, max).join(", ");
   const more = r.options.length > max ? `, … (${r.options.length} options)` : "";

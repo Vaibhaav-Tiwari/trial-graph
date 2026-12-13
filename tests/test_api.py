@@ -346,9 +346,11 @@ def test_benchmark_options_match_tier_a_question_text(monkeypatch):
 
     item = NS(question="Which  intervention types\nappear?", possible_answers=["DRUG", "OTHER"])
     monkeypatch.setattr(data_loader, "load_qa", lambda split, settings=None: [item])
-    lookup = api.benchmark_options(Settings())
-    assert lookup("which intervention types appear?") == ["DRUG", "OTHER"]
-    assert lookup("a question of my own") is None
+    opts = api.BenchmarkOptions.from_settings(Settings())
+    opts.start()
+    assert opts.ready.wait(5)
+    assert opts.get("which intervention types appear?") == (["DRUG", "OTHER"], "ready")
+    assert opts.get("a question of my own") == (None, "ready")
 
 
 def test_benchmark_options_unavailable_dataset_passes_none(monkeypatch):
@@ -358,7 +360,50 @@ def test_benchmark_options_unavailable_dataset_passes_none(monkeypatch):
         raise OSError("offline")
 
     monkeypatch.setattr(data_loader, "load_qa", fail)
-    assert api.benchmark_options(Settings())("anything") is None
+    opts = api.BenchmarkOptions.from_settings(Settings())
+    opts.start()
+    assert opts.ready.wait(5)
+    assert opts.get("anything") == (None, "unavailable")
+
+
+def test_slow_options_load_never_blocks_health_or_query(tmp_path):
+    """While the dataset read hangs, /health and /query answer at once; /query runs without options."""
+    import threading
+    import time
+
+    from trialgraph.api import BenchmarkOptions
+
+    release = threading.Event()
+
+    def slow_load():
+        release.wait(30)  # stands in for a stalled hf_hub_download
+        return {"which types?": ["DRUG", "OTHER"]}
+
+    calls = []
+
+    async def fake_answer(question, *, as_of=None, options=None):
+        calls.append(options)
+        return GraphAnswer(answer="ANSWER: x", abstained=False)
+
+    opts = BenchmarkOptions(slow_load)
+    app = create_app(settings=Settings(data_dir=tmp_path, reports_dir=tmp_path), graphs=Handles(
+        FakeGraph("trialgraph_eval", read_only=True), FakeGraph("trialgraph_review")),
+        answer_fn=fake_answer, options_lookup=opts)
+    try:
+        with TestClient(app) as client:
+            t0 = time.perf_counter()
+            assert client.get("/health").status_code == 200
+            body = client.post("/query", json={"question": "Which types?"}).json()
+            assert time.perf_counter() - t0 < 2
+            assert (body["options"], body["options_status"]) == (None, "loading")
+            release.set()
+            assert opts.ready.wait(5)
+            body = client.post("/query", json={"question": "Which types?"}).json()
+            assert (body["options"], body["options_status"]) == (["DRUG", "OTHER"], "ready")
+            assert body["options_source"] == "benchmark:tier_a"
+        assert calls == [None, ["DRUG", "OTHER"]]
+    finally:
+        release.set()
 
 
 def test_split_answer_final_and_reasoning():
@@ -403,24 +448,6 @@ def test_web_keeps_clause_line_breaks_and_renders_final_answer_and_path_groups()
     clause = css[css.index(".clause {"):]
     assert "white-space: pre-wrap" in clause[: clause.index("}")]
     for needle in ("r.final_answer", "Show reasoning", "trial-group", "toggle-all", "r.path_meta",
-                   'r.options_source !== "benchmark:tier_a"', "Answer options supplied from the benchmark (tier_a)"):
+                   'r.options_source !== "benchmark:tier_a"', "Answer options supplied from the benchmark (tier_a)",
+                   'r.options_status === "loading"'):
         assert needle in js
-
-
-def test_query_runs_options_lookup_off_the_event_loop(tmp_path):
-    import threading
-
-    seen = {}
-
-    def lookup(question):
-        seen["lookup"] = threading.current_thread()
-
-    async def fake_answer(question, *, as_of=None, options=None):
-        seen["loop"] = threading.current_thread()  # coroutines run on the event loop's thread
-        return GraphAnswer(answer="ANSWER: x", abstained=False)
-
-    app = create_app(settings=Settings(data_dir=tmp_path, reports_dir=tmp_path), graphs=NS(),
-                     answer_fn=fake_answer, options_lookup=lookup)
-    with TestClient(app) as client:
-        assert client.post("/query", json={"question": "q"}).status_code == 200
-    assert seen["lookup"] is not seen["loop"]

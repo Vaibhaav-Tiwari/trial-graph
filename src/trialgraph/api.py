@@ -8,12 +8,13 @@ byte-for-byte what `make ingest` wrote, and the review namespace holds only what
 
 from __future__ import annotations
 
-import asyncio
+import contextlib
 import difflib
 import json
 import logging
 import os
 import re
+import threading
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from datetime import time as dtime
@@ -256,28 +257,67 @@ def _normalize_question(text: str) -> str:
     return " ".join(text.split()).lower()
 
 
-def benchmark_options(settings: Settings) -> OptionsLookup:
+class BenchmarkOptions:
     """Answer options for questions that are tier_a benchmark questions, keyed by normalized text.
 
-    `make eval` passes each question's `possible_answers` to the answerer; the API does the same for a
-    question it recognizes, so a preset gets the answer format the benchmark expects. Other questions get none.
-    The dataset is read once, on first use; if it cannot be read, no options are passed.
+    `make eval` passes each question's `possible_answers` (the closed answer vocabulary) to every system; the
+    API does the same for a question it recognizes. Reading the dataset can mean a download, so it runs once in
+    a background thread started with the app. `get` never waits for it: until the table is ready it reports
+    `loading` and the question is answered without options. If the dataset cannot be read, it reports
+    `unavailable`.
     """
-    table: dict[str, list[str] | None] | None = None
 
-    def lookup(question: str) -> list[str] | None:
-        nonlocal table
-        if table is None:
-            try:
-                from trialgraph.data_loader import load_qa
+    def __init__(self, load: Callable[[], dict[str, list[str] | None]]) -> None:
+        self._load = load
+        self._table: dict[str, list[str] | None] | None = None
+        self._lookup: OptionsLookup | None = None
+        self._failed = False
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self.ready = threading.Event()
 
-                table = {_normalize_question(i.question): i.possible_answers for i in load_qa("tier_a", settings)}
-            except (OSError, ValueError, ImportError) as exc:
-                log.warning("tier_a answer options unavailable: %s", exc)
-                table = {}
-        return table.get(_normalize_question(question))
+    @classmethod
+    def from_settings(cls, settings: Settings) -> BenchmarkOptions:
+        def load() -> dict[str, list[str] | None]:
+            from trialgraph.data_loader import load_qa
 
-    return lookup
+            return {_normalize_question(i.question): i.possible_answers for i in load_qa("tier_a", settings)}
+
+        return cls(load)
+
+    @classmethod
+    def from_lookup(cls, lookup: OptionsLookup) -> BenchmarkOptions:
+        """Wrap a plain lookup function (tests); it is ready at once."""
+        inst = cls(dict)
+        inst._table, inst._lookup = {}, lookup
+        inst.ready.set()
+        return inst
+
+    def start(self) -> None:
+        with self._lock:
+            if self._thread is None and not self.ready.is_set():
+                self._thread = threading.Thread(target=self._run, name="tier_a-options", daemon=True)
+                self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            table = self._load()
+        except Exception as exc:  # noqa: BLE001 - any failure means "answer without options"
+            log.warning("tier_a answer options unavailable: %s", exc)
+            self._failed, table = True, {}
+        self._table = table
+        self.ready.set()
+
+    def get(self, question: str) -> tuple[list[str] | None, str]:
+        """(options, status); status is `ready`, `loading` or `unavailable`. Never blocks."""
+        if not self.ready.is_set():
+            self.start()
+            return None, "loading"
+        if self._failed:
+            return None, "unavailable"
+        if self._lookup is not None:
+            return self._lookup(question), "ready"
+        return (self._table or {}).get(_normalize_question(question)), "ready"
 
 
 class QueryIn(BaseModel):
@@ -300,7 +340,7 @@ def create_app(
     graphs: Any | None = None,
     answer_fn: AnswerFn | None = None,
     review_namespace: str | None = None,
-    options_lookup: OptionsLookup | None = None,
+    options_lookup: OptionsLookup | BenchmarkOptions | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -309,11 +349,21 @@ def create_app(
         answer_fn, backend = _graph_rag_answer, "graph_rag"
     else:
         backend = getattr(answer_fn, "backend", "injected")
-    lookup_options = options_lookup or benchmark_options(settings)
+    if isinstance(options_lookup, BenchmarkOptions):
+        bench_options = options_lookup
+    elif options_lookup is not None:
+        bench_options = BenchmarkOptions.from_lookup(options_lookup)
+    else:
+        bench_options = BenchmarkOptions.from_settings(settings)
     history = _history_index(settings.data_dir)
     charts_dir = settings.reports_dir / "charts"
 
-    app = FastAPI(title="TrialGraph", version="0.1.0")
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        bench_options.start()  # read the tier_a answer options in the background
+        yield
+
+    app = FastAPI(title="TrialGraph", version="0.1.0", lifespan=lifespan)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -355,10 +405,9 @@ def create_app(
         if not body.question.strip():
             raise HTTPException(422, "question is empty")
         if body.options:
-            options, options_source = body.options, "request"
+            options, options_source, options_status = body.options, "request", "request"
         else:
-            # The first lookup reads the dataset (maybe a download); keep it off the event loop.
-            options = await asyncio.to_thread(lookup_options, body.question)
+            options, options_status = bench_options.get(body.question)
             options_source = "benchmark:tier_a" if options else None
         result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of), options=options)
         body_out = result.model_dump()
@@ -370,6 +419,7 @@ def create_app(
             "path_meta": annotate_path(body_out["path"], body_out["citations"], result.answer),
             "options": options,
             "options_source": options_source,
+            "options_status": options_status,
             "backend": backend,
         }
 
