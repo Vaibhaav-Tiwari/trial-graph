@@ -21,6 +21,8 @@ Use only the numbered context below. Do not use outside knowledge.
 Cite the context items that support each factual claim with their numbers, like [1] or [2][5].
 When the question covers a set of trials, check every trial in the context before answering.
 When the question compares two trials, give each trial's value.
+An "outcome designation" means the designation of an outcome measure with posted results (the
+"Outcome Measures (posted results)" section), not the outcomes registered in the protocol.
 If the context does not contain enough information, reply with exactly: {ABSTAIN_MARKER}
 
 End your reply with one line in this form:
@@ -79,7 +81,11 @@ def final_answer(text: str) -> str:
 
 
 def is_abstention(text: str) -> bool:
-    return ABSTAIN_MARKER in text.upper()
+    """True when the final answer is the abstain marker; with no ANSWER: line, when the reply contains it.
+
+    A reply may mention the marker while reasoning about one trial and still end with a real answer.
+    """
+    return ABSTAIN_MARKER in (final_answer(text) or text).upper()
 
 
 @dataclass
@@ -89,12 +95,14 @@ class LLMReply:
     output_tokens: int
     cost_usd: float
     latency_ms: float
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class LLM(Protocol):
     model: str
 
-    async def complete(self, system: str, user: str) -> LLMReply: ...
+    async def complete(self, system: str, user: str, *, cache_prefix: int = 0) -> LLMReply: ...
 
 
 def supports_temperature_zero(model: str) -> bool:
@@ -121,13 +129,22 @@ class LiteLLM:
         self.max_tokens = max_tokens
         self.temperature = 0.0 if supports_temperature_zero(self.model) else None
 
-    async def complete(self, system: str, user: str) -> LLMReply:
+    async def complete(self, system: str, user: str, *, cache_prefix: int = 0) -> LLMReply:
+        """``cache_prefix``: length of a leading part of ``user`` to mark for Anthropic prompt caching.
+
+        The text the model sees is the same with or without caching; only billing and latency change.
+        """
         import litellm
 
+        if cache_prefix:
+            content = [{"type": "text", "text": user[:cache_prefix], "cache_control": {"type": "ephemeral"}},
+                       {"type": "text", "text": user[cache_prefix:]}]
+        else:
+            content = user
         start = time.perf_counter()
         resp = await litellm.acompletion(
             model=self.model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
             **({"temperature": self.temperature} if self.temperature is not None else {}),
             max_tokens=self.max_tokens,
             api_key=self.api_key,
@@ -145,10 +162,16 @@ class LiteLLM:
             output_tokens=int(usage.completion_tokens),
             cost_usd=cost,
             latency_ms=latency,
+            cache_read_tokens=int(getattr(usage, "cache_read_input_tokens", 0) or 0),
+            cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0),
         )
 
 
 async def answer_from_context(
-    llm: LLM, question: str, context: str, options: list[str] | None = None
+    llm: LLM, question: str, context: str, options: list[str] | None = None, *, cache_context: bool = False
 ) -> LLMReply:
-    return await llm.complete(SYSTEM_PROMPT, build_user_prompt(question, context, options))
+    """Shared answer call. With ``cache_context``, the ``Context:`` block (identical across questions) is cached."""
+    user = build_user_prompt(question, context, options)
+    if cache_context:
+        return await llm.complete(SYSTEM_PROMPT, user, cache_prefix=len(f"Context:\n{context}\n\n"))
+    return await llm.complete(SYSTEM_PROMPT, user)

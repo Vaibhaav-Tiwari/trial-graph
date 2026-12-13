@@ -49,7 +49,8 @@ class Grade:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+    """Lowercase alphanumeric words. Apostrophes are dropped first, so "doesn't" is one word, not "doesn t"."""
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"['\u2019]", "", text.lower())).strip()
 
 
 def _enum(value: str) -> str:

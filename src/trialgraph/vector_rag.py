@@ -7,6 +7,9 @@ same text the graph stores as its sources.
 * Baseline B (``hybrid``): BM25 and dense rankings fused with Reciprocal Rank Fusion (k=60). Chunks are
   taken in fused order until the context reaches a token target, the last one trimmed at a line boundary,
   so its average retrieved tokens match TrialGraph's within 5% (tests/test_vector_fairness.py).
+* Baseline C (``longctx``): a reference ceiling, not a competitor. Every chunk of every document, in
+  corpus order, so the LLM sees the whole corpus. The context is identical for every question, so it is
+  sent with Anthropic prompt caching. Its token count grows with the corpus.
 
 Embeddings run locally (fastembed, ``BAAI/bge-small-en-v1.5``), so indexing and query embedding cost $0.
 """
@@ -165,6 +168,8 @@ class VectorRun:
     cost_usd: float
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class VectorIndex:
@@ -207,6 +212,11 @@ class VectorIndex:
         start = time.perf_counter()
         return self._build([(i, self.chunks[i].text) for i in self.dense_ranking(query)[:k]], start)
 
+    def retrieve_all(self) -> Retrieval:
+        """Baseline C: the whole corpus, every chunk in document order. Same for every question."""
+        start = time.perf_counter()
+        return self._build([(i, c.text) for i, c in enumerate(self.chunks)], start)
+
     def retrieve_hybrid(self, query: str, target_tokens: int) -> Retrieval:
         """Baseline B: RRF(BM25, dense), filled to ``target_tokens``; the last chunk is trimmed by lines."""
         start = time.perf_counter()
@@ -234,8 +244,8 @@ class VectorIndex:
 
 
 async def answer_with(llm: LLM, retrieval: Retrieval, question: str,
-                      options: list[str] | None = None) -> VectorRun:
-    reply = await answer_from_context(llm, question, retrieval.context, options)
+                      options: list[str] | None = None, *, cache_context: bool = False) -> VectorRun:
+    reply = await answer_from_context(llm, question, retrieval.context, options, cache_context=cache_context)
     cited = [k for k in cited_numbers(reply.text) if k in retrieval.items]
     return VectorRun(
         answer=reply.text.strip(),
@@ -248,4 +258,6 @@ async def answer_with(llm: LLM, retrieval: Retrieval, question: str,
         cost_usd=reply.cost_usd,
         input_tokens=reply.input_tokens,
         output_tokens=reply.output_tokens,
+        cache_read_tokens=reply.cache_read_tokens,
+        cache_write_tokens=reply.cache_write_tokens,
     )

@@ -28,10 +28,11 @@ from trialgraph.data_loader import QAItem, history_trials, load_history, load_qa
 from trialgraph.grader import grade
 from trialgraph.llm import LLM, final_answer
 
-SYSTEMS = ("dense", "hybrid", "trialgraph")
+SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx")
+COMPETITORS = ("dense", "hybrid", "trialgraph")  # longctx is a reference ceiling, not a competitor
 LABELS = {"dense": "Baseline A: dense top-10", "hybrid": "Baseline B: hybrid RRF, token-matched",
-          "trialgraph": "TrialGraph"}
-COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a"}
+          "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)"}
+COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100"}
 
 
 # Checked 2026-12-13 against https://platform.claude.com/docs/en/about-claude/pricing
@@ -131,7 +132,15 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "latency_p50_ms": _pct([r["latency_ms"] for r in rs], 0.5),
             "latency_p95_ms": _pct([r["latency_ms"] for r in rs], 0.95),
             "llm_judge_calls": sum(r["judged_by_llm"] for r in rs),
+            "total_cost_usd": sum(costs),
+            "cache_read_tokens": sum(r.get("cache_read_tokens", 0) for r in rs),
+            "cache_write_tokens": sum(r.get("cache_write_tokens", 0) for r in rs),
+            "mean_trials_in_context": statistics.fmean(r.get("trials_in_context", 0) for r in rs),
         }
+        for qt, entry in by_type.items():
+            sub = [r for r in rs if r["question_type"] == qt]
+            entry["mean_trials_in_context"] = statistics.fmean(r.get("trials_in_context", 0) for r in sub)
+            entry["abstained"] = sum(r["abstained"] for r in sub)
     return out
 
 
@@ -148,7 +157,72 @@ def _temperature(meta: dict[str, Any]) -> str:
     return f"temperature {t:g}"
 
 
-def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any]) -> None:
+def why_baselines_miss(summary: dict[str, Any], qtypes: list[str]) -> list[str]:
+    systems = [s for s in SYSTEMS if s in summary]
+    L = ["", "## Why the baselines abstain or miss", "",
+         ("Every tier_a template asks about a set of trials (\"trials using Drug interventions\", \"Primary outcome "
+          "designation trials\") or names two trials. A correct answer needs the relevant field from every trial "
+          "in that set. The table gives the mean number of distinct trials with at least one item in each system's "
+          "context, and the abstentions, per question type."), "",
+         "| Question type | " + " | ".join(f"{LABELS[s]}: trials / abstained" for s in systems) + " |",
+         "|---|" + "---:|" * len(systems)]
+    for qt in qtypes:
+        cells = [f"{summary[s]['by_question_type'][qt]['mean_trials_in_context']:.1f} / "
+                 f"{summary[s]['by_question_type'][qt]['abstained']}" for s in systems]
+        L.append(f"| {qt} | " + " | ".join(cells) + " |")
+    L.append("| All | " + " | ".join(f"{summary[s]['mean_trials_in_context']:.1f} / {summary[s]['abstained']}"
+                                     for s in systems) + " |")
+    L += ["", ("A trial counts above when any chunk of it is in context. That is not enough to answer: a set "
+               "question like \"intervention types in Primary outcome trials\" needs two sections of each trial "
+               "(Interventions and Outcome Measures), and chunks ranked by similarity to the question rarely bring "
+               "both for every trial. The LLM is told to use only the context, so it abstains or answers from a "
+               "partial set. TrialGraph's fact table puts the asked-for fields of every trial side by side. "
+               "Reference C has every section of every trial.")]
+    return L
+
+
+def limits(meta: dict[str, Any], summary: dict[str, Any], records: list[dict[str, Any]]) -> list[str]:
+    from trialgraph.graph_rag import ATTRIBUTES
+
+    tg = [r for r in records if r["system"] == "trialgraph" and r.get("fact_table_trials")]
+    per_trial = statistics.fmean(r["fact_table_tokens"] / r["fact_table_trials"] for r in tg) if tg else float("nan")
+    fact = statistics.fmean(r["fact_table_tokens"] for r in tg) if tg else float("nan")
+    L = ["", "## Limits of this comparison", "",
+         ("- **How the outcome rule was chosen.** The benchmark's outcome designations come from posted-results "
+          "outcome measures. We found this by computing the 11 tier_a designation-filter answers both ways "
+          "(results: 11/11, registered protocol outcomes: 0/11; `docs/dataset_audit.md`). That check used ground "
+          "truth. TrialGraph applies it as a filter (`OutcomeMeasure.source == results`); all systems get the "
+          "same rule as a sentence in the shared system prompt."),
+         ("- **Attribute selection matches question wording.** `graph_rag.select_attributes` picks fact-table "
+          "fields with fixed keyword lists written for this ontology: "
+          + "; ".join(f"{a}: {', '.join(w)}" for a, (w, _) in ATTRIBUTES.items())
+          + ". Questions phrased with other words fall back to intervention types and outcome designations."),
+         (f"- **The fact table lists every trial.** Mean fact table: {fact:.0f} tokens for "
+          f"{meta.get('corpus_trials')} trials, about {per_trial:.0f} tokens per trial. It grows linearly with "
+          "the number of trials (tier_b: 129). The graph does not yet pick the trials a question needs."),
+         ]
+    if "trialgraph" in summary and "hybrid" in summary:
+        ratio = summary["trialgraph"]["latency_p50_ms"] / summary["hybrid"]["latency_p50_ms"]
+        L.append(f"- **TrialGraph is slower.** p50 latency is {ratio:.1f}x Baseline B's "
+                 f"({summary['trialgraph']['latency_p50_ms']:.0f} ms vs {summary['hybrid']['latency_p50_ms']:.0f} ms); "
+                 "`check_answerable` and 13 `neighbors` reads run before generation.")
+    by_id: dict[str, dict[str, dict[str, Any]]] = {}
+    for r in records:
+        by_id.setdefault(r["id"], {})[r["system"]] = r
+    wins = [(i, rs) for i, rs in by_id.items() if "trialgraph" in rs and not rs["trialgraph"]["correct"]
+            and any(rs.get(s, {}).get("correct") for s in ("dense", "hybrid"))]
+    L += ["", f"### Questions where Baseline A or B is right and TrialGraph is wrong ({len(wins)})", "",
+          "| id | template | right | gold | TrialGraph answered |", "|---|---|---|---|---|"]
+    for i, rs in sorted(wins, key=lambda x: (x[1]["trialgraph"]["qa_template"], x[0])):
+        right = ", ".join(LABELS[s].split(":")[0] for s in ("dense", "hybrid") if rs.get(s, {}).get("correct"))
+        pred = rs["trialgraph"]["predicted"].replace("|", "/")[:80]
+        L.append(f"| `{i}` | {rs['trialgraph']['qa_template']} | {right} | {rs['trialgraph']['gold'][:40]} | {pred} |")
+    return L
+
+
+def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
+                   records: list[dict[str, Any]] | None = None) -> None:
+    records = records or []
     systems = [s for s in SYSTEMS if s in summary]
     qtypes = sorted({qt for s in systems for qt in summary[s]["by_question_type"]})
     L = [
@@ -177,18 +251,28 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any]) ->
         n = summary[systems[0]]["by_question_type"].get(qt, {}).get("n", 0)
         cells = [f"{summary[s]['by_question_type'][qt]['accuracy']:.1%}" for s in systems]
         L.append(f"| {qt} | {n} | " + " | ".join(cells) + " |")
-    L += ["", "## Where each system wins", ""]
+    if "longctx" in summary:
+        c = summary["longctx"]
+        L += ["", (f"Reference C puts all {meta.get('corpus_trials')} protocol documents ({c['avg_retrieved_tokens']:.0f} "
+                   "tokens) in every prompt. It is a ceiling for what the LLM can do with the whole corpus in view, "
+                   "not a retrieval system: its prompt grows with the corpus. With prompt caching its query-time cost "
+                   f"was ${c['cost_per_question_usd']:.5f} per question (cache reads {c['cache_read_tokens']:,} tokens, "
+                   f"cache writes {c['cache_write_tokens']:,} tokens, ${c['total_cost_usd']:.2f} for the run).")]
+    competitors = [s for s in COMPETITORS if s in summary]
+    L += ["", "## Where each system wins (A, B, TrialGraph)", ""]
     if "trialgraph" in summary:
         for qt in qtypes:
-            acc = {s: summary[s]["by_question_type"][qt]["accuracy"] for s in systems}
+            acc = {s: summary[s]["by_question_type"][qt]["accuracy"] for s in competitors}
             best = max(acc.values())
-            winners = [LABELS[s] for s in systems if acc[s] == best]
+            winners = [LABELS[s] for s in competitors if acc[s] == best]
             L.append(f"- {qt}: {' and '.join(winners)} ({best:.1%})"
                      + (" (tie)" if len(winners) > 1 else ""))
+    L += why_baselines_miss(summary, qtypes)
+    L += limits(meta, summary, records)
     tg_tokens = summary.get("trialgraph", {}).get("avg_retrieved_tokens")
     hy_tokens = summary.get("hybrid", {}).get("avg_retrieved_tokens")
     L += ["", "## Fairness and method", "",
-          "- All three systems read the markdown `ingest.build_document` renders from the same frozen CT.gov records.",
+          "- All systems read the markdown `ingest.build_document` renders from the same frozen CT.gov records.",
           ("- Tokens are counted with tiktoken `cl100k_base` over the full numbered context each system passes to "
           "the LLM."),
           f"- Baseline B token target: {meta.get('hybrid_target_tokens')} (TrialGraph's mean over questions that "
@@ -344,6 +428,8 @@ async def run(args: argparse.Namespace) -> int:
                cited=cited, grounded=grounded(cited, res["items"], lines),
                retrieved_tokens=res["tokens"], latency_ms=res["latency_ms"], cost_usd=res["cost_usd"],
                input_tokens=res.get("input_tokens", 0), output_tokens=res.get("output_tokens", 0),
+               cache_read_tokens=res.get("cache_read_tokens", 0), cache_write_tokens=res.get("cache_write_tokens", 0),
+               trials_in_context=len({c.nct_id for c in res["items"].values() if c.nct_id}),
                **(extra or {}))
 
     from trialgraph.llm import cited_numbers
@@ -381,7 +467,8 @@ async def run(args: argparse.Namespace) -> int:
                     "items": r.items, "abstained": r.answer.abstained, "abstain_reason": r.answer.abstain_reason,
                     "tokens": r.answer.retrieved_tokens, "latency_ms": r.answer.latency_ms,
                     "cost_usd": r.answer.cost_usd if r.raw_reply else 0.0, "input_tokens": r.input_tokens,
-                    "output_tokens": r.output_tokens, "verdict": r.verdict, "gated": not r.raw_reply}
+                    "output_tokens": r.output_tokens, "verdict": r.verdict, "gated": not r.raw_reply,
+                    "fact_table_tokens": r.fact_table_tokens, "fact_table_trials": r.fact_table_trials}
 
         tg_results = await _gather(items, tg, args.concurrency)
     for item, res in zip(items, tg_results, strict=True):
@@ -395,22 +482,36 @@ async def run(args: argparse.Namespace) -> int:
     index = VectorIndex.from_documents(corpus_documents(settings, nct_ids), embed_docs, embed_query)
     meta["vector_index_seconds"] = index.index_seconds
     meta["vector_chunks"] = len(index.chunks)
+    full_corpus = index.retrieve_all()
+    meta["corpus_trials"] = len(nct_ids)
+    meta["corpus_context_tokens"] = full_corpus.tokens
 
     async def vector(item: QAItem, system: str):
-        retr = (index.retrieve_dense(item.question) if system == "dense"
-                else index.retrieve_hybrid(item.question, target))
+        if system == "dense":
+            retr = index.retrieve_dense(item.question)
+        elif system == "hybrid":
+            retr = index.retrieve_hybrid(item.question, target)
+        else:
+            retr = full_corpus
         if args.retrieval_only:
             return {"tokens": retr.tokens, "latency_ms": retr.retrieval_ms}
         assert llm is not None
-        v = await answer_with(llm, retr, item.question, item.possible_answers)
+        v = await answer_with(llm, retr, item.question, item.possible_answers, cache_context=system == "longctx")
         return {"reply": v.answer, "cited": cited_numbers(v.answer), "items": v.items, "abstained": v.abstained,
                 "tokens": v.retrieved_tokens, "latency_ms": v.latency_ms, "cost_usd": v.cost_usd,
-                "input_tokens": v.input_tokens, "output_tokens": v.output_tokens}
+                "input_tokens": v.input_tokens, "output_tokens": v.output_tokens,
+                "cache_read_tokens": v.cache_read_tokens, "cache_write_tokens": v.cache_write_tokens}
 
     results = {"trialgraph": tg_results}
-    for system in ("dense", "hybrid"):
-        if system in systems:
-            print(f"{LABELS[system]}: {len(items)} questions")
+    for system in ("dense", "hybrid", "longctx"):
+        if system not in systems:
+            continue
+        print(f"{LABELS[system]}: {len(items)} questions")
+        if system == "longctx" and items and not args.retrieval_only:
+            # One call first writes the cached corpus prefix; the rest read it.
+            first = await _gather(items[:1], lambda it: vector(it, "longctx"), 1)
+            results[system] = first + await _gather(items[1:], lambda it: vector(it, "longctx"), args.concurrency)
+        else:
             results[system] = await _gather(items, lambda it, s=system: vector(it, s), args.concurrency)
 
     if args.retrieval_only:
@@ -428,7 +529,9 @@ async def run(args: argparse.Namespace) -> int:
         if system not in results or (system != "trialgraph" and system not in systems):
             continue
         for item, res in zip(items, results[system], strict=True):
-            extra = {"gate_verdict": res.get("verdict")} if system == "trialgraph" and isinstance(res, dict) else None
+            extra = ({"gate_verdict": res.get("verdict"), "fact_table_tokens": res.get("fact_table_tokens", 0),
+                      "fact_table_trials": res.get("fact_table_trials", 0)}
+                     if system == "trialgraph" and isinstance(res, dict) else None)
             await finish(item, system, res, extra)
 
     summary = summarize(records)
@@ -436,7 +539,7 @@ async def run(args: argparse.Namespace) -> int:
     reports.mkdir(parents=True, exist_ok=True)
     (reports / "eval_results.json").write_text(
         json.dumps({"meta": meta, "summary": summary, "records": records}, indent=2, default=str) + "\n")
-    write_markdown(reports / "eval_summary.md", meta, summary)
+    write_markdown(reports / "eval_summary.md", meta, summary, records)
     write_charts(reports / "charts", summary)
     for s, r in summary.items():
         print(f"{LABELS[s]}: accuracy {r['accuracy']:.1%}, tokens {r['avg_retrieved_tokens']:.0f}, "
@@ -449,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--split", default="tier_a")
     p.add_argument("--limit", type=int, default=0, help="first N questions only (smoke runs)")
     p.add_argument("--concurrency", type=int, default=4)
-    p.add_argument("--systems", default="dense,hybrid,trialgraph")
+    p.add_argument("--systems", default="dense,hybrid,trialgraph,longctx")
     p.add_argument("--retrieval-only", action="store_true", help="no LLM calls; print token/latency figures")
     p.add_argument("--allow-default-temperature", action="store_true",
                    help="run with a model that rejects temperature 0 (not an official run)")

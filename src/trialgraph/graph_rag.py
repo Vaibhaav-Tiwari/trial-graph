@@ -88,6 +88,8 @@ class GraphRun:
     verdict: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    fact_table_tokens: int = 0  # tokens of the per-trial fact table alone (stage 3)
+    fact_table_trials: int = 0
 
 
 def _edge(rel, ents: dict[str, Any]) -> PathEdge:
@@ -200,6 +202,15 @@ class TrialGraphQA:
         ev = page.items[0]
         return ev.quote, (ev.source_id or "").removeprefix("ctgov:")
 
+    async def _quote_from(self, rel_id: str, nct: str) -> str:
+        """The relation's evidence quote from this trial's source, or "" when no evidence comes from it.
+
+        Intervention entities are shared by name (``intervention:placebo``), so an Intervention ->
+        InterventionType edge can exist because of another trial. Only edges this trial states count.
+        """
+        page = await self.graph.relations.evidence(rel_id, limit=200)
+        return next((e.quote for e in page.items if (e.source_id or "") == f"ctgov:{nct}"), "")
+
     async def _quote(self, rel_id: str) -> str:
         return (await self._evidence(rel_id))[0]
 
@@ -233,9 +244,12 @@ class TrialGraphQA:
             types, quotes, edges = [], [], []
             for r in (r for r in out_rels if r.type == "USES_INTERVENTION"):
                 for t in (t for t in by_src.get(r.to_entity, []) if t.type == "HAS_INTERVENTION_TYPE"):
+                    quote = await self._quote_from(t.id, nct)
+                    if not quote:
+                        continue
                     tname = ents[t.to_entity].name if t.to_entity in ents else t.to_entity
                     types.append(f"{tname} ({ents[r.to_entity].name if r.to_entity in ents else r.to_entity})")
-                    quotes.append(await self._quote(t.id))
+                    quotes.append(quote)
                     edges += [_edge(r, ents), _edge(t, ents)]
             rows.append(("intervention types: " + ("; ".join(types) or "none listed"), "Interventions", quotes, edges))
         if "designations" in attrs:
@@ -340,26 +354,32 @@ class TrialGraphQA:
             latency_ms=(time.perf_counter() - start) * 1000,
             cost_usd=reply.cost_usd,
         )
+        facts = context.split("\nRetrieved protocol evidence")[0]
         return GraphRun(ans, context=context, items={k: v.citation for k, v in numbered.items()},
+                        fact_table_tokens=count_tokens(facts), fact_table_trials=facts.count("\nTrial NCT"),
                         raw_reply=reply.text, verdict=verdict,
                         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
 
 
 _default: TrialGraphQA | None = None
 _default_graph = None
+_default_lock = asyncio.Lock()
 
 
 async def _qa() -> TrialGraphQA:
+    """Shared instance. The lock stops concurrent first calls from each opening a SelfGraph connection."""
     global _default, _default_graph
-    if _default is None:
+    async with _default_lock:
+        if _default is not None:
+            return _default
         from trialgraph.ingest import open_graph
         from trialgraph.llm import LiteLLM
 
         settings = Settings.from_env()
-        _default_graph = open_graph(settings)
-        await _default_graph.__aenter__()
-        _default = TrialGraphQA(_default_graph, LiteLLM(settings))
-    return _default
+        graph = open_graph(settings)
+        await graph.__aenter__()
+        _default_graph, _default = graph, TrialGraphQA(graph, LiteLLM(settings))
+        return _default
 
 
 async def answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:

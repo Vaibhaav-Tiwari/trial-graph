@@ -26,6 +26,7 @@ TRIAL = ent("trial:nct1", "Trial", "NCT00000001", nct_id="NCT00000001", official
 ENTS = [
     ent("intervention:x", "Intervention", "Drug X"),
     ent("interventiontype:drug", "InterventionType", "Drug"),
+    ent("interventiontype:other", "InterventionType", "Other"),
     ent("om:res", "OutcomeMeasure", "Response", source="results"),
     ent("om:reg", "OutcomeMeasure", "Registered only", source="registered"),
     ent("outcomedesignation:primary", "OutcomeDesignation", "Primary"),
@@ -40,6 +41,8 @@ RELS = [
     rel("r5", "trial:nct1", "HAS_OUTCOME", "om:reg"),
     rel("r6", "om:reg", "HAS_DESIGNATION", "outcomedesignation:other"),
     rel("r7", "trial:nct1", "REQUIRES_CRITERION", "eligibilitycriterion:adult"),
+    # The shared Intervention also has an Other type, stated only by another trial's record.
+    rel("r8", "intervention:x", "HAS_INTERVENTION_TYPE", "interventiontype:other"),
 ]
 QUOTES = {"r2": "Intervention: Drug X (type: Drug)", "r4": "Primary outcome: Response",
           "r6": "Other Pre Specified outcome: Registered only", "r7": "Eligible age group: Adult"}
@@ -56,6 +59,8 @@ class FakeGraph:
         return NS(items=[TRIAL], next_cursor=None)
 
     async def _evidence(self, rid, limit=1):
+        if rid == "r8":
+            return NS(items=[NS(quote="Intervention: Drug X (type: Other)", source_id="ctgov:NCT00000002")])
         return NS(items=[NS(quote=QUOTES[rid], source_id="ctgov:NCT00000001")] if rid in QUOTES else [])
 
     async def check_answerable(self, question, depth=3, as_of=None):
@@ -85,8 +90,9 @@ class FakeLLM:
         self.text = text
         self.prompts: list[str] = []
 
-    async def complete(self, system, user):
+    async def complete(self, system, user, *, cache_prefix=0):
         self.prompts.append(user)
+        self.cache_prefix = cache_prefix
         return LLMReply(self.text, 100, 10, 0.001, 5.0)
 
 
@@ -169,3 +175,34 @@ def test_live_context_reads_trialgraph_eval():
     assert {"interventions", "designations"} <= set(attrs)
     assert ctx.count("\nTrial NCT") == 13
     assert all(i.citation.text and i.citation.nct_id.startswith("NCT") for i in items.values())
+
+
+def test_intervention_types_are_scoped_to_the_trial_that_states_them():
+    llm = FakeLLM("x")
+    run(TrialGraphQA(FakeGraph(), llm).run("Which intervention types does the trial use?"))
+    assert "intervention types: Drug (Drug X) [" in llm.prompts[0]
+    assert "Other" not in llm.prompts[0].split("outcome designations")[0]
+
+
+def test_qa_singleton_opens_one_graph_under_concurrent_first_calls(monkeypatch):
+    import trialgraph.graph_rag as gr
+    import trialgraph.llm as llm_mod
+    from trialgraph import ingest
+
+    opened = []
+
+    class G:
+        async def __aenter__(self):
+            await asyncio.sleep(0.01)
+            return self
+
+    monkeypatch.setattr(ingest, "open_graph", lambda settings: opened.append(1) or G())
+    monkeypatch.setattr(llm_mod, "LiteLLM", lambda settings: FakeLLM("x"))
+    monkeypatch.setattr(gr, "_default", None)
+    monkeypatch.setattr(gr, "_default_lock", asyncio.Lock())
+
+    async def go():
+        return await asyncio.gather(*(gr._qa() for _ in range(5)))
+
+    qas = run(go())
+    assert len(opened) == 1 and len({id(q) for q in qas}) == 1
