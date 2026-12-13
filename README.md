@@ -50,9 +50,11 @@ A rerun of `make eval` will not reproduce the committed numbers exactly:
 - The Anthropic API does not return bit-identical text at temperature 0, so a few verdicts can flip.
 - Latency and cost depend on machine load and the network, so they will differ.
 - `python scripts/fill_article.py --check` compares the article with the committed
-  `reports/eval_results.json`. After your own `make eval`, run `python scripts/fill_article.py --local`.
-  It writes the article from your results and lists, as warnings, the README `## Results` cells and the
-  article's fixed sentences that no longer match. Update those by hand.
+  `reports/eval_results.json`. After your own `make eval`, run `python scripts/fill_article.py`.
+  It writes the article from your results and exits 0. It fails only if an article number is missing from
+  your results file. A `warning:` line names each README `## Results` cell and each fixed article sentence
+  (for example "Evidence Synthesis is the one category Reference C wins") that your results no longer
+  support. Edit those by hand.
 
 ## Runtime
 

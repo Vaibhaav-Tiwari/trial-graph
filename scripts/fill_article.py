@@ -5,8 +5,9 @@ key is missing from the results, when any {{...}} is left, or when a number in t
 README's "## Results" section) cannot be traced to eval_results.json.
 
 Usage:
-    python scripts/fill_article.py            # fill the article, then check it and the README
-    python scripts/fill_article.py --check    # check docs/x_article.md and README.md only
+    python scripts/fill_article.py            # fill the article; fail on untraceable article numbers,
+                                              # warn on stale README cells and fixed sentences
+    python scripts/fill_article.py --check    # check only; fail on any mismatch (committed results)
 """
 
 from __future__ import annotations
@@ -294,12 +295,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--template", type=Path, default=ROOT / "docs/x_article.template.md")
     ap.add_argument("--out", type=Path, default=ROOT / "docs/x_article.md")
     ap.add_argument("--readme", type=Path, default=ROOT / "README.md")
-    ap.add_argument("--check", action="store_true", help="only check the article and README numbers")
     ap.add_argument(
-        "--local",
+        "--check",
         action="store_true",
-        help="after your own make eval: fill the article, fail only on its numbers, and list README cells and "
-        "fixed sentences that no longer match as warnings to update by hand",
+        help="only check: fail on any article number, README Results cell, or fixed sentence that does not match",
     )
     args = ap.parse_args(argv)
     if not args.results.exists():
@@ -326,11 +325,14 @@ def main(argv: list[str] | None = None) -> int:
             stale += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
         except ValueError as exc:
             stale.append(str(exc))
-    if args.local:
-        if stale:
-            print("warning: update by hand to match your results:\n  " + "\n  ".join(stale), file=sys.stderr)
-    else:
+    if args.check:
         problems += stale
+    elif stale:
+        print(
+            "warning: the article was written, but these README cells and fixed article sentences no longer "
+            "match the results. Edit them by hand:\n  " + "\n  ".join(stale),
+            file=sys.stderr,
+        )
     if problems:
         print("error: numbers not traceable to eval_results.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
