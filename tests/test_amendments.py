@@ -15,29 +15,18 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-import socket
 from datetime import UTC, datetime
 
 import pytest
+from conftest import drop_entities, hydradb_up, scratch_namespace
 
 from trialgraph.config import Settings
 from trialgraph.data_loader import fetch_study, load_history
-from trialgraph.ingest import clear_namespace, ingest_documents, open_graph, trial_documents
-
-NAMESPACE = "trialgraph_test_amendments"
-
-
-def _hydradb_up() -> bool:
-    try:
-        with socket.create_connection(("127.0.0.1", 7687), timeout=1):
-            return True
-    except OSError:
-        return False
-
+from trialgraph.ingest import ingest_documents, open_graph, trial_documents
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not _hydradb_up(), reason="HydraDB is not listening on 127.0.0.1:7687"),
+    pytest.mark.skipif(not hydradb_up(), reason="HydraDB is not listening on 127.0.0.1:7687"),
 ]
 
 
@@ -74,32 +63,37 @@ async def _retired_ids(graph, since: datetime, until: datetime) -> set[str]:
 
 
 def test_real_amendments_via_as_of_and_diff():
-    settings = dataclasses.replace(Settings.from_env(), namespace=NAMESPACE)
+    # A fresh namespace per run: see tests/conftest.py for why a reused one fails.
+    settings = dataclasses.replace(Settings.from_env(), namespace=scratch_namespace("trialgraph_test_amendments"))
 
     async def run():
         async with open_graph(settings) as graph:
-            await clear_namespace(graph)
+            try:
+                await check(graph)
+            finally:
+                await drop_entities(graph)
 
-            # NCT02059408: Phase 3 -> N/A, effective 2017-04-18.
-            phase_window = await _write_versions(graph, "NCT02059408", "2017-04-18")
-            phase_before = await _targets(graph, "trial:nct02059408", "HAS_PHASE", "2017-04-17")
-            phase_after = await _targets(graph, "trial:nct02059408", "HAS_PHASE", "2017-04-18")
-            assert list(phase_before.values()) == ["Phase 3"]
-            assert phase_after == {}
+    async def check(graph):
+        # NCT02059408: Phase 3 -> N/A, effective 2017-04-18.
+        phase_window = await _write_versions(graph, "NCT02059408", "2017-04-18")
+        phase_before = await _targets(graph, "trial:nct02059408", "HAS_PHASE", "2017-04-17")
+        phase_after = await _targets(graph, "trial:nct02059408", "HAS_PHASE", "2017-04-18")
+        assert list(phase_before.values()) == ["Phase 3"]
+        assert phase_after == {}
 
-            # NCT01601847: vitamin D cutoff < 15 ng/ml -> < 10 ng/ml, effective 2016-01-08.
-            crit_window = await _write_versions(graph, "NCT01601847", "2016-01-08")
-            crit_before = await _targets(graph, "trial:nct01601847", "REQUIRES_CRITERION", "2016-01-07")
-            crit_after = await _targets(graph, "trial:nct01601847", "REQUIRES_CRITERION", "2016-01-08")
-            old = [rid for rid, name in crit_before.items() if name == "baseline 25(OH) D level < 15 ng/ml."]
-            assert len(old) == 1
-            assert "baseline 25(OH) D level < 15 ng/ml." not in crit_after.values()
-            assert "baseline 25(OH) D level < 10 ng/ml." in crit_after.values()
+        # NCT01601847: vitamin D cutoff < 15 ng/ml -> < 10 ng/ml, effective 2016-01-08.
+        crit_window = await _write_versions(graph, "NCT01601847", "2016-01-08")
+        crit_before = await _targets(graph, "trial:nct01601847", "REQUIRES_CRITERION", "2016-01-07")
+        crit_after = await _targets(graph, "trial:nct01601847", "REQUIRES_CRITERION", "2016-01-08")
+        old = [rid for rid, name in crit_before.items() if name == "baseline 25(OH) D level < 15 ng/ml."]
+        assert len(old) == 1
+        assert "baseline 25(OH) D level < 15 ng/ml." not in crit_after.values()
+        assert "baseline 25(OH) D level < 10 ng/ml." in crit_after.values()
 
-            # diff over the write window of each amending version lists the retired relation.
-            assert set(phase_before) <= await _retired_ids(graph, *phase_window)
-            crit_retired = await _retired_ids(graph, *crit_window)
-            assert set(old) <= crit_retired
-            assert not set(phase_before) & crit_retired  # a different write window does not list it
+        # diff over the write window of each amending version lists the retired relation.
+        assert set(phase_before) <= await _retired_ids(graph, *phase_window)
+        crit_retired = await _retired_ids(graph, *crit_window)
+        assert set(old) <= crit_retired
+        assert not set(phase_before) & crit_retired  # a different write window does not list it
 
     asyncio.run(run())

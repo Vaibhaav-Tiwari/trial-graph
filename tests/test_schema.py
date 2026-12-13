@@ -6,10 +6,10 @@ import asyncio
 import copy
 import dataclasses
 import json
-import socket
 from pathlib import Path
 
 import pytest
+from conftest import drop_entities, hydradb_up, scratch_namespace
 from selfgraph import Schema, SelfGraph
 
 from trialgraph.config import Settings, make_store
@@ -139,20 +139,12 @@ def test_recover_nct_ids_from_sql_evidence():
     assert recover_nct_ids([item]) == ["NCT00000001", "NCT00000002"]
 
 
-def _hydradb_up() -> bool:
-    try:
-        with socket.create_connection(("127.0.0.1", 7687), timeout=1):
-            return True
-    except OSError:
-        return False
-
-
 @pytest.mark.integration
-@pytest.mark.skipif(not _hydradb_up(), reason="HydraDB is not listening on 127.0.0.1:7687")
+@pytest.mark.skipif(not hydradb_up(), reason="HydraDB is not listening on 127.0.0.1:7687")
 def test_strict_ingest_round_trip_on_hydradb():
-    """Write one trial into the test namespace in strict mode, retrieve with citations, then delete it."""
+    """Write one trial into a fresh namespace in strict mode, retrieve with citations, then delete it."""
     settings = Settings.from_env()
-    namespace = "trialgraph_test"  # fixed: deleting entities leaves source records behind
+    namespace = scratch_namespace("trialgraph_test")  # never reused: see tests/conftest.py
     doc = build_document(_study("NCT01279954"))
 
     async def run():
@@ -171,22 +163,11 @@ def test_strict_ingest_round_trip_on_hydradb():
                 ready = await graph.readiness()
                 assert [i.code for i in ready.lint] == []
             finally:
-                ids = [e.id async for e in _all_entities(graph)]
-                if ids:
-                    await graph.entities.delete_many(ids)
+                await drop_entities(graph)
 
     asyncio.run(run())
 
 
-async def _all_entities(graph):
-    cursor = None
-    while True:
-        page = await graph.entities.list(limit=200, cursor=cursor)
-        for e in page.items:
-            yield e
-        cursor = page.next_cursor
-        if not cursor:
-            return
 
 
 
