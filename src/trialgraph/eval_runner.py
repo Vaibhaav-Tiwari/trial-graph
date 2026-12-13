@@ -29,12 +29,16 @@ from trialgraph.data_loader import QAItem, history_trials, load_history, load_qa
 from trialgraph.grader import grade
 from trialgraph.llm import LLM, final_answer
 
-SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx")
-COMPETITORS = ("dense", "hybrid", "trialgraph")  # longctx is a reference ceiling, not a competitor
+SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx", "sql", "lightrag")
+COMPETITORS = ("dense", "hybrid", "trialgraph", "sql", "lightrag")  # longctx is a reference ceiling
+MERGEABLE = ("sql", "lightrag")  # systems --merge adds to an existing eval_results.json
 LABELS = {"dense": "Baseline A: dense top-10", "hybrid": "Baseline B: hybrid RRF, token-matched",
-          "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)"}
-SHORT = {"dense": "A", "hybrid": "B", "trialgraph": "TrialGraph", "longctx": "C (ceiling)"}
-COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100"}
+          "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)",
+          "sql": "Text-to-SQL agent", "lightrag": "LightRAG"}
+SHORT = {"dense": "A", "hybrid": "B", "trialgraph": "TrialGraph", "longctx": "C (ceiling)", "sql": "SQL agent",
+         "lightrag": "LightRAG"}
+COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100", "sql": "#e87ba4",
+          "lightrag": "#008300"}
 
 
 # Checked 2026-12-13 against https://platform.claude.com/docs/en/about-claude/pricing
@@ -107,6 +111,37 @@ def _pct(values: list[float], q: float) -> float:
     return s[lo] + (s[hi] - s[lo]) * (idx - lo)
 
 
+def _grounding_rate(answered: list[dict[str, Any]]) -> float | None:
+    """Share of answered questions whose citations are verbatim protocol text; None when it does not apply."""
+    checked = [r for r in answered if r.get("grounded") is not None]
+    if not checked:
+        return None if answered and all(r.get("grounded") is None for r in answered) else 0.0
+    return sum(bool(r["grounded"]) for r in checked) / len(checked)
+
+
+def _extras(rs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Fields only some systems record (SQL agent steps, all-call token totals)."""
+    out: dict[str, Any] = {}
+    if any("sql_steps" in r for r in rs):
+        ok = [r for r in rs if not r.get("error")]
+        answered = [r for r in ok if not r["abstained"]]
+        out |= {
+            "mean_sql_steps": statistics.fmean(r["sql_steps"] for r in ok) if ok else 0.0,
+            "final_sql_error_rate": sum(r["sql_final_error"] for r in ok) / len(ok) if ok else 0.0,
+            "no_sql_result_rate": sum(r["sql_rows"] is None for r in ok) / len(ok) if ok else 0.0,
+            "cited_rows_valid_rate": (sum(r["cited_rows_valid"] for r in answered) / len(answered)
+                                      if answered else 0.0),
+            "mean_schema_tokens": statistics.fmean(r["schema_tokens"] for r in ok) if ok else 0.0,
+        }
+    if any("llm_calls" in r for r in rs):
+        ok = [r for r in rs if not r.get("error")]
+        out |= {
+            "mean_llm_calls": statistics.fmean(r["llm_calls"] for r in ok) if ok else 0.0,
+            "mean_total_llm_tokens": statistics.fmean(r["input_tokens"] + r["output_tokens"] for r in ok) if ok else 0.0,
+        }
+    return out
+
+
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for system in SYSTEMS:
@@ -128,7 +163,7 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "abstained": sum(r["abstained"] for r in rs),
             "errors": sum(bool(r.get("error")) for r in rs),
             "avg_retrieved_tokens": statistics.fmean(r["retrieved_tokens"] for r in rs),
-            "citation_grounding_rate": (sum(r["grounded"] for r in answered) / len(answered)) if answered else 0.0,
+            "citation_grounding_rate": _grounding_rate(answered),
             "cost_per_question_usd": statistics.fmean(costs) if costs else None,
             "cost_priced_questions": len(costs),
             "latency_p50_ms": _pct([r["latency_ms"] for r in rs], 0.5),
@@ -138,12 +173,17 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "cache_read_tokens": sum(r.get("cache_read_tokens", 0) for r in rs),
             "cache_write_tokens": sum(r.get("cache_write_tokens", 0) for r in rs),
             "mean_trials_in_context": statistics.fmean(r.get("trials_in_context", 0) for r in rs),
+            **_extras(rs),
         }
         for qt, entry in by_type.items():
             sub = [r for r in rs if r["question_type"] == qt]
             entry["mean_trials_in_context"] = statistics.fmean(r.get("trials_in_context", 0) for r in sub)
             entry["abstained"] = sum(r["abstained"] for r in sub)
     return out
+
+
+def _rate(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.1%}"
 
 
 def _price(meta: dict[str, Any], key: str) -> str:
@@ -258,7 +298,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
         r = summary[s]
         cost = "n/a" if r["cost_per_question_usd"] is None else f"${r['cost_per_question_usd']:.5f}"
         L.append(f"| {LABELS[s]} | {r['accuracy']:.1%} | {r['correct']}/{r['n']} | {r['abstained']} | "
-                 f"{r['avg_retrieved_tokens']:.0f} | {r['citation_grounding_rate']:.1%} | {cost} | "
+                 f"{r['avg_retrieved_tokens']:.0f} | {_rate(r['citation_grounding_rate'])} | {cost} | "
                  f"{r['latency_p50_ms']:.0f} ms | {r['latency_p95_ms']:.0f} ms |")
     L += ["", "## Accuracy by question type", "",
           "| Question type | n | " + " | ".join(LABELS[s] for s in systems) + " |",
@@ -409,6 +449,145 @@ def render_only(settings: Settings) -> int:
     return 0
 
 
+def make_recorder(records: list[dict[str, Any]], llm: LLM | None, lines: dict[str, set[str]]):
+    """`finish(item, system, result)`: grade one system's result and append its record.
+
+    A result may carry `grounded` (None when the verbatim-text check does not apply, as for SQL rows) and
+    `extra` (system-specific fields copied into the record).
+    """
+
+    def record(item: QAItem, system: str, **kw) -> dict[str, Any]:
+        rec = {"id": item.id, "question": item.question, "question_type": item.question_type,
+               "qa_template": item.qa_template, "gold": item.answer, "system": system, **kw}
+        records.append(rec)
+        return rec
+
+    async def finish(item: QAItem, system: str, res, extra=None) -> None:
+        if isinstance(res, Exception):
+            record(item, system, reply="", predicted="", correct=False, kind="", abstained=False, grounded=False,
+                   retrieved_tokens=0, latency_ms=0.0, cost_usd=None, judged_by_llm=False,
+                   error=f"{type(res).__name__}: {res}")
+            return
+        g = await grade(item, res["reply"], judge=llm)
+        cited = res["cited"]
+        record(item, system, reply=res["reply"], predicted=final_answer(res["reply"]) if res["reply"] else "",
+               correct=g.correct, kind=g.kind, grade_detail=g.detail, judged_by_llm=g.judged_by_llm,
+               abstained=res["abstained"], abstain_reason=res.get("abstain_reason"),
+               cited=cited, grounded=res["grounded"] if "grounded" in res else grounded(cited, res["items"], lines),
+               retrieved_tokens=res["tokens"], latency_ms=res["latency_ms"], cost_usd=res["cost_usd"],
+               input_tokens=res.get("input_tokens", 0), output_tokens=res.get("output_tokens", 0),
+               cache_read_tokens=res.get("cache_read_tokens", 0), cache_write_tokens=res.get("cache_write_tokens", 0),
+               trials_in_context=len({c.nct_id for c in res["items"].values() if c.nct_id}),
+               **(extra or {}), **res.get("extra", {}))
+
+    return finish
+
+
+async def sql_system(settings: Settings, llm: LLM):
+    """(per-question function, meta) for the Text-to-SQL agent."""
+    from trialgraph.llm import cited_numbers
+    from trialgraph.sql_agent import (
+        CONTEXT_ROWS,
+        MAX_SQL_STEPS,
+        QUERY_TIMEOUT_S,
+        TABLES,
+        SQLAgent,
+        build_database,
+    )
+
+    db = build_database(settings)
+    agent = SQLAgent(db, llm)
+
+    async def fn(item: QAItem) -> dict[str, Any]:
+        r = await agent.answer(item.question, item.possible_answers)
+        cited = cited_numbers(r.answer)
+        return {"reply": r.answer, "cited": cited, "items": r.items, "abstained": r.abstained,
+                "tokens": r.retrieved_tokens, "latency_ms": r.latency_ms, "cost_usd": r.cost_usd,
+                "input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "grounded": None,
+                "extra": {"sql_steps": r.sql_steps, "llm_calls": r.llm_calls, "sql_final_error": r.final_error,
+                          "final_sql": r.final_sql, "sql_queries": r.queries, "sql_rows": r.result_rows,
+                          "schema_tokens": r.schema_tokens,
+                          "cited_rows_valid": bool(cited) and all(k in r.items for k in cited)}}
+
+    return fn, {"database": db.name, "tables": list(TABLES), "max_sql_steps": MAX_SQL_STEPS,
+                "query_timeout_s": QUERY_TIMEOUT_S, "context_row_cap": CONTEXT_ROWS,
+                "leakage": "schema and prompts built from the CT.gov snapshots only; the dataset's sql_query, "
+                           "sql_response, gold answers and questions are never read for them",
+                "grounding": "n/a: context items are SQL result rows, not protocol text; cited_rows_valid_rate "
+                             "reports whether every cited [n] is a row of the final result"}
+
+
+async def lightrag_system(settings: Settings, llm: LLM):
+    """(per-question function, meta) for LightRAG retrieval with the shared answer prompt."""
+    import dataclasses
+    import inspect
+
+    from trialgraph import lightrag_baseline as lr
+    from trialgraph.llm import cited_numbers
+
+    stats = lr.build_index(settings)
+    if inspect.isawaitable(stats):
+        stats = await stats
+
+    async def fn(item: QAItem) -> dict[str, Any]:
+        v = await lr.answer(item.question, item.possible_answers, llm=llm)
+        return {"reply": v.answer, "cited": cited_numbers(v.answer), "items": v.items, "abstained": v.abstained,
+                "tokens": v.retrieved_tokens, "latency_ms": v.latency_ms, "cost_usd": v.cost_usd,
+                "input_tokens": v.input_tokens, "output_tokens": v.output_tokens}
+
+    info = dataclasses.asdict(stats) if dataclasses.is_dataclass(stats) else dict(stats)
+    return fn, {"index": info}
+
+
+MERGE_RUNNERS = {"sql": sql_system, "lightrag": lightrag_system}
+
+
+async def run_merge(args: argparse.Namespace, settings: Settings, llm: LLM, items: list[QAItem],
+                    lines: dict[str, set[str]]) -> int:
+    """Run only `args.systems` (from MERGEABLE) and add them to the existing eval_results.json.
+
+    Records and summary entries of every other system are copied unchanged; a re-merged system replaces its
+    own earlier rows. Run details go under `meta.merged_systems.<system>`.
+    """
+    path = settings.reports_dir / "eval_results.json"
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing; --merge adds systems to an existing make eval result")
+    new_systems = [s for s in args.systems.split(",") if s]
+    bad = [s for s in new_systems if s not in MERGEABLE]
+    if bad or not new_systems:
+        raise SystemExit(f"--merge runs only {', '.join(MERGEABLE)}; got {args.systems!r}")
+    data = json.loads(path.read_text())
+    records: list[dict[str, Any]] = []
+    finish = make_recorder(records, llm, lines)
+    merged = data["meta"].setdefault("merged_systems", {})
+    for system in new_systems:
+        start = time.perf_counter()
+        fn, info = await MERGE_RUNNERS[system](settings, llm)
+        print(f"{LABELS[system]}: {len(items)} questions")
+        results = await _gather(items, fn, args.concurrency)
+        for item, res in zip(items, results, strict=True):
+            await finish(item, system, res)
+        merged[system] = {
+            **info,
+            "questions": len(items),
+            "run_seconds": round(time.perf_counter() - start, 1),
+            "llm_model": llm.model,
+            "llm_temperature": getattr(llm, "temperature", None),
+            "llm_price_per_mtok_usd": llm_prices(llm.model),
+            "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+    data["records"] = [r for r in data["records"] if r["system"] not in new_systems] + records
+    data["summary"] = {k: v for k, v in data["summary"].items() if k not in new_systems} | summarize(records)
+    path.write_text(json.dumps(data, indent=2, default=str) + "\n")
+    write_markdown(settings.reports_dir / "eval_summary.md", data["meta"], data["summary"], data["records"])
+    write_charts(settings.reports_dir / "charts", data["summary"])
+    for s in new_systems:
+        r = data["summary"][s]
+        print(f"{LABELS[s]}: accuracy {r['accuracy']:.1%}, tokens {r['avg_retrieved_tokens']:.0f}, "
+              f"p50 {r['latency_p50_ms']:.0f} ms, cost ${r['total_cost_usd']:.2f}")
+    return 0
+
+
 async def run(args: argparse.Namespace) -> int:
     from trialgraph.graph_rag import TrialGraphQA
     from trialgraph.ingest import open_graph
@@ -434,31 +613,12 @@ async def run(args: argparse.Namespace) -> int:
         items = items[: args.limit]
     nct_ids = sorted(p.stem for p in (settings.data_dir / "ctgov" / "snapshots").glob("NCT*.json"))
     lines = protocol_lines(settings, nct_ids)
+    if args.merge:
+        assert llm is not None
+        return await run_merge(args, settings, llm, items, lines)
     records: list[dict[str, Any]] = []
 
-    def record(item: QAItem, system: str, **kw) -> dict[str, Any]:
-        rec = {"id": item.id, "question": item.question, "question_type": item.question_type,
-               "qa_template": item.qa_template, "gold": item.answer, "system": system, **kw}
-        records.append(rec)
-        return rec
-
-    async def finish(item: QAItem, system: str, res, extra=None) -> None:
-        if isinstance(res, Exception):
-            record(item, system, reply="", predicted="", correct=False, kind="", abstained=False, grounded=False,
-                   retrieved_tokens=0, latency_ms=0.0, cost_usd=None, judged_by_llm=False,
-                   error=f"{type(res).__name__}: {res}")
-            return
-        g = await grade(item, res["reply"], judge=llm)
-        cited = res["cited"]
-        record(item, system, reply=res["reply"], predicted=final_answer(res["reply"]) if res["reply"] else "",
-               correct=g.correct, kind=g.kind, grade_detail=g.detail, judged_by_llm=g.judged_by_llm,
-               abstained=res["abstained"], abstain_reason=res.get("abstain_reason"),
-               cited=cited, grounded=grounded(cited, res["items"], lines),
-               retrieved_tokens=res["tokens"], latency_ms=res["latency_ms"], cost_usd=res["cost_usd"],
-               input_tokens=res.get("input_tokens", 0), output_tokens=res.get("output_tokens", 0),
-               cache_read_tokens=res.get("cache_read_tokens", 0), cache_write_tokens=res.get("cache_write_tokens", 0),
-               trials_in_context=len({c.nct_id for c in res["items"].values() if c.nct_id}),
-               **(extra or {}))
+    finish = make_recorder(records, llm, lines)
 
     from trialgraph.llm import cited_numbers
 
@@ -584,6 +744,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retrieval-only", action="store_true", help="no LLM calls; print token/latency figures")
     p.add_argument("--allow-default-temperature", action="store_true",
                    help="run with a model that rejects temperature 0 (not an official run)")
+    p.add_argument("--merge", action="store_true",
+                   help="run only --systems (sql, lightrag) and add them to the existing eval_results.json")
     p.add_argument("--render-only", action="store_true",
                    help="rebuild eval_summary.md and charts from the existing eval_results.json")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
