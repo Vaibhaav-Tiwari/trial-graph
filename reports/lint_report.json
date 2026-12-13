@@ -1,0 +1,46 @@
+{
+  "counts": {
+    "decisions": 0,
+    "entities": 705,
+    "entity_types": {
+      "Condition": 21,
+      "EligibilityCriterion": 322,
+      "Intervention": 19,
+      "InterventionType": 6,
+      "OutcomeDesignation": 3,
+      "OutcomeMeasure": 297,
+      "Phase": 5,
+      "Sponsor": 12,
+      "StudyDesign": 7,
+      "Trial": 13
+    },
+    "preferences": 0,
+    "relation_types": {
+      "HAS_DESIGNATION": 297,
+      "HAS_INTERVENTION_TYPE": 20,
+      "HAS_MAX_AGE": 5,
+      "HAS_MIN_AGE": 11,
+      "HAS_OUTCOME": 297,
+      "HAS_PHASE": 8,
+      "HAS_STUDY_DESIGN": 13,
+      "REQUIRES_CRITERION": 349,
+      "SPONSORED_BY": 13,
+      "TARGETS_CONDITION": 21,
+      "USES_INTERVENTION": 19
+    },
+    "relations": 1053,
+    "sources": 13
+  },
+  "critical_codes": [
+    "type_off_schema",
+    "unsupported_fact",
+    "unresolved_placeholder"
+  ],
+  "critical_issue_count": 0,
+  "generated_at": "2026-12-13T09:49:49+00:00",
+  "has_schema": true,
+  "lint": [],
+  "namespace": "trialgraph_eval",
+  "reachable": true,
+  "store": "HydraDBStore"
+}
