@@ -35,3 +35,5 @@ class GraphAnswer(BaseModel):
     retrieved_tokens: int = 0
     latency_ms: float = 0.0
     cost_usd: float = 0.0
+    # Trials with at least one numbered item in the context the LLM saw (not only the cited ones).
+    trials_in_context: list[str] = Field(default_factory=list)

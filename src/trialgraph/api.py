@@ -27,6 +27,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
 
+from trialgraph.compare import HybridBaseline, RequestGuard
+from trialgraph.compare import register as register_compare
 from trialgraph.config import REPO_ROOT, Settings, make_store
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
@@ -267,9 +269,10 @@ class BenchmarkOptions:
     `unavailable`.
     """
 
-    def __init__(self, load: Callable[[], dict[str, list[str] | None]]) -> None:
+    def __init__(self, load: Callable[[], dict[str, dict[str, Any]]]) -> None:
         self._load = load
-        self._table: dict[str, list[str] | None] | None = None
+        # normalized question -> {"id", "gold", "options"}
+        self._table: dict[str, dict[str, Any]] | None = None
         self._lookup: OptionsLookup | None = None
         self._failed = False
         self._lock = threading.Lock()
@@ -278,12 +281,23 @@ class BenchmarkOptions:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> BenchmarkOptions:
-        def load() -> dict[str, list[str] | None]:
+        def load() -> dict[str, dict[str, Any]]:
             from trialgraph.data_loader import load_qa
 
-            return {_normalize_question(i.question): i.possible_answers for i in load_qa("tier_a", settings)}
+            return {_normalize_question(i.question): {"id": getattr(i, "id", None), "gold": getattr(i, "answer", None),
+                                                      "options": i.possible_answers}
+                    for i in load_qa("tier_a", settings)}
 
         return cls(load)
+
+    @classmethod
+    def from_items(cls, items: list[dict[str, Any]]) -> BenchmarkOptions:
+        """A ready table from {"question", "id", "gold", "options"} dicts (tests)."""
+        inst = cls(dict)
+        inst._table = {_normalize_question(i["question"]): {k: i.get(k) for k in ("id", "gold", "options")}
+                       for i in items}
+        inst.ready.set()
+        return inst
 
     @classmethod
     def from_lookup(cls, lookup: OptionsLookup) -> BenchmarkOptions:
@@ -305,7 +319,9 @@ class BenchmarkOptions:
         except Exception as exc:  # noqa: BLE001 - any failure means "answer without options"
             log.warning("tier_a answer options unavailable: %s", exc)
             self._failed, table = True, {}
-        self._table = table
+        # A loader may return bare options per question (older callers); wrap them.
+        self._table = {q: v if isinstance(v, dict) else {"id": None, "gold": None, "options": v}
+                       for q, v in table.items()}
         self.ready.set()
 
     def get(self, question: str) -> tuple[list[str] | None, str]:
@@ -317,7 +333,17 @@ class BenchmarkOptions:
             return None, "unavailable"
         if self._lookup is not None:
             return self._lookup(question), "ready"
-        return (self._table or {}).get(_normalize_question(question)), "ready"
+        entry = (self._table or {}).get(_normalize_question(question))
+        return (entry["options"] if entry else None), "ready"
+
+    def item(self, question: str) -> tuple[dict[str, Any] | None, str]:
+        """({"id", "gold", "options"} or None, status) for a tier_a question matched by normalized text."""
+        options, status = self.get(question)
+        if status != "ready":
+            return None, status
+        if self._lookup is not None:
+            return ({"id": None, "gold": None, "options": options} if options else None), status
+        return (self._table or {}).get(_normalize_question(question)), status
 
 
 class QueryIn(BaseModel):
@@ -341,6 +367,8 @@ def create_app(
     answer_fn: AnswerFn | None = None,
     review_namespace: str | None = None,
     options_lookup: OptionsLookup | BenchmarkOptions | None = None,
+    hybrid: HybridBaseline | None = None,
+    guard: RequestGuard | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -355,12 +383,16 @@ def create_app(
         bench_options = BenchmarkOptions.from_lookup(options_lookup)
     else:
         bench_options = BenchmarkOptions.from_settings(settings)
+    hybrid = hybrid or HybridBaseline.from_settings(settings)
+    guard = guard or RequestGuard.from_env()
     history = _history_index(settings.data_dir)
     charts_dir = settings.reports_dir / "charts"
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         bench_options.start()  # read the tier_a answer options in the background
+        if os.environ.get("TRIALGRAPH_COMPARE_WARMUP", "1") != "0":
+            hybrid.start()  # build the Baseline B index in the background; with 0, the first /compare starts it
         yield
 
     app = FastAPI(title="TrialGraph", version="0.1.0", lifespan=lifespan)
@@ -380,6 +412,11 @@ def create_app(
             "review_namespace": review_ns,
             "answer_backend": backend,
             "llm_key_present": bool(settings.llm_api_key),
+            "compare_index": hybrid.status,
+            "compare_index_error": hybrid.error,
+            "spend_usd": round(guard.spent_usd, 6),
+            "spend_cap_usd": guard.max_spend_usd,
+            "rate_limit_per_min": guard.rate_per_min,
         }
 
     @app.get("/trials")
@@ -409,7 +446,13 @@ def create_app(
         else:
             options, options_status = bench_options.get(body.question)
             options_source = "benchmark:tier_a" if options else None
-        result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of), options=options)
+        as_of = _parse_as_of(body.as_of)
+        guard.check()
+        result = await answer_fn(body.question, as_of=as_of, options=options)
+        guard.add(result.cost_usd)
+        return _graph_payload(result, options, options_source, options_status)
+
+    def _graph_payload(result: GraphAnswer, options, options_source, options_status) -> dict[str, Any]:
         body_out = result.model_dump()
         final, reasoning = split_answer(result.answer)
         return {
@@ -422,6 +465,9 @@ def create_app(
             "options_status": options_status,
             "backend": backend,
         }
+
+    register_compare(app, answer_fn=answer_fn, bench_options=bench_options, hybrid=hybrid, guard=guard,
+                     graph_payload=_graph_payload, parse_as_of=_parse_as_of)
 
     @app.get("/path")
     async def path(

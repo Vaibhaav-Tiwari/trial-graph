@@ -43,3 +43,7 @@ async def drop_entities(graph) -> int:
     if ids:
         await graph.entities.delete_many(ids)
     return len(ids)
+
+
+# Apps built in tests do not build the real Baseline B index at startup; /compare tests inject their own.
+os.environ.setdefault("TRIALGRAPH_COMPARE_WARMUP", "0")
