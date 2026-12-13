@@ -60,6 +60,11 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawe
 
 let lastCitations = [];
 
+function formatAnswer(text, known) {
+  return esc(text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\[(\d+)\]/g, (m, n) =>
+    known.has(Number(n)) ? `<button class="cite" data-n="${n}">[${n}]</button>` : m);
+}
+
 function renderAnswer(r) {
   const el = $("#answer");
   el.classList.remove("muted");
@@ -68,8 +73,14 @@ function renderAnswer(r) {
     el.innerHTML = `<b>Abstained.</b> ${esc(r.abstain_reason || "No grounded path in the graph.")}`;
   } else {
     const known = new Set(r.citations.map((c) => c.n));
-    el.innerHTML = esc(r.answer).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\[(\d+)\]/g, (m, n) =>
-      known.has(Number(n)) ? `<button class="cite" data-n="${n}">[${n}]</button>` : m);
+    if (r.final_answer) {
+      el.innerHTML = `<div class="final"><div class="final-label">Final answer</div>
+        <div class="final-text">${formatAnswer(r.final_answer, known)}</div></div>` +
+        (r.reasoning ? `<details class="reasoning"><summary>Show reasoning</summary>
+          <div class="reasoning-text">${formatAnswer(r.reasoning, known)}</div></details>` : "");
+    } else {
+      el.innerHTML = `<div class="reasoning-text">${formatAnswer(r.answer, known)}</div>`;
+    }
   }
   lastCitations = r.citations;
   const m = $("#metrics");
@@ -90,7 +101,7 @@ $("#answer").addEventListener("click", (e) => {
   openDrawer(`Citation [${c.n}]`, `
     <div class="kv"><b>${esc(c.nct_id)}</b> · section: ${esc(c.section)}</div>
     <blockquote class="clause">${esc(c.text)}</blockquote>
-    <div class="kv">Verbatim line of the ClinicalTrials.gov record as ingested.
+    <div class="kv">Verbatim text of the ClinicalTrials.gov record as ingested.
       <a href="https://clinicaltrials.gov/study/${encodeURIComponent(c.nct_id)}" target="_blank" rel="noopener">Open on ClinicalTrials.gov</a></div>`);
 });
 
@@ -104,7 +115,7 @@ async function runQuery(question) {
     const asOf = $("#query-asof").value || null;
     const r = await api("/query", { method: "POST", body: { question, as_of: asOf } });
     renderAnswer(r);
-    renderPath($("#path"), r.path);
+    renderPath($("#path"), r.path, r.path_meta);
   } catch (err) {
     $("#answer").textContent = `Error: ${err.message}`;
   }
@@ -140,22 +151,54 @@ async function loadCertified(el, edges) {
   } catch { /* status is best effort; Certify still works */ }
 }
 
-function renderPath(el, edges) {
-  if (!edges || !edges.length) {
-    el.className = "path muted";
-    el.textContent = "No traversal path for this answer.";
-    return;
-  }
-  el.className = "path";
-  el.innerHTML = edges.map((e, i) => {
-    const c = certified.get(edgeKey(e));
-    return `<div class="edge" data-i="${i}">
+function edgeRow(e, i) {
+  const c = certified.get(edgeKey(e));
+  return `<div class="edge" data-i="${i}">
       <span class="node"><span class="type">${esc(e.src_type)}</span><span class="label" title="${esc(e.src_label)}">${esc(e.src_label)}</span></span>
       <span class="rel">${esc(e.rel_type)}</span>
       <span class="node"><span class="type">${esc(e.dst_type)}</span><span class="label" title="${esc(e.dst_label)}">${esc(e.dst_label)}</span></span>
       <span class="sign">${c ? badgeHtml(c) : `<button class="certify">Certify</button>`}</span>
     </div>`;
-  }).join("");
+}
+
+// Edges behind cited [n] items, grouped by trial; "Show all" adds the uncited ones.
+function renderPath(el, edges, meta, showAll = false) {
+  if (!edges || !edges.length) {
+    el.className = "path muted";
+    el.textContent = "No traversal path for this answer.";
+    return;
+  }
+  meta = meta && meta.length === edges.length ? meta
+    : edges.map((e) => ({ trial: e.src_type === "Trial" ? e.src_label : "", cited_by: [0] }));
+  const citedCount = meta.filter((m) => m.cited_by.length).length;
+  const all = showAll || citedCount === 0;
+  const groups = new Map();
+  edges.forEach((e, i) => {
+    if (!all && !meta[i].cited_by.length) return;
+    const key = meta[i].trial || "Other";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  const shown = [...groups.values()].reduce((n, g) => n + g.length, 0);
+  const open = groups.size <= 3;
+  const summary = (idx) => {
+    const counts = {};
+    idx.forEach((i) => { counts[edges[i].rel_type] = (counts[edges[i].rel_type] || 0) + 1; });
+    return Object.entries(counts).map(([t, n]) => `${t} ×${n}`).join(", ");
+  };
+  const cites = (idx) => [...new Set(idx.flatMap((i) => meta[i].cited_by))].sort((a, b) => a - b)
+    .filter((n) => n > 0).map((n) => `[${n}]`).join(" ");
+  el.className = "path";
+  el.innerHTML = `<div class="path-tools"><span class="muted small">${
+    all ? `All ${edges.length} edges` : `${shown} of ${edges.length} edges, behind cited items`}, ${groups.size} trial${groups.size === 1 ? "" : "s"}</span>${
+    citedCount && citedCount < edges.length ? `<button class="toggle-all">${
+      all ? "Show cited edges only" : `Show all ${edges.length} edges`}</button>` : ""}</div>` +
+    [...groups.entries()].map(([trial, idx]) => `<details class="trial-group"${open ? " open" : ""}>
+      <summary><b>${esc(trial)}</b> · ${idx.length} edge${idx.length === 1 ? "" : "s"}
+        <span class="muted small">${esc(summary(idx))} ${esc(cites(idx))}</span></summary>
+      ${idx.map((i) => edgeRow(edges[i], i)).join("")}</details>`).join("");
+  const toggle = el.querySelector(".toggle-all");
+  if (toggle) toggle.addEventListener("click", () => renderPath(el, edges, meta, !all));
   loadCertified(el, edges);
   el.querySelectorAll(".certify").forEach((btn) => btn.addEventListener("click", async () => {
     const e = edges[Number(btn.closest(".edge").dataset.i)];

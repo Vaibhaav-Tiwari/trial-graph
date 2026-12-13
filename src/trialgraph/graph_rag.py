@@ -382,9 +382,14 @@ async def _qa() -> TrialGraphQA:
         return _default
 
 
-async def answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:
-    """Answer one question from the trialgraph_eval graph. Shared interface for the API and UI."""
-    return (await (await _qa()).run(question, as_of=as_of)).answer
+async def answer(
+    question: str, *, as_of: datetime | None = None, options: list[str] | None = None
+) -> GraphAnswer:
+    """Answer one question from the trialgraph_eval graph. Shared interface for the API and UI.
+
+    `options` are the question's answer options, passed through to the prompt as the eval does.
+    """
+    return (await (await _qa()).run(question, as_of=as_of, options=options)).answer
 
 
 def short_answer(run: GraphRun) -> str:

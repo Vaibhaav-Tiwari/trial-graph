@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import logging
 import os
 import re
 from collections.abc import Awaitable, Callable
@@ -25,7 +26,10 @@ from pydantic import BaseModel
 from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
 
 from trialgraph.config import REPO_ROOT, Settings, make_store
+from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
+
+log = logging.getLogger(__name__)
 
 REVIEW_NAMESPACE_DEFAULT = "trialgraph_review"
 WEB_DIR = REPO_ROOT / "web"
@@ -189,15 +193,95 @@ def _edge(rel, entities: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _graph_rag_answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:
+_ANSWER_LINE = re.compile(r"^\s*\**ANSWER\**\s*:", re.IGNORECASE)
+_CITE = re.compile(r"\[(\d+)\]")
+
+
+def split_answer(text: str) -> tuple[str, str]:
+    """(final answer, reasoning): the value of the last ANSWER: line, and the reply without that line.
+
+    With no ANSWER: line the final answer is "" and the reasoning is the whole reply.
+    """
+    final = final_answer(text) if text else ""
+    lines = text.splitlines()
+    for i in range(len(lines) - 1, -1, -1):
+        if _ANSWER_LINE.match(lines[i]):
+            rest = lines[:i] + lines[i + 1:] if lines[i].split(":", 1)[1].strip() else lines[:i] + lines[i + 2:]
+            return final, "\n".join(rest).strip()
+    return final, text.strip()
+
+
+def annotate_path(path: list[dict[str, Any]], citations: list[dict[str, Any]], answer: str) -> list[dict[str, Any]]:
+    """Per path edge: its trial, the section that states it, and the cited [n] that quote that trial section.
+
+    An edge from a Trial belongs to that trial; an edge from another node (OutcomeMeasure -> designation,
+    Intervention -> type) belongs to the trial whose edge reached that node earlier in the path. An edge is
+    cited when the answer text cites [n] for the same trial and a section that starts with the edge's section
+    ("Outcome Measures (posted results)" matches "Outcome Measures").
+    """
+    cited = {int(n) for n in _CITE.findall(answer)}
+    reached: dict[str, str] = {}
+    meta = []
+    for e in path:
+        if e["src_type"] == "Trial":
+            trial = e["src_label"]
+            reached.setdefault(e["dst_id"], trial)
+        else:
+            trial = reached.get(e["src_id"]) or _nct_of(e["src_id"]) or ""
+            if trial:
+                reached.setdefault(e["dst_id"], trial)
+        section = SECTION_BY_REL.get(e["rel_type"], "")
+        by = sorted(
+            c["n"] for c in citations
+            if c["n"] in cited and c["nct_id"] == trial and section and c["section"].startswith(section)
+        )
+        meta.append({"trial": trial, "section": section, "cited_by": by})
+    return meta
+
+
+async def _graph_rag_answer(
+    question: str, *, as_of: datetime | None = None, options: list[str] | None = None
+) -> GraphAnswer:
     from trialgraph.graph_rag import answer
 
-    return await answer(question, as_of=as_of)
+    return await answer(question, as_of=as_of, options=options)
+
+
+OptionsLookup = Callable[[str], "list[str] | None"]
+
+
+def _normalize_question(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+def benchmark_options(settings: Settings) -> OptionsLookup:
+    """Answer options for questions that are tier_a benchmark questions, keyed by normalized text.
+
+    `make eval` passes each question's `possible_answers` to the answerer; the API does the same for a
+    question it recognizes, so a preset gets the answer format the benchmark expects. Other questions get none.
+    The dataset is read once, on first use; if it cannot be read, no options are passed.
+    """
+    table: dict[str, list[str] | None] | None = None
+
+    def lookup(question: str) -> list[str] | None:
+        nonlocal table
+        if table is None:
+            try:
+                from trialgraph.data_loader import load_qa
+
+                table = {_normalize_question(i.question): i.possible_answers for i in load_qa("tier_a", settings)}
+            except (OSError, ValueError, ImportError) as exc:
+                log.warning("tier_a answer options unavailable: %s", exc)
+                table = {}
+        return table.get(_normalize_question(question))
+
+    return lookup
 
 
 class QueryIn(BaseModel):
     question: str
     as_of: str | None = None
+    options: list[str] | None = None
 
 
 class CertifyIn(BaseModel):
@@ -214,6 +298,7 @@ def create_app(
     graphs: Any | None = None,
     answer_fn: AnswerFn | None = None,
     review_namespace: str | None = None,
+    options_lookup: OptionsLookup | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -222,6 +307,7 @@ def create_app(
         answer_fn, backend = _graph_rag_answer, "graph_rag"
     else:
         backend = getattr(answer_fn, "backend", "injected")
+    lookup_options = options_lookup or benchmark_options(settings)
     history = _history_index(settings.data_dir)
     charts_dir = settings.reports_dir / "charts"
 
@@ -266,8 +352,18 @@ def create_app(
     async def query(body: QueryIn) -> dict[str, Any]:
         if not body.question.strip():
             raise HTTPException(422, "question is empty")
-        result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of))
-        return {**result.model_dump(), "backend": backend}
+        options = body.options or lookup_options(body.question)
+        result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of), options=options)
+        body_out = result.model_dump()
+        final, reasoning = split_answer(result.answer)
+        return {
+            **body_out,
+            "final_answer": final,
+            "reasoning": reasoning,
+            "path_meta": annotate_path(body_out["path"], body_out["citations"], result.answer),
+            "options": options,
+            "backend": backend,
+        }
 
     @app.get("/path")
     async def path(

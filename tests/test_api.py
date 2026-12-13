@@ -141,10 +141,10 @@ def env(tmp_path: Path):
     _seed(eval_g)
     calls = []
 
-    async def fake_answer(question, *, as_of=None):
-        calls.append((question, as_of))
+    async def fake_answer(question, *, as_of=None, options=None):
+        calls.append((question, as_of, options))
         return GraphAnswer(
-            answer="Drug, Other [1]",
+            answer="NCT00000001 uses a drug [1].\nANSWER: DRUG [1]",
             abstained=False,
             citations=[Citation(n=1, nct_id="NCT00000001", section="Interventions", text="Intervention: X")],
             path=[PathEdge(src_id="trial:nct00000001", src_type="Trial", src_label="NCT00000001",
@@ -153,7 +153,9 @@ def env(tmp_path: Path):
             retrieved_tokens=120, latency_ms=5.0, cost_usd=0.001,
         )
 
-    app = create_app(settings=settings, graphs=Handles(eval_g, review_g), answer_fn=fake_answer)
+    known = {"which types?": ["DRUG", "OTHER"]}
+    app = create_app(settings=settings, graphs=Handles(eval_g, review_g), answer_fn=fake_answer,
+                     options_lookup=lambda q: known.get(" ".join(q.split()).lower()))
     with TestClient(app) as client:
         yield NS(client=client, eval=eval_g, review=review_g, calls=calls, reports=reports)
 
@@ -204,7 +206,11 @@ def test_query_passes_question_and_as_of(env):
     body = r.json()
     assert body["citations"][0]["nct_id"] == "NCT00000001"
     assert body["path"][0]["rel_type"] == "HAS_OUTCOME"
-    assert env.calls == [("Which types?", datetime(2014, 1, 1, 23, 59, 59, tzinfo=UTC))]
+    assert env.calls == [("Which types?", datetime(2014, 1, 1, 23, 59, 59, tzinfo=UTC), ["DRUG", "OTHER"])]
+    assert body["options"] == ["DRUG", "OTHER"]
+    assert body["final_answer"] == "DRUG [1]"
+    assert body["reasoning"] == "NCT00000001 uses a drug [1]."
+    assert body["answer"].endswith("ANSWER: DRUG [1]")  # the full reply is still returned
     assert env.client.post("/query", json={"question": "  "}).status_code == 422
     assert env.client.post("/query", json={"question": "x", "as_of": "not-a-date"}).status_code == 422
 
@@ -324,3 +330,73 @@ def test_certifications_ignores_malformed_ids():
     import asyncio
 
     assert asyncio.run(_get_or_none(Raises(), "x")) is None
+
+
+def test_query_free_question_gets_no_options_and_explicit_options_win(env):
+    env.client.post("/query", json={"question": "Something not in the benchmark"})
+    env.client.post("/query", json={"question": "Which types?", "options": ["YES", "NO"]})
+    assert [c[2] for c in env.calls] == [None, ["YES", "NO"]]
+
+
+def test_benchmark_options_match_tier_a_question_text(monkeypatch):
+    from trialgraph import api, data_loader
+
+    item = NS(question="Which  intervention types\nappear?", possible_answers=["DRUG", "OTHER"])
+    monkeypatch.setattr(data_loader, "load_qa", lambda split, settings=None: [item])
+    lookup = api.benchmark_options(Settings())
+    assert lookup("which intervention types appear?") == ["DRUG", "OTHER"]
+    assert lookup("a question of my own") is None
+
+
+def test_benchmark_options_unavailable_dataset_passes_none(monkeypatch):
+    from trialgraph import api, data_loader
+
+    def fail(split, settings=None):
+        raise OSError("offline")
+
+    monkeypatch.setattr(data_loader, "load_qa", fail)
+    assert api.benchmark_options(Settings())("anything") is None
+
+
+def test_split_answer_final_and_reasoning():
+    from trialgraph.api import split_answer
+
+    assert split_answer("step one [1]\n**ANSWER:** Drug, Other") == ("Drug, Other", "step one [1]")
+    assert split_answer("step\nANSWER:\nYes\ntrailing") == ("Yes", "step\ntrailing")
+    assert split_answer("no marker here") == ("", "no marker here")
+    assert split_answer("") == ("", "")
+
+
+def test_annotate_path_groups_by_trial_and_marks_cited_edges():
+    from trialgraph.api import annotate_path
+
+    def edge(src, st, rel, dst, dt):
+        return {"src_id": src, "src_type": st, "src_label": src.split(":")[1].upper() if st == "Trial" else src,
+                "rel_type": rel, "dst_id": dst, "dst_type": dt, "dst_label": dst}
+
+    path = [
+        edge("trial:nct00000001", "Trial", "HAS_OUTCOME", "outcomemeasure:nct00000001-res-a", "OutcomeMeasure"),
+        edge("outcomemeasure:nct00000001-res-a", "OutcomeMeasure", "HAS_DESIGNATION", "outcomedesignation:primary",
+             "OutcomeDesignation"),
+        edge("trial:nct00000001", "Trial", "USES_INTERVENTION", "intervention:x", "Intervention"),
+        edge("intervention:x", "Intervention", "HAS_INTERVENTION_TYPE", "interventiontype:drug", "InterventionType"),
+        edge("trial:nct00000002", "Trial", "USES_INTERVENTION", "intervention:y", "Intervention"),
+    ]
+    citations = [
+        {"n": 1, "nct_id": "NCT00000001", "section": "Outcome Measures (posted results)", "text": "a"},
+        {"n": 2, "nct_id": "NCT00000002", "section": "Interventions", "text": "y"},
+        {"n": 3, "nct_id": "NCT00000001", "section": "Interventions", "text": "x"},
+    ]
+    meta = annotate_path(path, citations, "outcomes [1] and y [2]")  # [3] retrieved but not cited
+    assert [m["trial"] for m in meta] == ["NCT00000001"] * 4 + ["NCT00000002"]
+    assert [m["cited_by"] for m in meta] == [[1], [1], [], [], [2]]
+    assert meta[1]["section"] == "Outcome Measures"
+
+
+def test_web_keeps_clause_line_breaks_and_renders_final_answer_and_path_groups():
+    web = Path(__file__).resolve().parents[1] / "web"
+    css, js = (web / "style.css").read_text(), (web / "app.js").read_text()
+    clause = css[css.index(".clause {"):]
+    assert "white-space: pre-wrap" in clause[: clause.index("}")]
+    for needle in ("r.final_answer", "Show reasoning", "trial-group", "toggle-all", "r.path_meta"):
+        assert needle in js
