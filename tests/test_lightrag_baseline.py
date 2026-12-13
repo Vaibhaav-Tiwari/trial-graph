@@ -150,3 +150,32 @@ def test_end_to_end_with_fakes(tmp_path):
             await again.close()
 
     asyncio.run(run())
+
+
+def test_module_interface_uses_one_instance(monkeypatch):
+    import trialgraph.lightrag_baseline as lb
+
+    opened = []
+
+    class Fake:
+        stats = "stats"
+
+        async def answer(self, llm, question, options):
+            return (llm, question, options)
+
+        async def close(self):
+            opened.append("closed")
+
+    async def fake_open(settings=None):
+        opened.append("open")
+        return Fake()
+
+    monkeypatch.setattr(lb.LightRAGBaseline, "open", staticmethod(fake_open))
+
+    async def run():
+        assert await lb.build_index() == "stats"
+        assert await lb.answer("q?", ["A"], llm="L") == ("L", "q?", ["A"])
+        await lb.close()
+
+    asyncio.run(run())
+    assert opened == ["open", "closed"]

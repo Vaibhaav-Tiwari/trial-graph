@@ -98,6 +98,23 @@ class IndexStats:
     embedding: str = EMBED_MODEL
     built_now: bool = False
 
+    # Names eval_runner reads.
+    @property
+    def cost_usd(self) -> float:
+        return self.extract_cost_usd
+
+    @property
+    def seconds(self) -> float:
+        return self.index_seconds
+
+    @property
+    def model(self) -> str:
+        return self.llm_model
+
+    @property
+    def embedding_model(self) -> str:
+        return self.embedding
+
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
@@ -356,3 +373,35 @@ async def _graph_counts(rag: Any) -> tuple[int, int]:
     edges = await graph.get_all_edges() if hasattr(graph, "get_all_edges") else []
     return len(labels), len(edges)
 
+
+
+# Module-level interface used by eval_runner: one shared instance per process.
+_BASE: LightRAGBaseline | None = None
+_BASE_LOCK = asyncio.Lock()
+
+
+async def _instance(settings: Settings | None = None) -> LightRAGBaseline:
+    global _BASE
+    async with _BASE_LOCK:
+        if _BASE is None:
+            _BASE = await LightRAGBaseline.open(settings)
+        return _BASE
+
+
+async def build_index(settings: Settings | None = None) -> IndexStats:
+    """Load the index for the current corpus, building it first if needed. Async: LightRAG's API is async."""
+    return (await _instance(settings)).stats
+
+
+async def answer(question: str, options: list[str] | None = None, *, llm: LLM,
+                 settings: Settings | None = None) -> VectorRun:
+    """Retrieve with LightRAG, answer with the shared prompt on ``llm``; cost includes keyword extraction."""
+    return await (await _instance(settings)).answer(llm, question, options)
+
+
+async def close() -> None:
+    global _BASE
+    async with _BASE_LOCK:
+        if _BASE is not None:
+            await _BASE.close()
+            _BASE = None
