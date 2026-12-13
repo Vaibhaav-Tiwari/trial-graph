@@ -1,10 +1,10 @@
 {
   "counts": {
     "decisions": 0,
-    "entities": 845,
+    "entities": 819,
     "entity_types": {
       "Condition": 21,
-      "EligibilityCriterion": 425,
+      "EligibilityCriterion": 399,
       "Intervention": 23,
       "InterventionType": 6,
       "OutcomeDesignation": 3,
@@ -23,12 +23,12 @@
       "HAS_OUTCOME": 297,
       "HAS_PHASE": 8,
       "HAS_STUDY_DESIGN": 13,
-      "REQUIRES_CRITERION": 349,
+      "REQUIRES_CRITERION": 372,
       "SPONSORED_BY": 13,
       "TARGETS_CONDITION": 21,
       "USES_INTERVENTION": 19
     },
-    "relations": 1053,
+    "relations": 1076,
     "sources": 13
   },
   "critical_codes": [
@@ -37,18 +37,18 @@
     "unresolved_placeholder"
   ],
   "critical_issue_count": 0,
-  "generated_at": "2026-12-13T10:32:10+00:00",
+  "generated_at": "2026-12-13T10:39:54+00:00",
   "has_schema": true,
   "lint": [
     {
       "code": "orphan_entity",
-      "count": 140,
+      "count": 91,
       "sample": [
         "eligibilitycriterion:nct01435018-exc-06e0eae8c76e",
         "eligibilitycriterion:nct01435018-exc-0fd80925cd39",
         "eligibilitycriterion:nct01435018-exc-2bb7c648303b",
         "eligibilitycriterion:nct01435018-exc-427b0688f682",
-        "eligibilitycriterion:nct01435018-exc-79987c5744c0"
+        "eligibilitycriterion:nct01435018-exc-7b4f02e73580"
       ]
     }
   ],

@@ -95,8 +95,10 @@ protocol version history below.
 ### Protocol amendment history
 
 Five tier_a trials carry their full ClinicalTrials.gov version history (`changes.json` plus `v<N>.json` per
-version). Each version is written in order with its `changes[].date` as `event_time`; the current record
-(with posted results) goes last. `data_loader.load_history` turns the history pages' HTML criteria lists into
+version). Each version is written in order with its `changes[].date` as `event_time`. The last document is the
+newest version's protocol plus the current record's posted results. It does not use the current record's
+protocol text: the v2 API formats eligibility text differently from the history pages, and re-splitting
+unchanged criteria would look like an amendment. `data_loader.load_history` turns the history pages' HTML criteria lists into
 bullets and unescapes HTML entities.
 
 | Trial | Versions | First | Last |
@@ -108,9 +110,20 @@ bullets and unescapes HTML entities.
 | NCT06127823 | 7 | 2023-11-08 | 2026-07-03 |
 
 Point-in-time reads use valid time. `neighbors("trial:nct01435018", as_of=...)` returns 70 relations as of
-2012-01-01 and 180 as of 2026-12-01; between 2016-01-01 and 2020-01-01, 135 relations were added and 30 retired.
+2012-01-01 and 181 as of 2026-12-01; between 2016-01-01 and 2020-01-01, 135 relations were added and 30 retired.
 `graph.diff(since, until)` reads by write time, not by these dates, so a dated redline compares two `as_of`
 reads.
+
+`tests/test_amendments.py` checks two real amendments against live HydraDB:
+
+| Trial | Field | Before | After | Effective |
+|---|---|---|---|---|
+| NCT02059408 | Phase (`HAS_PHASE`) | Phase 3 | N/A (relation retired) | 2017-04-18 |
+| NCT01601847 | Inclusion criterion | baseline 25(OH) D level < 15 ng/ml | < 10 ng/ml | 2016-01-08 |
+
+For each one it asserts the `as_of` read on the day before and on the effective date. It also asserts that
+`graph.diff(since, until)` over the amending version's write window lists the retired relation, and that a
+different window does not.
 
 ### tier_a ingestion result
 
@@ -119,18 +132,19 @@ From `reports/lint_report.json` and the `make ingest` log:
 | Count | Value |
 |---|---:|
 | Trials (sources) | 13 |
-| Documents written (versions + current records) | 72 |
-| Relations retired by amendments | 180 |
-| Entities (current and retired) | 845 |
-| Current relations | 1053 |
+| Documents written (59 versions + 13 current records) | 72 |
+| Relations retired by amendments | 131 |
+| Entities (current and retired) | 819 |
+| Current relations | 1076 |
 | Critical lint issues (`type_off_schema`, `unsupported_fact`, `unresolved_placeholder`) | 0 |
-| `orphan_entity` (clauses only past versions stated) | 140 |
+| `orphan_entity` (clauses only past versions stated) | 91 |
 
-The 1053 current relations equal the count from ingesting the current records alone.
+Ingesting the 13 current records alone gives 1053 relations. The 23 extra `REQUIRES_CRITERION` relations come
+from the history pages' criteria markup, which splits some criteria into more bullets.
 
 | Entity type | Count | Relation type (current) | Count |
 |---|---:|---|---:|
-| EligibilityCriterion | 425 | REQUIRES_CRITERION | 349 |
+| EligibilityCriterion | 399 | REQUIRES_CRITERION | 372 |
 | OutcomeMeasure | 330 | HAS_OUTCOME | 297 |
 | Intervention | 23 | HAS_DESIGNATION | 297 |
 | Condition | 21 | TARGETS_CONDITION | 21 |
