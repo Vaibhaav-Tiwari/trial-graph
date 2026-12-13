@@ -81,9 +81,10 @@ and `Trial -> Intervention -> InterventionType`.
 {{trace_reply_tg}}
 ```
 
-Reference C had the whole corpus and answered `{{trace_answer_c}}`. It counted NCT06127823, a trial
-with no posted results, by reading its registered protocol outcomes. The benchmark built its ground
-truth from posted results only.
+Reference C had the whole corpus and answered `{{trace_answer_c}}`. It made two errors. It counted
+NCT06127823, a trial with no posted results, by reading its registered protocol outcomes, which added
+`BEHAVIORAL`. It also left NCT02059408 out of the Other Pre Specified group, which dropped `OTHER`.
+The benchmark built its ground truth from posted results only.
 
 ## Where TrialGraph loses
 

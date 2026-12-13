@@ -1,10 +1,3 @@
-<!--
-TEMPLATE. `python scripts/fill_article.py` fills every double-brace placeholder from
-reports/eval_results.json and writes docs/x_article.md. It fails on a missing key, a leftover
-placeholder, or any number in the output that eval_results.json does not contain. Edit this file,
-not docs/x_article.md.
--->
-
 # A graph beat token-matched RAG on clinical trial protocols. Full-corpus context still wins one category.
 
 Han et al. ([arXiv:2502.11371](https://arxiv.org/abs/2502.11371)) ran RAG and GraphRAG on the same
@@ -141,9 +134,10 @@ Intersection: Drug, Other
 ANSWER: DRUG, OTHER
 ```
 
-Reference C had the whole corpus and answered `DRUG, BEHAVIORAL`. It counted NCT06127823, a trial
-with no posted results, by reading its registered protocol outcomes. The benchmark built its ground
-truth from posted results only.
+Reference C had the whole corpus and answered `DRUG, BEHAVIORAL`. It made two errors. It counted
+NCT06127823, a trial with no posted results, by reading its registered protocol outcomes, which added
+`BEHAVIORAL`. It also left NCT02059408 out of the Other Pre Specified group, which dropped `OTHER`.
+The benchmark built its ground truth from posted results only.
 
 ## Where TrialGraph loses
 

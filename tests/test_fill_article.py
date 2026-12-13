@@ -24,6 +24,8 @@ def test_template_fills_completely(results):
     out = fill_article.fill((ROOT / "docs/x_article.template.md").read_text(), results)
     assert "{{" not in out
     assert "89.6%" in out and "82.1%" in out
+    assert "<!--" not in out and "TEMPLATE" not in out
+    assert out.startswith("# ")
 
 
 @needs_results
@@ -47,6 +49,21 @@ def test_number_check_rejects_an_invented_number(results):
 
 
 @needs_results
+def test_number_check_rejects_raw_value_with_percent_and_suffixed_label_number(results):
+    assert fill_article.check_numbers("1649%", results, "t")
+    assert fill_article.check_numbers("10%", results, "t")
+    assert fill_article.check_numbers("dense top-10 chunks", results, "t") == []
+
+
+@needs_results
+def test_claims_hold_and_fail_when_data_changes(results):
+    assert fill_article.check_claims(results) == []
+    changed = copy.deepcopy(results)
+    changed["summary"]["longctx"]["by_question_type"]["Cross-Comparison"]["accuracy"] = 0.99
+    assert any("one category" in m for m in fill_article.check_claims(changed))
+
+
+@needs_results
 def test_number_check_ignores_ids_code_and_citations(results):
     text = "Trial NCT01435018 [6][5], id `653d8a1dc9af87b2`, see [paper](https://arxiv.org/abs/2502.11371)."
     assert fill_article.check_numbers(text, results, "t") == []
@@ -66,6 +83,14 @@ def test_missing_key_fails_and_names_path(results):
     broken = copy.deepcopy(results)
     del broken["summary"]["trialgraph"]["accuracy"]
     with pytest.raises(ValueError, match="summary.trialgraph.accuracy"):
+        fill_article.fill("{{acc_tg}}", broken)
+
+
+@needs_results
+def test_missing_system_gives_a_listed_error(results):
+    broken = copy.deepcopy(results)
+    del broken["summary"]["longctx"]
+    with pytest.raises(ValueError, match="missing"):
         fill_article.fill("{{acc_tg}}", broken)
 
 

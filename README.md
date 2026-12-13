@@ -22,7 +22,7 @@ The tier_a split has 347 questions over 13 trials. Every system uses the same LL
 
 - Baseline B reads as many tokens as TrialGraph. Reference C puts the whole corpus in every prompt, so its prompt grows with each trial added.
 - TrialGraph loses Evidence Synthesis to Reference C and has the slowest p50 latency.
-- `python scripts/fill_article.py --check` fails if a number in this section or in the article is not in `eval_results.json`.
+- `python scripts/fill_article.py --check` fails if a number in this section or in the article is not in `eval_results.json`, or if a data-dependent sentence in the article no longer holds. It checks that each number exists in the results. It does not check which cell a number sits in.
 
 ## Quick start
 

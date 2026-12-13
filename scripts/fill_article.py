@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+LEADING_COMMENT = re.compile(r"\A\s*<!--.*?-->\s*", re.DOTALL)  # template note, kept out of the output
 PLACEHOLDER = re.compile(r"\{\{\s*([a-z0-9_]+)\s*\}\}")
 
 SYSTEMS = {"a": "dense", "b": "hybrid", "tg": "trialgraph", "c": "longctx"}
@@ -147,6 +148,31 @@ def build_mapping() -> dict[str, tuple[str, Any]]:
     return m
 
 
+def check_claims(results: dict[str, Any]) -> list[str]:
+    """Fixed sentences in the template that depend on the data. Return one message per claim that no longer holds."""
+    s, d = results["summary"], derived(results)
+    bad = []
+    tg, c = s["trialgraph"]["by_question_type"], s["longctx"]["by_question_type"]
+    c_wins = [q for q in tg if c[q]["accuracy"] > tg[q]["accuracy"]]
+    if c_wins != ["Evidence Synthesis"]:
+        bad.append(f"'Evidence Synthesis is the one category Reference C wins' is false: C wins {c_wins}")
+    by_id: dict[str, dict[str, Any]] = {}
+    for r in results["records"]:
+        by_id.setdefault(r["id"], {})[r["system"]] = r
+    losses = [rs["trialgraph"] for rs in by_id.values() if "trialgraph" in rs and not rs["trialgraph"]["correct"]
+              and any(rs.get(k, {}).get("correct") for k in ("dense", "hybrid"))]
+    ranking = [r for r in losses if "ranking" in r["qa_template"] and r["gold"] == "Secondary"
+               and "PRIMARY" in r["predicted"].upper()]
+    if not losses or len(ranking) * 2 <= len(losses):
+        bad.append(f"'Most are ranking questions ... answered Primary' is false: {len(ranking)} of {len(losses)}")
+    if not (d.get("trace_answer_b") == "OTHER" and d.get("trace_answer_tg") == "DRUG, OTHER"
+            and d.get("trace_answer_c") == "DRUG, BEHAVIORAL" and "NCT06127823" in d.get("trace_reply_c", "")
+            and "NCT02059408" not in d.get("trace_reply_c", "").split('**Trials with "Primary"')[0]
+            and '**Trials with "Primary"' in d.get("trace_reply_c", "")):
+        bad.append(f"trace {TRACE_ID} narrative no longer matches the records")
+    return bad
+
+
 def lookup(data: Any, path: str) -> Any:
     """Follow a dotted path; raise KeyError when a segment is missing or the value is null."""
     cur = data
@@ -162,7 +188,10 @@ def lookup(data: Any, path: str) -> Any:
 def fill(template: str, results: dict[str, Any]) -> str:
     """Replace every placeholder; raise ValueError listing every one that cannot be filled."""
     mapping = build_mapping()
-    data = {**results, "derived": derived(results)}
+    try:
+        data = {**results, "derived": derived(results)}
+    except KeyError as exc:
+        raise ValueError(f"eval_results.json is missing {exc} needed for derived values") from None
     errors: list[str] = []
 
     def sub(match: re.Match[str]) -> str:
@@ -179,7 +208,7 @@ def fill(template: str, results: dict[str, Any]) -> str:
             errors.append(f"{name}: value at '{path}' is not usable ({exc})")
         return match.group(0)
 
-    out = PLACEHOLDER.sub(sub, template)
+    out = PLACEHOLDER.sub(sub, LEADING_COMMENT.sub("", template, count=1))
     if errors:
         raise ValueError("unfilled placeholders:\n  " + "\n  ".join(sorted(set(errors))))
     if "{{" in out or "}}" in out:
@@ -230,7 +259,7 @@ def _matches(text_num: str, suffix: str | None, values: list[float]) -> bool:
     x = float(text_num.replace(",", ""))
     d = len(text_num.split(".")[1]) if "." in text_num else 0
     for v in values:
-        for cand in ((v * 100, v) if suffix == "%" else (v,)):
+        for cand in ((v * 100,) if suffix == "%" else (v,)):
             if round(cand, d) == x or (d == 0 and round(cand) == x):
                 return True
     return False
@@ -244,7 +273,7 @@ def check_numbers(text: str, results: dict[str, Any], where: str) -> list[str]:
     bad = []
     for m in _NUMBER.finditer(text):
         num, suffix = m.group(1), m.group(2)
-        if num in LABEL_NUMBERS or _matches(num, suffix, values):
+        if (num in LABEL_NUMBERS and not suffix) or _matches(num, suffix, values):
             continue
         line = text[: m.start()].count("\n") + 1
         bad.append(f"{where}: '{m.group(0).strip()}' (near stripped line {line}) is not in eval_results.json")
@@ -281,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         args.out.write_text(text)
         print(f"wrote {args.out}")
     article = args.out.read_text()
-    problems = []
+    problems = check_claims(results)
     if PLACEHOLDER.search(article):
         problems.append(f"{args.out}: unfilled placeholder {PLACEHOLDER.search(article).group(0)}")
     problems += check_numbers(article, results, str(args.out.name))
