@@ -6,6 +6,8 @@ Every worktree's `make test` talks to the same node, so a write test must never 
   re-run writes texts whose source versions already exist and replace_source retires nothing.
 
 `scratch_namespace` gives each run its own namespace; `drop_entities` clears it in a finally block.
+Each run still leaves its source records in the store, and HydraDB's full-edge-scan lookups make write tests
+slower as the store grows (the amendment test went from about 40 s to about 95 s).
 """
 
 from __future__ import annotations
