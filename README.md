@@ -19,6 +19,7 @@ make ingest    # write tier_a (with amendment history) to namespace trialgraph_e
 make rebuild   # clear the namespace and ingest again
 make test      # unit tests; the HydraDB round-trip test runs when port 7687 is open
 make lint      # ruff, then SelfGraph graph lint -> reports/lint_report.json
+make ui        # API + web app on http://127.0.0.1:8000/ (UI_PORT to change)
 ```
 
 Ingestion needs no LLM key. Copy `.env.example` to `.env` for later phases.
@@ -167,6 +168,34 @@ Full brief: [`docs/gtm_brief.md`](docs/gtm_brief.md).
 | Why not generic RAG | Reviewers under 21 CFR Part 11 / ICH-GCP need each claim traced to a source. TrialGraph returns verbatim `[n]` citations with NCT IDs, the graph path, abstention on missing evidence, `as_of` amendment reads, and `certify` sign-off. |
 | Wedge and price | Feasibility & Amendment Audit workspace over CT.gov, $30K to $150K per year; expand into internal protocol libraries. |
 | Not yet tested | No customer interviews; 13-trial benchmark; internal PDFs need LLM extraction. |
+
+## Web app (`make ui`)
+
+`src/trialgraph/api.py` (FastAPI) serves the API and the static page in `web/` from one process.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | HydraDB reachability, namespaces, whether an LLM key is set |
+| `POST /query` | `{question, as_of?}` -> `graph_rag.answer()`; answer, `[n]` citations, traversal path, tokens, latency, cost |
+| `GET /path?src=&dst=` | `find_path` between two entity ids, as typed edges with relation ids |
+| `GET /trials` | the 13 tier_a trials; `has_history` and amendment dates for the 5 with version history |
+| `GET /trials/{nct}/snapshot?as_of=` | the trial's relations as they stood on a date |
+| `GET /diff?nct_id=&since=&until=` | dated redline: added, revised, retired clauses |
+| `POST /certify` | Medical Monitor sign-off on one relation (`relation_id`, or `src_id` + `rel_type` + `dst_id`) |
+| `GET /certifications?ids=&edges=` | sign-off status by relation id or by `src\|REL\|dst` edge key |
+| `GET /reports/eval_summary.md`, `/reports/charts/{name}` | the Benchmark tab's source files |
+
+Redlines come from two `as_of` reads of the trial, not from `graph.diff`, because `graph.diff` reads by write
+time. Clause ids hash the clause text, so an edited clause reads as one retired and one added relation. The API
+reports such a pair as `revised` when relation type and clause kind (inclusion, exclusion, registered, results)
+match and the texts are at least 50% similar (`difflib`). Example, NCT01601847 from 2012-06-01 to 2018-12-31:
+`30 0/7-36 6/7 weeks gestational age` became `28 0/7-36 6/7 weeks`, and `baseline 25(OH) D level < 15 ng/ml`
+became `< 10 ng/ml`.
+
+Certification never writes to `trialgraph_eval`, so benchmark runs read the graph `make ingest` built. `/certify`
+copies the relation, its two endpoint entities, and its evidence quotes into `trialgraph_review`
+(`TRIALGRAPH_REVIEW_NAMESPACE`) under the same relation id, then calls `relations.certify(id, by=...)` there.
+The `[certified]` badge reads from that namespace.
 
 ## Dataset notes
 

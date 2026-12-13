@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrialGraph</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">TrialGraph <span class="brand-sub">protocol QA over HydraDB</span></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="query" role="tab">Query</button>
+      <button class="tab" data-tab="amend" role="tab">Amendments</button>
+      <button class="tab" data-tab="bench" role="tab">Benchmark</button>
+    </nav>
+    <div id="health" class="health">checking graph…</div>
+  </header>
+
+  <main>
+    <section id="tab-query" class="panel">
+      <form id="query-form" class="query-bar">
+        <input id="question" type="text" autocomplete="off"
+               placeholder="Ask about the 13 tier_a protocols">
+        <input id="query-asof" type="date" title="Answer as of this date (optional)">
+        <button type="submit" class="primary">Ask</button>
+      </form>
+      <div class="presets">
+        <span class="muted">Presets:</span>
+        <button class="preset" data-q="Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?">Cross-protocol intersection</button>
+        <button class="preset" data-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Two-trial eligibility</button>
+        <button class="preset" data-q="What is the per-patient site budget of the abatacept uveitis trial?">Unanswerable (abstain)</button>
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <h2>Answer</h2>
+          <div id="answer" class="answer muted">No question asked yet.</div>
+          <dl id="metrics" class="metrics hidden"></dl>
+        </article>
+        <article class="card">
+          <h2>Traversal path</h2>
+          <p class="muted small">Nodes and typed edges read from HydraDB. Certify signs off one relation.</p>
+          <div id="path" class="path muted">No path yet.</div>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-amend" class="panel hidden">
+      <div class="card">
+        <h2>Protocol amendment time travel</h2>
+        <div class="controls">
+          <label>Trial <select id="trial-select"></select></label>
+          <label>Earlier date <input id="since" type="date"></label>
+          <label>As of <input id="asof" type="date"></label>
+          <button id="run-diff" class="primary">Show redline</button>
+        </div>
+        <div id="versions" class="versions"></div>
+        <p class="muted small">The redline compares two point-in-time reads of the trial (earlier date vs. as-of
+          date). Clause ids hash the clause text, so an edited clause is a retired relation plus an added one;
+          pairs with similar text are shown as revised.</p>
+      </div>
+      <div id="redline" class="card hidden"></div>
+      <div id="snapshot" class="card hidden"></div>
+    </section>
+
+    <section id="tab-bench" class="panel hidden">
+      <div id="bench" class="card bench">Loading reports/eval_summary.md…</div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <span id="drawer-title">Citation</span>
+      <button id="drawer-close" class="ghost" aria-label="Close">×</button>
+    </div>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

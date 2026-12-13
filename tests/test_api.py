@@ -1,0 +1,326 @@
+"""API tests against in-memory fake graphs; the live HydraDB check is marked integration."""
+
+from __future__ import annotations
+
+import json
+import socket
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+from fastapi.testclient import TestClient
+
+from trialgraph.api import Graphs, _parse_as_of, create_app, redline
+from trialgraph.config import Settings
+from trialgraph.models import Citation, GraphAnswer, PathEdge
+
+
+def _dt(s: str) -> datetime:
+    return datetime.fromisoformat(s).replace(tzinfo=UTC)
+
+
+def _entity(eid: str, etype: str, name: str, **props):
+    return NS(id=eid, type=etype, name=name, aliases=[], properties=props)
+
+
+def _rel(rid, src, rtype, dst, start, end=None):
+    return NS(id=rid, from_entity=src, type=rtype, to_entity=dst, event_time=_dt(start), is_current=end is None,
+              certified_at=None, certified_by=None, _end=end)
+
+
+class ReadOnly(Exception):
+    pass
+
+
+class FakeResource:
+    def __init__(self, graph, kind):
+        self.g, self.kind = graph, kind
+
+    async def list(self, **kw):
+        if self.kind == "entities":
+            items = [e for e in self.g.entities.values() if kw.get("type") in (None, e.type)]
+        else:
+            items = [r for r in self.g.relations.values()
+                     if all(kw.get(k) in (None, getattr(r, k)) for k in ("from_entity", "type", "to_entity"))]
+        return NS(items=items[: kw.get("limit", 50)])
+
+    async def get(self, ident):
+        store = self.g.entities if self.kind == "entities" else self.g.relations
+        return store.get(ident)
+
+    async def evidence(self, rid, limit=50):
+        return NS(items=[NS(source_id="ctgov:NCT00000001", quote=f"quote for {rid}")])
+
+    def _write(self):
+        if self.g.read_only:
+            raise ReadOnly(f"write to read-only namespace {self.g.ns}")
+        self.g.writes += 1
+
+    async def create(self, *args, **kw):
+        self._write()
+        if self.kind == "entities":
+            name, etype = args
+            self.g.entities[kw["id"]] = _entity(kw["id"], etype, name)
+            return self.g.entities[kw["id"]]
+        src, rtype, dst = args
+        rel = NS(id=kw["id"], from_entity=src, type=rtype, to_entity=dst, certified_at=None, certified_by=None,
+                 evidence=kw["evidence"], properties=kw["properties"])
+        self.g.relations[kw["id"]] = rel
+        return rel
+
+    async def certify(self, rid, *, by):
+        self._write()
+        rel = self.g.relations[rid]
+        rel.certified_by, rel.certified_at = by, datetime(2026, 12, 13, tzinfo=UTC)
+        return rel
+
+
+class FakeGraph:
+    def __init__(self, ns, read_only=False):
+        self.ns, self.read_only, self.writes = ns, read_only, 0
+        self.entities: dict = {}
+        self.relations: dict = {}
+        self.entities_api = FakeResource(self, "entities")
+        self.relations_api = FakeResource(self, "relations")
+
+    async def neighbors(self, eid, *, depth=1, direction="both", limit=100, as_of=None):
+        at = as_of or datetime.now(UTC)
+        rels = [r for r in self.relations.values() if r.from_entity == eid and r.event_time <= at
+                and (r._end is None or _dt(r._end) > at)]
+        return NS(relations=rels, neighbors=[NS(entity=self.entities[r.to_entity]) for r in rels])
+
+    async def find_path(self, src, dst, *, max_depth=4, as_of=None):
+        for r in self.relations.values():
+            if r.from_entity == src and r.to_entity == dst:
+                return NS(found=True, start=self.entities[src], steps=[NS(relation=r, entity=self.entities[dst])])
+        return NS(found=False, start=None, steps=[])
+
+
+class Handles:
+    """Stands in for api.Graphs: `.eval` and `.review` with SelfGraph-like resources."""
+
+    def __init__(self, eval_graph, review_graph):
+        self.eval = _wrap(eval_graph)
+        self.review = _wrap(review_graph)
+
+
+def _wrap(g):
+    return NS(raw=g, entities=g.entities_api, relations=g.relations_api, neighbors=g.neighbors,
+              find_path=g.find_path)
+
+
+def _seed(g: FakeGraph):
+    g.entities["trial:nct00000001"] = _entity("trial:nct00000001", "Trial", "NCT00000001", brief_title="Demo")
+    for eid, name in [
+        ("eligibilitycriterion:nct00000001-inc-aaa", "30 0/7-36 6/7 weeks gestational age (GA) at birth;"),
+        ("eligibilitycriterion:nct00000001-inc-bbb", "28 0/7-36 6/7 weeks gestational age (GA) at birth;"),
+        ("eligibilitycriterion:nct00000001-exc-ccc", "major congenital anomaly"),
+        ("outcomemeasure:nct00000001-res-ddd", "Bone Density"),
+    ]:
+        g.entities[eid] = _entity(eid, eid.split(":")[0].title(), name)
+    t = "trial:nct00000001"
+    g.relations["relation:1"] = _rel("relation:1", t, "REQUIRES_CRITERION",
+                                     "eligibilitycriterion:nct00000001-inc-aaa", "2012-05-17", end="2014-01-01")
+    g.relations["relation:2"] = _rel("relation:2", t, "REQUIRES_CRITERION",
+                                     "eligibilitycriterion:nct00000001-inc-bbb", "2014-01-01")
+    g.relations["relation:3"] = _rel("relation:3", t, "REQUIRES_CRITERION",
+                                     "eligibilitycriterion:nct00000001-exc-ccc", "2012-05-17", end="2015-01-01")
+    g.relations["relation:4"] = _rel("relation:4", t, "HAS_OUTCOME", "outcomemeasure:nct00000001-res-ddd",
+                                     "2016-01-01")
+
+
+@pytest.fixture
+def env(tmp_path: Path):
+    hist = tmp_path / "data" / "ctgov" / "history" / "NCT00000001"
+    hist.mkdir(parents=True)
+    (hist / "changes.json").write_text(json.dumps({"changes": [{"date": "2012-05-17"}, {"date": "2014-01-01"}]}))
+    reports = tmp_path / "reports"
+    settings = Settings(data_dir=tmp_path / "data", reports_dir=reports)
+    eval_g, review_g = FakeGraph("trialgraph_eval", read_only=True), FakeGraph("trialgraph_review")
+    _seed(eval_g)
+    calls = []
+
+    async def fake_answer(question, *, as_of=None):
+        calls.append((question, as_of))
+        return GraphAnswer(
+            answer="Drug, Other [1]",
+            abstained=False,
+            citations=[Citation(n=1, nct_id="NCT00000001", section="Interventions", text="Intervention: X")],
+            path=[PathEdge(src_id="trial:nct00000001", src_type="Trial", src_label="NCT00000001",
+                           rel_type="HAS_OUTCOME", dst_id="outcomemeasure:nct00000001-res-ddd",
+                           dst_type="OutcomeMeasure", dst_label="Bone Density")],
+            retrieved_tokens=120, latency_ms=5.0, cost_usd=0.001,
+        )
+
+    app = create_app(settings=settings, graphs=Handles(eval_g, review_g), answer_fn=fake_answer)
+    with TestClient(app) as client:
+        yield NS(client=client, eval=eval_g, review=review_g, calls=calls, reports=reports)
+
+
+def test_parse_as_of_bare_date_is_end_of_day_utc():
+    assert _parse_as_of("2014-01-01") == datetime(2014, 1, 1, 23, 59, 59, tzinfo=UTC)
+    assert _parse_as_of(None) is None
+
+
+def test_redline_pairs_edits_by_kind_and_similarity():
+    before = [
+        {"relation_id": "r1", "rel_type": "REQUIRES_CRITERION", "dst_id": "e:nct00000001-inc-a",
+         "text": "30 0/7-36 6/7 weeks gestational age (GA) at birth;"},
+        {"relation_id": "r3", "rel_type": "REQUIRES_CRITERION", "dst_id": "e:nct00000001-exc-c",
+         "text": "baseline 25(OH) D level < 15 ng/ml."},
+    ]
+    after = [
+        {"relation_id": "r2", "rel_type": "REQUIRES_CRITERION", "dst_id": "e:nct00000001-inc-b",
+         "text": "28 0/7-36 6/7 weeks gestational age (GA) at birth;"},
+        # Similar text but an inclusion clause: must not pair with the exclusion clause r3.
+        {"relation_id": "r4", "rel_type": "REQUIRES_CRITERION", "dst_id": "e:nct00000001-inc-d",
+         "text": "baseline 25(OH) D level < 10 ng/ml."},
+    ]
+    out = redline(before, after)
+    assert [(r["before"]["relation_id"], r["after"]["relation_id"]) for r in out["revised"]] == [("r1", "r2")]
+    assert [r["relation_id"] for r in out["added"]] == ["r4"]
+    assert [r["relation_id"] for r in out["retired"]] == ["r3"]
+
+
+def test_health_reports_backend_and_namespaces(env):
+    body = env.client.get("/health").json()
+    assert body["hydradb"] is True
+    assert body["namespace"] == "trialgraph_eval"
+    assert body["review_namespace"] == "trialgraph_review"
+    assert body["answer_backend"] == "injected"
+
+
+def test_trials_marks_amendment_history(env):
+    [t] = env.client.get("/trials").json()
+    assert t["nct_id"] == "NCT00000001"
+    assert t["has_history"] is True
+    assert t["version_dates"] == ["2012-05-17", "2014-01-01"]
+
+
+def test_query_passes_question_and_as_of(env):
+    r = env.client.post("/query", json={"question": "Which types?", "as_of": "2014-01-01"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["citations"][0]["nct_id"] == "NCT00000001"
+    assert body["path"][0]["rel_type"] == "HAS_OUTCOME"
+    assert env.calls == [("Which types?", datetime(2014, 1, 1, 23, 59, 59, tzinfo=UTC))]
+    assert env.client.post("/query", json={"question": "  "}).status_code == 422
+    assert env.client.post("/query", json={"question": "x", "as_of": "not-a-date"}).status_code == 422
+
+
+def test_diff_is_dated_redline_from_two_as_of_reads(env):
+    d = env.client.get("/diff", params={"nct_id": "nct00000001", "since": "2013-01-01", "until": "2016-06-01"}).json()
+    assert d["counts"] == {"before": 2, "after": 2}
+    assert [r["after"]["relation_id"] for r in d["revised"]] == ["relation:2"]
+    assert [r["relation_id"] for r in d["added"]] == ["relation:4"]
+    assert d["added"][0]["kind"] == "results"
+    assert [r["relation_id"] for r in d["retired"]] == ["relation:3"]
+    bad = env.client.get("/diff", params={"nct_id": "NCT00000001", "since": "2016-01-01", "until": "2013-01-01"})
+    assert bad.status_code == 422
+    for params in ({"since": "", "until": "2016-01-01"}, {"since": "2013-01-01", "until": ""}):
+        assert env.client.get("/diff", params={"nct_id": "NCT00000001", **params}).status_code == 422
+
+
+def test_snapshot_as_of(env):
+    s = env.client.get("/trials/NCT00000001/snapshot", params={"as_of": "2013-01-01"}).json()
+    assert sorted(r["relation_id"] for r in s["relations"]) == ["relation:1", "relation:3"]
+
+
+def test_path_returns_typed_edges_with_relation_ids(env):
+    p = env.client.get("/path", params={"src": "trial:nct00000001",
+                                        "dst": "outcomemeasure:nct00000001-res-ddd"}).json()
+    assert p["found"] is True
+    assert p["edges"][0]["relation_id"] == "relation:4"
+    assert p["edges"][0]["src_type"] == "Trial"
+    assert env.client.get("/path", params={"src": "trial:nct00000001", "dst": "nope"}).json()["found"] is False
+
+
+def test_certify_writes_only_to_review_namespace(env):
+    r = env.client.post("/certify", json={"relation_id": "relation:4", "by": "dr.monitor"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["namespace"] == "trialgraph_review"
+    assert body["certified_by"] == "dr.monitor"
+    assert env.eval.writes == 0
+    copy = env.review.relations["relation:4"]
+    assert copy.from_entity == "trial:nct00000001"
+    assert copy.evidence == [{"source_id": "ctgov:NCT00000001", "quote": "quote for relation:4"}]
+    assert copy.properties == {"copied_from_namespace": "trialgraph_eval"}
+    assert set(env.review.entities) == {"trial:nct00000001", "outcomemeasure:nct00000001-res-ddd"}
+    # Certifying again reuses the copy instead of creating it twice.
+    writes = env.review.writes
+    env.client.post("/certify", json={"relation_id": "relation:4", "by": "dr.monitor"})
+    assert env.review.writes == writes + 1
+    status = env.client.get("/certifications", params={"ids": "relation:4,relation:2"}).json()
+    assert list(status["certified"]) == ["relation:4"]
+    edge = "trial:nct00000001|HAS_OUTCOME|outcomemeasure:nct00000001-res-ddd"
+    by_edge = env.client.get("/certifications", params={"edges": edge}).json()["certified"]
+    assert by_edge[edge]["relation_id"] == "relation:4"
+    assert env.client.get("/certifications", params={"edges": "bad"}).status_code == 422
+
+
+def test_certify_by_edge_triple(env):
+    r = env.client.post("/certify", json={"src_id": "trial:nct00000001", "rel_type": "HAS_OUTCOME",
+                                          "dst_id": "outcomemeasure:nct00000001-res-ddd"})
+    assert r.json()["relation_id"] == "relation:4"
+    assert env.client.post("/certify", json={"src_id": "trial:nct00000001"}).status_code == 422
+    missing = env.client.post("/certify", json={"src_id": "a", "rel_type": "B", "dst_id": "c"})
+    assert missing.status_code == 404
+
+
+def test_reports_endpoints(env):
+    assert env.client.get("/reports/eval_summary.md").status_code == 404
+    assert env.client.get("/reports/charts").json() == []
+    charts = env.reports / "charts"
+    charts.mkdir(parents=True)
+    (env.reports / "eval_summary.md").write_text("| a | b |\n|---|---|\n| 1 | 2 |\n")
+    (charts / "accuracy_by_type.png").write_bytes(b"\x89PNG\r\n")
+    (env.reports / "secret.txt").write_text("no")
+    assert env.client.get("/reports/eval_summary.md").text.startswith("| a | b |")
+    assert env.client.get("/reports/charts").json() == ["accuracy_by_type.png"]
+    assert env.client.get("/reports/charts/accuracy_by_type.png").status_code == 200
+    assert env.client.get("/reports/charts/..%2Fsecret.txt").status_code == 404
+
+
+def test_review_namespace_must_differ_from_eval():
+    graphs = Graphs(Settings(namespace="trialgraph_eval"), "trialgraph_eval")
+    with pytest.raises(RuntimeError):
+        _ = graphs.review
+
+
+def _hydradb_up() -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", 7687)) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _hydradb_up(), reason="HydraDB not running on 127.0.0.1:7687")
+def test_live_redline_nct01601847_gestational_age_amendment():
+    with TestClient(create_app()) as client:
+        d = client.get("/diff", params={"nct_id": "NCT01601847", "since": "2012-06-01",
+                                        "until": "2018-12-31"}).json()
+        pairs = [(r["before"]["text"], r["after"]["text"]) for r in d["revised"]]
+        assert ("30 0/7-36 6/7 weeks gestational age (GA) at birth;",
+                "28 0/7-36 6/7 weeks gestational age (GA) at birth;") in pairs
+        assert client.get("/health").json()["answer_backend"] == "graph_rag"
+
+
+def test_certify_unknown_relation_is_404(env):
+    assert env.client.post("/certify", json={"relation_id": "relation:missing"}).status_code == 404
+    assert env.review.writes == 0
+
+
+def test_certifications_ignores_malformed_ids():
+    from selfgraph.errors import ValidationError
+
+    from trialgraph.api import _get_or_none
+
+    class Raises:
+        async def get(self, ident):
+            raise ValidationError(f"relation id must start with 'relation:', got {ident!r}")
+
+    import asyncio
+
+    assert asyncio.run(_get_or_none(Raises(), "x")) is None
