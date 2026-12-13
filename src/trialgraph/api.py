@@ -8,13 +8,17 @@ byte-for-byte what `make ingest` wrote, and the review namespace holds only what
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import difflib
 import json
 import logging
+import math
 import os
 import re
 import threading
+import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from datetime import time as dtime
@@ -267,9 +271,10 @@ class BenchmarkOptions:
     `unavailable`.
     """
 
-    def __init__(self, load: Callable[[], dict[str, list[str] | None]]) -> None:
+    def __init__(self, load: Callable[[], dict[str, dict[str, Any]]]) -> None:
         self._load = load
-        self._table: dict[str, list[str] | None] | None = None
+        # normalized question -> {"id", "gold", "options"}
+        self._table: dict[str, dict[str, Any]] | None = None
         self._lookup: OptionsLookup | None = None
         self._failed = False
         self._lock = threading.Lock()
@@ -278,12 +283,23 @@ class BenchmarkOptions:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> BenchmarkOptions:
-        def load() -> dict[str, list[str] | None]:
+        def load() -> dict[str, dict[str, Any]]:
             from trialgraph.data_loader import load_qa
 
-            return {_normalize_question(i.question): i.possible_answers for i in load_qa("tier_a", settings)}
+            return {_normalize_question(i.question): {"id": getattr(i, "id", None), "gold": getattr(i, "answer", None),
+                                                      "options": i.possible_answers}
+                    for i in load_qa("tier_a", settings)}
 
         return cls(load)
+
+    @classmethod
+    def from_items(cls, items: list[dict[str, Any]]) -> BenchmarkOptions:
+        """A ready table from {"question", "id", "gold", "options"} dicts (tests)."""
+        inst = cls(dict)
+        inst._table = {_normalize_question(i["question"]): {k: i.get(k) for k in ("id", "gold", "options")}
+                       for i in items}
+        inst.ready.set()
+        return inst
 
     @classmethod
     def from_lookup(cls, lookup: OptionsLookup) -> BenchmarkOptions:
@@ -305,7 +321,9 @@ class BenchmarkOptions:
         except Exception as exc:  # noqa: BLE001 - any failure means "answer without options"
             log.warning("tier_a answer options unavailable: %s", exc)
             self._failed, table = True, {}
-        self._table = table
+        # A loader may return bare options per question (older callers); wrap them.
+        self._table = {q: v if isinstance(v, dict) else {"id": None, "gold": None, "options": v}
+                       for q, v in table.items()}
         self.ready.set()
 
     def get(self, question: str) -> tuple[list[str] | None, str]:
@@ -317,13 +335,140 @@ class BenchmarkOptions:
             return None, "unavailable"
         if self._lookup is not None:
             return self._lookup(question), "ready"
-        return (self._table or {}).get(_normalize_question(question)), "ready"
+        entry = (self._table or {}).get(_normalize_question(question))
+        return (entry["options"] if entry else None), "ready"
+
+    def item(self, question: str) -> tuple[dict[str, Any] | None, str]:
+        """({"id", "gold", "options"} or None, status) for a tier_a question matched by normalized text."""
+        options, status = self.get(question)
+        if status != "ready":
+            return None, status
+        if self._lookup is not None:
+            return ({"id": None, "gold": None, "options": options} if options else None), status
+        return (self._table or {}).get(_normalize_question(question)), status
+
+
+class HybridBaseline:
+    """Baseline B for the live comparison: the exact `make eval` code path.
+
+    Same chunks and index (`VectorIndex.from_documents` over `corpus_documents`), same RRF retrieval
+    (`retrieve_hybrid`), same token target (`meta.hybrid_target_tokens` of `reports/eval_results.json`, the
+    value the committed benchmark used), same shared prompt (`answer_with`). Building the index embeds every
+    chunk on the CPU, so it runs once in a background thread; until it finishes `status` is `warming`.
+    Baseline B reads the current documents, so it has no `as_of`.
+    """
+
+    def __init__(self, build: Callable[[], tuple[Any, int]], llm_factory: Callable[[], Any]) -> None:
+        self._build = build
+        self._llm_factory = llm_factory
+        self._llm = None
+        self.index = None
+        self.target_tokens: int | None = None
+        self.status = "idle"
+        self.error: str | None = None
+        self._lock = threading.Lock()
+        self.ready = threading.Event()
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> HybridBaseline:
+        def build() -> tuple[Any, int]:
+            from trialgraph.vector_rag import VectorIndex, corpus_documents, fastembed_embedder
+
+            results = settings.reports_dir / "eval_results.json"
+            if not results.is_file():
+                raise RuntimeError(f"{results} is missing; run make eval to fix the Baseline B token target")
+            target = json.loads(results.read_text())["meta"]["hybrid_target_tokens"]
+            embed_docs, embed_query = fastembed_embedder()
+            return VectorIndex.from_documents(corpus_documents(settings), embed_docs, embed_query), int(target)
+
+        def llm():
+            from trialgraph.llm import LiteLLM
+
+            return LiteLLM(settings)
+
+        return cls(build, llm)
+
+    def start(self) -> None:
+        with self._lock:
+            if self.status == "idle":
+                self.status = "warming"
+                threading.Thread(target=self._run, name="baseline-b-index", daemon=True).start()
+
+    def _run(self) -> None:
+        try:
+            self.index, self.target_tokens = self._build()
+            self.status = "ready"
+        except Exception as exc:  # noqa: BLE001 - reported through status and /health
+            log.warning("Baseline B index failed: %s", exc)
+            self.status, self.error = "failed", str(exc)
+        self.ready.set()
+
+    async def answer(self, question: str, options: list[str] | None) -> dict[str, Any]:
+        from trialgraph.vector_rag import answer_with
+
+        if self._llm is None:
+            self._llm = self._llm_factory()
+        start = time.perf_counter()
+        retrieval = await asyncio.to_thread(self.index.retrieve_hybrid, question, self.target_tokens)
+        run = await answer_with(self._llm, retrieval, question, options)
+        final, _ = split_answer(run.answer)
+        return {
+            "answer": run.answer,
+            "final_answer": final,
+            "abstained": run.abstained,
+            "citations": [c.model_dump() for c in run.citations],
+            "trials_covered": sorted({c.nct_id for c in run.items.values() if c.nct_id}),
+            "retrieved_tokens": run.retrieved_tokens,
+            "latency_ms": (time.perf_counter() - start) * 1000,
+            "cost_usd": run.cost_usd,
+        }
+
+
+class RequestGuard:
+    """Per-process limits for the LLM-backed endpoints: requests per minute and total spend.
+
+    `rate_per_min` <= 0 or `max_spend_usd` <= 0 turns that limit off. Spend counts the cost each answer
+    reports; a cost litellm cannot price (NaN) adds nothing.
+    """
+
+    def __init__(self, rate_per_min: int, max_spend_usd: float, clock: Callable[[], float] = time.monotonic) -> None:
+        self.rate_per_min = rate_per_min
+        self.max_spend_usd = max_spend_usd
+        self.spent_usd = 0.0
+        self._clock = clock
+        self._hits: deque[float] = deque()
+
+    @classmethod
+    def from_env(cls) -> RequestGuard:
+        return cls(int(os.environ.get("TRIALGRAPH_RATE_LIMIT_PER_MIN", "30")),
+                   float(os.environ.get("TRIALGRAPH_MAX_SPEND_USD", "10")))
+
+    def check(self) -> None:
+        if self.max_spend_usd > 0 and self.spent_usd >= self.max_spend_usd:
+            raise HTTPException(429, f"spend cap reached: ${self.spent_usd:.4f} of ${self.max_spend_usd:.2f} "
+                                     "(TRIALGRAPH_MAX_SPEND_USD); restart the server to reset")
+        if self.rate_per_min > 0:
+            now = self._clock()
+            while self._hits and now - self._hits[0] >= 60:
+                self._hits.popleft()
+            if len(self._hits) >= self.rate_per_min:
+                raise HTTPException(429, f"rate limit: {self.rate_per_min} requests per minute "
+                                         "(TRIALGRAPH_RATE_LIMIT_PER_MIN)")
+            self._hits.append(now)
+
+    def add(self, *costs: float | None) -> None:
+        self.spent_usd += sum(c for c in costs if c is not None and not math.isnan(c))
 
 
 class QueryIn(BaseModel):
     question: str
     as_of: str | None = None
     options: list[str] | None = None
+
+
+class CompareIn(BaseModel):
+    question: str
+    as_of: str | None = None
 
 
 class CertifyIn(BaseModel):
@@ -341,6 +486,8 @@ def create_app(
     answer_fn: AnswerFn | None = None,
     review_namespace: str | None = None,
     options_lookup: OptionsLookup | BenchmarkOptions | None = None,
+    hybrid: HybridBaseline | None = None,
+    guard: RequestGuard | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -355,12 +502,16 @@ def create_app(
         bench_options = BenchmarkOptions.from_lookup(options_lookup)
     else:
         bench_options = BenchmarkOptions.from_settings(settings)
+    hybrid = hybrid or HybridBaseline.from_settings(settings)
+    guard = guard or RequestGuard.from_env()
     history = _history_index(settings.data_dir)
     charts_dir = settings.reports_dir / "charts"
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         bench_options.start()  # read the tier_a answer options in the background
+        if os.environ.get("TRIALGRAPH_COMPARE_WARMUP", "1") != "0":
+            hybrid.start()  # build the Baseline B index in the background; with 0, the first /compare starts it
         yield
 
     app = FastAPI(title="TrialGraph", version="0.1.0", lifespan=lifespan)
@@ -380,6 +531,11 @@ def create_app(
             "review_namespace": review_ns,
             "answer_backend": backend,
             "llm_key_present": bool(settings.llm_api_key),
+            "compare_index": hybrid.status,
+            "compare_index_error": hybrid.error,
+            "spend_usd": round(guard.spent_usd, 6),
+            "spend_cap_usd": guard.max_spend_usd,
+            "rate_limit_per_min": guard.rate_per_min,
         }
 
     @app.get("/trials")
@@ -409,7 +565,13 @@ def create_app(
         else:
             options, options_status = bench_options.get(body.question)
             options_source = "benchmark:tier_a" if options else None
-        result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of), options=options)
+        as_of = _parse_as_of(body.as_of)
+        guard.check()
+        result = await answer_fn(body.question, as_of=as_of, options=options)
+        guard.add(result.cost_usd)
+        return _graph_payload(result, options, options_source, options_status)
+
+    def _graph_payload(result: GraphAnswer, options, options_source, options_status) -> dict[str, Any]:
         body_out = result.model_dump()
         final, reasoning = split_answer(result.answer)
         return {
@@ -421,6 +583,48 @@ def create_app(
             "options_source": options_source,
             "options_status": options_status,
             "backend": backend,
+        }
+
+    @app.post("/compare")
+    async def compare(body: CompareIn) -> dict[str, Any]:
+        """TrialGraph and Baseline B on one question, run concurrently with the benchmark's options rule.
+
+        A tier_a question (matched by normalized text) gets its id, gold answer and answer options; any other
+        question gets nulls and no options. `as_of` applies to TrialGraph only: Baseline B indexes the current
+        documents, as in `make eval`.
+        """
+        if not body.question.strip():
+            raise HTTPException(422, "question is empty")
+        if hybrid.status != "ready":
+            hybrid.start()
+            detail = (f"Baseline B index failed: {hybrid.error}" if hybrid.status == "failed"
+                      else "Baseline B index is still building (about 15 s after startup); retry shortly")
+            raise HTTPException(503, detail)
+        as_of = _parse_as_of(body.as_of)
+        item, options_status = bench_options.item(body.question)
+        options = item["options"] if item else None
+        options_source = "benchmark:tier_a" if options else None
+        guard.check()
+        graph_res, hyb = await asyncio.gather(
+            answer_fn(body.question, as_of=as_of, options=options),
+            hybrid.answer(body.question, options),
+            return_exceptions=True,
+        )
+        guard.add(*(r.cost_usd if isinstance(r, GraphAnswer) else r.get("cost_usd") if isinstance(r, dict)
+                    else None for r in (graph_res, hyb)))
+        for r in (graph_res, hyb):
+            if isinstance(r, BaseException):
+                raise r
+        return {
+            "question_id": item["id"] if item else None,
+            "gold": item["gold"] if item else None,
+            "options": options,
+            "options_source": options_source,
+            "options_status": options_status,
+            "graph": _graph_payload(graph_res, options, options_source, options_status),
+            "hybrid": hyb,
+            "graph_trials_covered": graph_res.trials_in_context,
+            "corpus_trials": len({c.nct_id for c in hybrid.index.chunks}),
         }
 
     @app.get("/path")
