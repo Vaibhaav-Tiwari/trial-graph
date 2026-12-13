@@ -156,6 +156,18 @@ from the history pages' criteria markup, which splits some criteria into more bu
 | OutcomeDesignation | 3 | HAS_PHASE | 8 |
 | | | HAS_MAX_AGE | 5 |
 
+## Go-to-market
+
+Full brief: [`docs/gtm_brief.md`](docs/gtm_brief.md).
+
+| Question | Answer |
+|---|---|
+| Buyer | Clinical Operations and Protocol Feasibility leads at mid-size biotechs and CROs; Medical Monitors use it. |
+| Pain | A substantial protocol amendment has a median direct cost of $141,000 (Phase II) and $535,000 (Phase III); sponsors judged almost half avoidable, often eligibility changes ([Getz et al. 2016](https://journals.sagepub.com/doi/abs/10.1177/2168479016632271)). |
+| Why not generic RAG | Reviewers under 21 CFR Part 11 / ICH-GCP need each claim traced to a source. TrialGraph returns verbatim `[n]` citations with NCT IDs, the graph path, abstention on missing evidence, `as_of` amendment reads, and `certify` sign-off. |
+| Wedge and price | Feasibility & Amendment Audit workspace over CT.gov, $30K to $150K per year; expand into internal protocol libraries. |
+| Not yet tested | No customer interviews; 13-trial benchmark; internal PDFs need LLM extraction. |
+
 ## Dataset notes
 
 See [`docs/dataset_audit.md`](docs/dataset_audit.md). Two findings matter for Phase 2:
