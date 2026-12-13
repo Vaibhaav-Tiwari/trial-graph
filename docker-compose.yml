@@ -1,24 +1,76 @@
 # HydraDB single-node dev instance for TrialGraph.
+#
 # The project and container names are fixed so every git worktree talks to the
-# same instance. Start it once (`make up`) from the worktree that owns the data
-# directory; other worktrees connect to 127.0.0.1:7687 without starting another.
+# same instance. Start it once (`make up`); other worktrees connect to
+# 127.0.0.1:7687 without starting another.
+#
+# Storage: HydraDB 0.5.0 (the newest published image) cannot write to a
+# CLOUD_PROVIDER=local store after a restart: every write fails with
+# "PutMode::Update not yet implemented by LocalFileSystem"
+# (https://github.com/hydra-db/hydradb/issues/318, fixed on main after 0.5.0).
+# So the node stores its data in an S3-compatible RustFS server, which supports
+# conditional puts. RustFS is reachable only inside this compose network.
 name: trialgraph
 
+x-s3-credentials: &s3-credentials
+  AWS_ACCESS_KEY_ID: ${HYDRADB_S3_ACCESS_KEY:-trialgraph-dev}
+  AWS_SECRET_ACCESS_KEY: ${HYDRADB_S3_SECRET_KEY:-trialgraph-dev-secret}
+  AWS_DEFAULT_REGION: us-east-1
+
 services:
+  s3:
+    image: ${HYDRADB_S3_IMAGE:-rustfs/rustfs:latest}
+    container_name: trialgraph-s3
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${HYDRADB_S3_ACCESS_KEY:-trialgraph-dev}
+      RUSTFS_SECRET_KEY: ${HYDRADB_S3_SECRET_KEY:-trialgraph-dev-secret}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - ${HYDRADB_DATA_DIR:-./.hydradb}/s3:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health || curl -s -o /dev/null http://127.0.0.1:9000/"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  s3-init:
+    image: amazon/aws-cli:latest
+    container_name: trialgraph-s3-init
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment: *s3-credentials
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket hydradb ||
+        aws --endpoint-url http://s3:9000 s3api create-bucket --bucket hydradb
+    restart: "no"
+
   hydradb:
     image: ${HYDRADB_IMAGE:-ghcr.io/hydra-db/hydradb:latest}
     container_name: trialgraph-hydradb
     restart: unless-stopped
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:7687:7687"   # Bolt (SelfGraph HydraDBStore)
       - "127.0.0.1:8443:8443"   # HTTP query API
       - "127.0.0.1:9090:9090"   # admin: /readyz
     volumes:
-      - ${HYDRADB_DATA_DIR:-./.hydradb}/store:/data
       - ${HYDRADB_DATA_DIR:-./.hydradb}/auth-token:/run/secrets/auth-token:ro
     environment:
-      CLOUD_PROVIDER: local
-      LOCAL_PATH: /data
+      <<: *s3-credentials
+      CLOUD_PROVIDER: aws
+      AWS_BUCKET: hydradb
+      AWS_BUCKET_NAME: hydradb
+      AWS_ENDPOINT: http://s3:9000
+      AWS_ALLOW_HTTP: "true"
+      AWS_VIRTUAL_HOSTED_STYLE_REQUEST: "false"
       GRAPH_NAMESPACE: default
       GRAPH_ID: default
       GRAPH_CELL_ID: cell-0
@@ -28,9 +80,6 @@ services:
       GRAPH_BOLT_NODE_ADDRESSES: node-0=127.0.0.1:7687
       GRAPH_AUTH_TOKEN_FILE: /run/secrets/auth-token
       GRAPH_ALLOW_PLAINTEXT: "true"
+      GRAPH_USAGE_REPORT_ENABLED: "false"
       RUST_MIN_STACK: "33554432"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9090/readyz || wget -qO- http://127.0.0.1:9090/readyz"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
+    # No healthcheck: the image ships neither curl nor wget. `make up` polls /readyz on 9090.

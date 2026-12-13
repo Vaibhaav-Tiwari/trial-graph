@@ -6,8 +6,9 @@ HYDRADB_DATA_DIR ?= $(CURDIR)/.hydradb
 export HYDRADB_DATA_DIR
 HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
+S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest lint test eval ui
+.PHONY: setup up down status ingest rebuild lint test eval ui
 
 setup:
 	uv venv -p 3.11 .venv
@@ -17,9 +18,9 @@ setup:
 # worktree), this only waits for readiness and never starts a second node.
 up:
 	@if [ "$$(docker inspect -f '{{.State.Running}}' $(CONTAINER) 2>/dev/null)" = "true" ]; then \
-		echo "$(CONTAINER) already running; data dir: $$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' $(CONTAINER))"; \
+		echo "$(CONTAINER) already running; graph data: $$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' $(S3_CONTAINER))"; \
 	else \
-		mkdir -p "$(HYDRADB_DATA_DIR)/store"; \
+		mkdir -p "$(HYDRADB_DATA_DIR)/s3"; \
 		[ -f "$(HYDRADB_DATA_DIR)/auth-token" ] || { printf '%s\n' '$(HYDRADB_TOKEN)' > "$(HYDRADB_DATA_DIR)/auth-token"; chmod 600 "$(HYDRADB_DATA_DIR)/auth-token"; }; \
 		docker compose up -d; \
 	fi
@@ -33,6 +34,10 @@ status:
 
 ingest: up
 	$(PY) -m trialgraph.ingest --split $(SPLIT)
+
+# Deletes every entity in the namespace and writes it again; use after changing ingest code.
+rebuild: up
+	$(PY) -m trialgraph.ingest --split $(SPLIT) --rebuild
 
 lint: up
 	$(PY) -m ruff check src tests
