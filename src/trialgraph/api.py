@@ -8,10 +8,13 @@ byte-for-byte what `make ingest` wrote, and the review namespace holds only what
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import json
+import logging
 import os
 import re
+import threading
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from datetime import time as dtime
@@ -25,7 +28,10 @@ from pydantic import BaseModel
 from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
 
 from trialgraph.config import REPO_ROOT, Settings, make_store
+from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
+
+log = logging.getLogger(__name__)
 
 REVIEW_NAMESPACE_DEFAULT = "trialgraph_review"
 WEB_DIR = REPO_ROOT / "web"
@@ -189,15 +195,135 @@ def _edge(rel, entities: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _graph_rag_answer(question: str, *, as_of: datetime | None = None) -> GraphAnswer:
+_ANSWER_LINE = re.compile(r"^\s*\**ANSWER\**\s*:", re.IGNORECASE)
+_CITE = re.compile(r"\[(\d+)\]")
+
+
+def split_answer(text: str) -> tuple[str, str]:
+    """(final answer, reasoning): the value of the last ANSWER: line, and the reply without that line.
+
+    With no ANSWER: line the final answer is "" and the reasoning is the whole reply.
+    """
+    final = final_answer(text) if text else ""
+    lines = text.splitlines()
+    for i in range(len(lines) - 1, -1, -1):
+        if _ANSWER_LINE.match(lines[i]):
+            same_line = lines[i].split(":", 1)[1].strip().strip("*").strip()
+            rest = lines[:i] + lines[i + 1:] if same_line else lines[:i] + lines[i + 2:]
+            return final, "\n".join(rest).strip()
+    return final, text.strip()
+
+
+def annotate_path(path: list[dict[str, Any]], citations: list[dict[str, Any]], answer: str) -> list[dict[str, Any]]:
+    """Per path edge: its trial, the section that states it, and the cited [n] that quote that trial section.
+
+    An edge from a Trial belongs to that trial; an edge from another node (OutcomeMeasure -> designation,
+    Intervention -> type) belongs to the trial whose edge reached that node earlier in the path. An edge is
+    cited when the answer text cites [n] for the same trial and a section that starts with the edge's section
+    ("Outcome Measures (posted results)" matches "Outcome Measures").
+    """
+    cited = {int(n) for n in _CITE.findall(answer)}
+    reached: dict[str, str] = {}
+    meta = []
+    for e in path:
+        if e["src_type"] == "Trial":
+            trial = e["src_label"]
+            reached.setdefault(e["dst_id"], trial)
+        else:
+            trial = reached.get(e["src_id"]) or _nct_of(e["src_id"]) or ""
+            if trial:
+                reached.setdefault(e["dst_id"], trial)
+        section = SECTION_BY_REL.get(e["rel_type"], "")
+        by = sorted(
+            c["n"] for c in citations
+            if c["n"] in cited and c["nct_id"] == trial and section and c["section"].startswith(section)
+        )
+        meta.append({"trial": trial, "section": section, "cited_by": by})
+    return meta
+
+
+async def _graph_rag_answer(
+    question: str, *, as_of: datetime | None = None, options: list[str] | None = None
+) -> GraphAnswer:
     from trialgraph.graph_rag import answer
 
-    return await answer(question, as_of=as_of)
+    return await answer(question, as_of=as_of, options=options)
+
+
+OptionsLookup = Callable[[str], "list[str] | None"]
+
+
+def _normalize_question(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+class BenchmarkOptions:
+    """Answer options for questions that are tier_a benchmark questions, keyed by normalized text.
+
+    `make eval` passes each question's `possible_answers` (the closed answer vocabulary) to every system; the
+    API does the same for a question it recognizes. Reading the dataset can mean a download, so it runs once in
+    a background thread started with the app. `get` never waits for it: until the table is ready it reports
+    `loading` and the question is answered without options. If the dataset cannot be read, it reports
+    `unavailable`.
+    """
+
+    def __init__(self, load: Callable[[], dict[str, list[str] | None]]) -> None:
+        self._load = load
+        self._table: dict[str, list[str] | None] | None = None
+        self._lookup: OptionsLookup | None = None
+        self._failed = False
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self.ready = threading.Event()
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> BenchmarkOptions:
+        def load() -> dict[str, list[str] | None]:
+            from trialgraph.data_loader import load_qa
+
+            return {_normalize_question(i.question): i.possible_answers for i in load_qa("tier_a", settings)}
+
+        return cls(load)
+
+    @classmethod
+    def from_lookup(cls, lookup: OptionsLookup) -> BenchmarkOptions:
+        """Wrap a plain lookup function (tests); it is ready at once."""
+        inst = cls(dict)
+        inst._table, inst._lookup = {}, lookup
+        inst.ready.set()
+        return inst
+
+    def start(self) -> None:
+        with self._lock:
+            if self._thread is None and not self.ready.is_set():
+                self._thread = threading.Thread(target=self._run, name="tier_a-options", daemon=True)
+                self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            table = self._load()
+        except Exception as exc:  # noqa: BLE001 - any failure means "answer without options"
+            log.warning("tier_a answer options unavailable: %s", exc)
+            self._failed, table = True, {}
+        self._table = table
+        self.ready.set()
+
+    def get(self, question: str) -> tuple[list[str] | None, str]:
+        """(options, status); status is `ready`, `loading` or `unavailable`. Never blocks."""
+        if not self.ready.is_set():
+            self.start()
+            return None, "loading"
+        if self._failed:
+            return None, "unavailable"
+        if self._lookup is not None:
+            return self._lookup(question), "ready"
+        return (self._table or {}).get(_normalize_question(question)), "ready"
 
 
 class QueryIn(BaseModel):
     question: str
     as_of: str | None = None
+    options: list[str] | None = None
 
 
 class CertifyIn(BaseModel):
@@ -214,6 +340,7 @@ def create_app(
     graphs: Any | None = None,
     answer_fn: AnswerFn | None = None,
     review_namespace: str | None = None,
+    options_lookup: OptionsLookup | BenchmarkOptions | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -222,10 +349,21 @@ def create_app(
         answer_fn, backend = _graph_rag_answer, "graph_rag"
     else:
         backend = getattr(answer_fn, "backend", "injected")
+    if isinstance(options_lookup, BenchmarkOptions):
+        bench_options = options_lookup
+    elif options_lookup is not None:
+        bench_options = BenchmarkOptions.from_lookup(options_lookup)
+    else:
+        bench_options = BenchmarkOptions.from_settings(settings)
     history = _history_index(settings.data_dir)
     charts_dir = settings.reports_dir / "charts"
 
-    app = FastAPI(title="TrialGraph", version="0.1.0")
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        bench_options.start()  # read the tier_a answer options in the background
+        yield
+
+    app = FastAPI(title="TrialGraph", version="0.1.0", lifespan=lifespan)
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
@@ -266,8 +404,24 @@ def create_app(
     async def query(body: QueryIn) -> dict[str, Any]:
         if not body.question.strip():
             raise HTTPException(422, "question is empty")
-        result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of))
-        return {**result.model_dump(), "backend": backend}
+        if body.options:
+            options, options_source, options_status = body.options, "request", "request"
+        else:
+            options, options_status = bench_options.get(body.question)
+            options_source = "benchmark:tier_a" if options else None
+        result = await answer_fn(body.question, as_of=_parse_as_of(body.as_of), options=options)
+        body_out = result.model_dump()
+        final, reasoning = split_answer(result.answer)
+        return {
+            **body_out,
+            "final_answer": final,
+            "reasoning": reasoning,
+            "path_meta": annotate_path(body_out["path"], body_out["citations"], result.answer),
+            "options": options,
+            "options_source": options_source,
+            "options_status": options_status,
+            "backend": backend,
+        }
 
     @app.get("/path")
     async def path(
