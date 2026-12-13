@@ -1,0 +1,288 @@
+{
+ "studyVersion": 3,
+ "study": {
+  "protocolSection": {
+   "identificationModule": {
+    "nctId": "NCT04671017",
+    "orgStudyIdInfo": {
+     "id": "VLA2001-201"
+    },
+    "organization": {
+     "fullName": "Valneva Austria GmbH",
+     "class": "INDUSTRY"
+    },
+    "briefTitle": "Dose Finding Study to Evaluate Safety, Tolerability and Immunogenicity of an Inactiviated Adjuvanted Sars-Cov-2 Virus Vaccine Candidate Against Covid-19 in Healthy Adults",
+    "officialTitle": "A Phase I&#x2F;II Randomized, Two Parts, Dose-Finding Study To Evaluate The Safety, Tolerability and Immunogenicity Of An Inactivated, Adjuvanted Sars-Cov-2 Virus Vaccine Candidate (VLA2001), Against Covid-19 In Healthy Subjects"
+   },
+   "statusModule": {
+    "statusVerifiedDate": "2021-01",
+    "overallStatus": "ACTIVE_NOT_RECRUITING",
+    "expandedAccessInfo": {
+     "hasExpandedAccess": false
+    },
+    "startDateStruct": {
+     "date": "2020-12-16",
+     "type": "ACTUAL"
+    },
+    "primaryCompletionDateStruct": {
+     "date": "2021-02-15",
+     "type": "ESTIMATED"
+    },
+    "completionDateStruct": {
+     "date": "2021-08",
+     "type": "ESTIMATED"
+    },
+    "studyFirstSubmitDate": "2020-12-15",
+    "studyFirstSubmitQcDate": "2020-12-15",
+    "studyFirstPostDateStruct": {
+     "date": "2020-12-17",
+     "type": "ACTUAL"
+    },
+    "lastUpdateSubmitDate": "2021-01-29",
+    "lastUpdatePostDateStruct": {
+     "date": "2021-02-01",
+     "type": "ACTUAL"
+    }
+   },
+   "sponsorCollaboratorsModule": {
+    "responsibleParty": {
+     "type": "SPONSOR"
+    },
+    "leadSponsor": {
+     "name": "Valneva Austria GmbH",
+     "class": "INDUSTRY"
+    },
+    "collaborators": [
+     {
+      "name": "National Institute for Health Research, United Kingdom",
+      "class": "OTHER_GOV"
+     }
+    ]
+   },
+   "oversightModule": {
+    "oversightHasDmc": true,
+    "isFdaRegulatedDrug": false,
+    "isFdaRegulatedDevice": false
+   },
+   "descriptionModule": {
+    "briefSummary": "A multicenter, 3-arm randomized dose finding study in UK to evaluate safety, tolerability and immunogenicity of a vaccine candidate against Covid-19.\n150 healthy volunteers will be enrolled and receive two shots of the vaccine candidate.",
+    "detailedDescription": "<p>The multicenter, dose finding Phase 1&#x2F;2 study starts off with an open-label, dose-escalation part, thereafter, during the double-blind part of study, participants will be randomized 1:1:1 to receive the low, medium or high dose of the vaccine (VLA2001).\nAll participants will received a total of two vaccinations intramuscularly, on day 1 and day 22.</p><p>The first 5 participants in each dose group will receive VLA2001 open label, starting with the low dose of VLA2001.\nIf no safety concerns are identified, the next 5 subjects will receive the medium dose of the vaccine.\nAgain, if no safety issues are identified, 5 participants will be vaccinated with the high dose vaccine.\nA Data Safety and Monitoring Board (DSMB) will review accrued safety data before randomization of the remaining 135 subjects across all sites will be initiated.</p><p>All study participants will be followed up for safety and immunogenicity up to approximately 6 months after receiving their second vaccination.</p>"
+   },
+   "conditionsModule": {
+    "conditions": [
+     "Sars-Cov-2 Virus Infection"
+    ],
+    "keywords": [
+     "VLA2001",
+     "Sars-Cov-2 Virus Infection",
+     "Covid-19",
+     "inactivated-adjuvanted Sars-Cov-2 virus vaccine"
+    ]
+   },
+   "designModule": {
+    "studyType": "INTERVENTIONAL",
+    "phases": [
+     "PHASE1",
+     "PHASE2"
+    ],
+    "designInfo": {
+     "allocation": "RANDOMIZED",
+     "interventionModel": "SEQUENTIAL",
+     "interventionModelDescription": "<ol><li>st phase Sequential (open-label randomized phase)</li><li>nd phase Parallel Assignment (double-blinded randomized phase )</li></ol>",
+     "primaryPurpose": "PREVENTION",
+     "maskingInfo": {
+      "masking": "QUADRUPLE",
+      "maskingDescription": "<ol><li>st phase is open-label randomized</li><li>nd phase is double-blind randomized (Participant, Investigator )</li></ol>",
+      "whoMasked": [
+       "PARTICIPANT",
+       "CARE_PROVIDER",
+       "INVESTIGATOR",
+       "OUTCOMES_ASSESSOR"
+      ]
+     }
+    },
+    "enrollmentInfo": {
+     "count": 153,
+     "type": "ACTUAL"
+    }
+   },
+   "armsInterventionsModule": {
+    "armGroups": [
+     {
+      "label": "Low Dose: VLA2001",
+      "type": "EXPERIMENTAL",
+      "interventionNames": [
+       "Biological: VLA2001"
+      ]
+     },
+     {
+      "label": "Medium Dose: VLA2001",
+      "type": "EXPERIMENTAL",
+      "interventionNames": [
+       "Biological: VLA2001"
+      ]
+     },
+     {
+      "label": "High Dose: VLA2001",
+      "type": "EXPERIMENTAL",
+      "interventionNames": [
+       "Biological: VLA2001"
+      ]
+     }
+    ],
+    "interventions": [
+     {
+      "type": "BIOLOGICAL",
+      "name": "VLA2001",
+      "description": "whole virus inactivated SARS-CoV-2 vaccine adjuvanted with cytosine phosphor-guanine (CpG) 1018 in combination with aluminium hydroxide",
+      "armGroupLabels": [
+       "High Dose: VLA2001",
+       "Low Dose: VLA2001",
+       "Medium Dose: VLA2001"
+      ]
+     }
+    ]
+   },
+   "outcomesModule": {
+    "primaryOutcomes": [
+     {
+      "measure": "Frequency and severity of solicited AEs (local and systemic reactions) within 7 days after any vaccination",
+      "timeFrame": "until Day 29"
+     },
+     {
+      "measure": "Geometric mean titre (GMT) for neutralizing antibodies against SARS-CoV-2",
+      "timeFrame": "Day 36"
+     }
+    ],
+    "secondaryOutcomes": [
+     {
+      "measure": "Frequency and severity of any unsolicited AE",
+      "timeFrame": "until Day 36"
+     },
+     {
+      "measure": "Frequency and severity of any vaccine-related AE",
+      "timeFrame": "until Day 36"
+     },
+     {
+      "measure": "Frequency and severity of any AE",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Frequency and severity of any vaccine-related AE",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Frequency and severity of any SAE",
+      "timeFrame": "until Day 36"
+     },
+     {
+      "measure": "Frequency and severity of any AESI",
+      "timeFrame": "until Day 36"
+     },
+     {
+      "measure": "Frequency and severity of any SAE",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Frequency and severity of an AESI",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Immune response as measured by neutralizing antibody titres against SARS-CoV-2",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Proportion of subjects with seroconversion in terms of neutralizing antibodies",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Fold increase of SARS-CoV-2 neutralizing antibody titres compared with baseline",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "GMTs for IgG antibodies against SARS-CoV-2",
+      "timeFrame": "until Day 208"
+     },
+     {
+      "measure": "Proportion of subjects with seroconversion in terms of IgG antibodies against SARS-CoV-2 in subjects negative for SARS-CoV-2 at screening",
+      "timeFrame": "until Day 208"
+     }
+    ]
+   },
+   "eligibilityModule": {
+    "eligibilityCriteria": "<p>Inclusion Criteria - Subjects who meet ALL of the following criteria are eligible for the study:</p><ol><li>Subject is 18 to 55 years of age</li><li>Subject who has a smart phone and is willing and able to install and use the eDiary.</li><li>Subject has an understanding of the study and its procedures, agrees to its provisions, and voluntarily gives written informed consent prior to any study-related procedures.</li><li>Subject is generally healthy as determined by the Investigator</li><li>Subject has a Body Mass Index (BMI) of 18.0-30.0\nkg&#x2F;m2</li><li><p>If subject is of childbearing potential:</p><ol><li>Subject has practiced an adequate method of contraception during the 30 days before screening (Visit 0).</li><li>Subject has a negative serum or urine pregnancy test at screening (Visit 0) or Visit 1, respectively.</li><li>Subject agrees to employ adequate birth control measures up to Day 106 (Visit 5).</li></ol></li></ol><p>Exclusion criteria - Subjects who meet ANY of the following criteria are NOT eligible for this study:</p><ol><li>Clinically significant infection or other acute illness, including fever \u2265 38\u00b0C within 24 hours prior to the planned study vaccination.</li><li>History of laboratory-confirmed SARS-CoV-2 infection.</li><li>Subject had close contact to persons with confirmed SARS-CoV-2 infection within 30 days prior to screening (Visit 0).</li><li>Subject has participated in a clinical study involving an investigational SARS-CoV-2 vaccine.</li><li>Subject has an acute or recent infection not due to SARS-CoV-2</li><li>Subject has a history of SARS-CoV-1 or MERS infection (self-reported)</li><li>Subject tests positive for human immunodeficiency virus (HIV), hepatitis B surface antigen (HBsAg) or hepatitis C virus (HCV).</li><li>Subject has received any vaccine within 30 days prior Visit 1 other than the study intervention, with the exception of the seasonal influenza vaccination.</li><li>Subject has abnormal findings in any required study investigations (including medical history, physical examination, and clinical laboratory) considered clinically relevant by the Investigator.</li><li>Subjects with either medical history of or present acute or progressive, unstable or uncontrolled clinical conditions that pose a risk for participation or completion of the study, based on Investigator&#x27;s clinical judgement.</li><li>Subjects with underlying diseases with a high risk of developing severe COVID-19 symptoms if infected</li><li>Subject has a history of malignancy in the past 5 years other than squamous cell or basal cell skin cancer.\nIf there has been surgical excision or treatment more than 5 years ago that is considered to have achieved a cure, the subject may be enrolled.\nA history of hematologic malignancy is a permanent exclusion.\nSubjects with a history of skin cancer must not be vaccinated at the previous tumour site.</li><li>Subject has a known or suspected defect of the immune system, such as subjects with congenital or acquired immune deficiency</li><li>Subject received immuno-suppressive therapy within 4 weeks prior to Visit 1 or receipt of immunosuppressive therapy is expected during the study.</li><li>Subject has a history of any vaccine related contraindicating event</li><li>Subject presents with clinical conditions representing a contraindication to intramuscular vaccination and blood draws.</li><li>Subject is pregnant, has plans to become pregnant up to Day 106 of the study or lactating at the time of enrolment.</li><li>Subject has donated blood, blood fractions or plasma within 4 weeks prior to Visit 1 or received blood-derived products (e.g.\nplasma) within 12 weeks prior to Visit 1 in this study or plans to donate blood or use blood products during the study.</li><li>Subject with clinically significant bleeding disorder (e.g.\nfactor deficiency, coagulopathy or platelet disorder) or prior history of significant bleeding or bruising following IM injections or venepuncture.</li><li>Subject has a rash, dermatological condition or tattoos that would, in the opinion of the Investigator, interfere with injection site reaction rating.</li><li>Subject has a known or suspected problem with alcohol or drug abuse as determined by the Investigator.</li><li>Subject has any condition that, in the opinion of the Investigator, may compromise the subject&#x27;s well-being, might interfere with evaluation of study endpoints, or would limit the subject&#x27;s ability to complete the study.</li><li>Subject is committed to an institution (by virtue of an order issued either by the judicial or the administrative authorities).</li><li>Subject has participated in another clinical study involving an investigational medicinal product (IMP) or device within 4 weeks prior to Visit 0 (screening) or is scheduled to participate in another clinical study involving an IMP, or device during the course of this study.</li><li>Subject is a member of the team conducting the study or in a dependent relationship with one of the study team members.</li></ol>",
+    "healthyVolunteers": true,
+    "sex": "ALL",
+    "minimumAge": "18 Years",
+    "maximumAge": "55 Years",
+    "stdAges": [
+     "ADULT"
+    ]
+   },
+   "contactsLocationsModule": {
+    "overallOfficials": [
+     {
+      "name": "Valneva Clinical Development",
+      "affiliation": "Valneva Austria GmbH",
+      "role": "STUDY_CHAIR"
+     }
+    ],
+    "locations": [
+     {
+      "facility": "Queen Elizabeth Hospital",
+      "city": "Birmingham",
+      "zip": "B15 2TH",
+      "country": "United Kingdom",
+      "geoPoint": {
+       "lat": 52.48142,
+       "lon": -1.89983
+      }
+     },
+     {
+      "facility": "University Hospital Bristol and Weston NHS Foundation Trust",
+      "city": "Bristol",
+      "zip": "BS1 3NU",
+      "country": "United Kingdom",
+      "geoPoint": {
+       "lat": 51.45523,
+       "lon": -2.59665
+      }
+     },
+     {
+      "facility": "Newcastle University Medical School",
+      "city": "Newcastle",
+      "zip": "NE7 7DN",
+      "country": "United Kingdom",
+      "geoPoint": {
+       "lat": 54.21804,
+       "lon": -5.88979
+      }
+     },
+     {
+      "facility": "Southampton NIHR Clinical Research Facility",
+      "city": "Southampton",
+      "zip": "SO16 6YD",
+      "country": "United Kingdom",
+      "geoPoint": {
+       "lat": 50.90395,
+       "lon": -1.40428
+      }
+     }
+    ]
+   },
+   "referencesModule": {
+    "references": [
+     {
+      "pmid": "35718205",
+      "type": "DERIVED",
+      "citation": "Lazarus R, Taucher C, Brown C, Corbic Ramljak I, Danon L, Dubischar K, Duncan CJA, Eder-Lingelbach S, Faust SN, Green C, Gokani K, Hochreiter R, Wright JK, Kwon D, Middleditch A, Munro APS, Naker K, Penciu F, Price D, Querton B, Riaz T, Ross-Russell A, Sanchez-Gonzalez A, Wardle H, Warren S, Finn A; Valneva Phase 1 Trial Group. Safety and immunogenicity of the inactivated whole-virus adjuvanted COVID-19 vaccine VLA2001: A randomized, dose escalation, double-blind phase 1&#x2F;2 clinical trial in healthy adults. J Infect. 2022 Sep;85(3):306-317. doi: 10.1016&#x2F;j.jinf.2022.06.009. Epub 2022 Jun 16."
+     }
+    ]
+   },
+   "ipdSharingStatementModule": {
+    "ipdSharing": "UNDECIDED"
+   }
+  },
+  "hasResults": false
+ }
+}

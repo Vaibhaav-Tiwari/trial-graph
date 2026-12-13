@@ -1,0 +1,868 @@
+{
+ "derivedSection": {
+  "conditionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D014603",
+     "term": "Uveal Diseases"
+    },
+    {
+     "id": "D005128",
+     "term": "Eye Diseases"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D014605",
+     "term": "Uveitis"
+    }
+   ]
+  },
+  "interventionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D018796",
+     "term": "Immunoconjugates"
+    },
+    {
+     "id": "D000906",
+     "term": "Antibodies"
+    },
+    {
+     "id": "D007136",
+     "term": "Immunoglobulins"
+    },
+    {
+     "id": "D012712",
+     "term": "Serum Globulins"
+    },
+    {
+     "id": "D001798",
+     "term": "Blood Proteins"
+    },
+    {
+     "id": "D011506",
+     "term": "Proteins"
+    },
+    {
+     "id": "D000602",
+     "term": "Amino Acids, Peptides, and Proteins"
+    },
+    {
+     "id": "D005916",
+     "term": "Globulins"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D000069594",
+     "term": "Abatacept"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2012-01-13",
+     "filename": "Prot_SAP_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": true,
+     "label": "Study Protocol and Statistical Analysis Plan",
+     "size": 1029972,
+     "typeAbbrev": "Prot_SAP",
+     "uploadDate": "2018-09-08T15:42"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "10 mg/kg abatacept (6 months). Then 5 mg/kg abatacept (18 months)",
+     "interventionNames": [
+      "Drug: Abatacept"
+     ],
+     "label": "open-label abatacept first, then 5 mg/kg abatacept",
+     "type": "EXPERIMENTAL"
+    },
+    {
+     "description": "10 mg/kg abatacept (6 months). Then 10 mg/kg abatacept (18 months)",
+     "interventionNames": [
+      "Drug: Abatacept"
+     ],
+     "label": "open-label abatacept first, then 10 mg/kg abatacept",
+     "type": "EXPERIMENTAL"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "open-label abatacept first, then 10 mg/kg abatacept",
+      "open-label abatacept first, then 5 mg/kg abatacept"
+     ],
+     "description": "Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then be randomized to receive either 5 mg/kg or 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "name": "Abatacept",
+     "otherNames": [
+      "orencia"
+     ],
+     "type": "DRUG"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Uveitis"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "Portland",
+     "country": "United States",
+     "facility": "Oregon Health & Science University",
+     "geoPoint": {
+      "lat": 45.52345,
+      "lon": -122.67621
+     },
+     "state": "Oregon",
+     "zip": "97239"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "Oregon Health and Science University",
+     "name": "Eric B. Suhler, MD, MPH",
+     "role": "PRINCIPAL_INVESTIGATOR"
+    },
+    {
+     "affiliation": "Oregon Health and Science University",
+     "name": "James T Rosenbaum, MD",
+     "role": "STUDY_DIRECTOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "The purpose of this study is to assess the safety and efficacy of abatacept in the treatment of uveitis."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "RANDOMIZED",
+    "interventionModel": "CROSSOVER",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 10,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "PHASE2"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\n* patients with vision-threatening autoimmune uveitis\n* failure to respond to prednisone and at least one other systemic immunosuppressive, or intolerance to such medications due to side effects\n\nExclusion Criteria:\n\n* serious concomitant illness that could interfere with the subject's participation",
+   "healthyVolunteers": false,
+   "minimumAge": "6 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "CHILD",
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "briefTitle": "Abatacept in the Treatment of Uveitis",
+   "nctId": "NCT01279954",
+   "officialTitle": "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis.",
+   "orgStudyIdInfo": {
+    "id": "e7035"
+   },
+   "organization": {
+    "class": "OTHER",
+    "fullName": "Oregon Health and Science University"
+   }
+  },
+  "outcomesModule": {
+   "primaryOutcomes": [
+    {
+     "description": "number of participants with adverse events",
+     "measure": "Adverse Events",
+     "timeFrame": "2 years"
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "improvement by 2 or more lines of best-corrected visual acuity With the outcome measure being at 24 weeks, only one group is analyzed. All the subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "measure": "Number of Participants With Improvement by 2 or More Lines of Best-corrected Visual Acuity",
+     "timeFrame": "Week 24"
+    },
+    {
+     "description": "Reduction in dose of systemic corticosteroid or other immunosuppressive therapy by at least 50% With the outcome measure being at 24 weeks, only one group is analyzed. All the subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "measure": "Number of Participants With Reduction in Systemic Corticosteroid or Other Immunosuppressive Therapy by at Least 50%",
+     "timeFrame": "Week 24"
+    },
+    {
+     "description": "Reduction of AC cellular activity and/or vitreous haze by 2 grades. Reduction of chorioretinal infiltrates or reduction of retinal vasculitis. Reduction of cystoid macular edema and/or retinal inflammation. With the outcome measure being at 24 weeks, only one group is analyzed. All the subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "measure": "Number of Participants With Control of Ocular Inflammation, as Judged on Clinical Criteria, According to Standard Methods",
+     "timeFrame": "Week 24"
+    }
+   ]
+  },
+  "sponsorCollaboratorsModule": {
+   "collaborators": [
+    {
+     "class": "INDUSTRY",
+     "name": "Bristol-Myers Squibb"
+    }
+   ],
+   "leadSponsor": {
+    "class": "OTHER",
+    "name": "Oregon Health and Science University"
+   },
+   "responsibleParty": {
+    "investigatorAffiliation": "Oregon Health and Science University",
+    "investigatorFullName": "Eric B. Suhler",
+    "investigatorTitle": "Associate Professor",
+    "type": "PRINCIPAL_INVESTIGATOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2017-06",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2019-02-21",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2019-01-30",
+   "overallStatus": "COMPLETED",
+   "primaryCompletionDateStruct": {
+    "date": "2017-06",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2019-02-21",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2018-09-08",
+   "resultsFirstSubmitQcDate": "2019-01-30",
+   "startDateStruct": {
+    "date": "2012-01",
+    "type": "ACTUAL"
+   },
+   "statusVerifiedDate": "2019-01",
+   "studyFirstPostDateStruct": {
+    "date": "2011-01-20",
+    "type": "ESTIMATED"
+   },
+   "studyFirstSubmitDate": "2011-01-14",
+   "studyFirstSubmitQcDate": "2011-01-19"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "eventGroups": [
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 5,
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then receive 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "EG000",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 5,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 5,
+     "title": "10 mg/kg Abatacept"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 5,
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then receive 5 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "EG001",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 5,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 5,
+     "title": "5 mg/kg Abatacept"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 10,
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "EG002",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 10,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 10,
+     "title": "Open Label Abatacept"
+    }
+   ],
+   "frequencyThreshold": "0",
+   "timeFrame": "2 years"
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "5"
+      },
+      {
+       "groupId": "BG001",
+       "value": "5"
+      },
+      {
+       "groupId": "BG002",
+       "value": "10"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "BG000",
+     "title": "Open-label Abatacept, Then 10 mg/kg Abatacept"
+    },
+    {
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then 5 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "BG001",
+     "title": "Open-label Abatacept, Then 5 mg/kg Abatacept"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG002",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "2"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "3"
+          }
+         ],
+         "title": "<=18 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "3"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "7"
+          }
+         ],
+         "title": "Between 18 and 65 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": ">=65 years"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Age, Categorical",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "4"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "8"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "2"
+          }
+         ],
+         "title": "Male"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "1"
+          }
+         ],
+         "title": "Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "5"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "9"
+          }
+         ],
+         "title": "Not Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Ethnicity (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "5"
+          },
+          {
+           "groupId": "BG001",
+           "value": "5"
+          },
+          {
+           "groupId": "BG002",
+           "value": "10"
+          }
+         ]
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "NUMBER",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "4"
+          },
+          {
+           "groupId": "BG001",
+           "value": "5"
+          },
+          {
+           "groupId": "BG002",
+           "value": "9"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "description": "Ocular inflammation present at baseline, judged by fluorescein angiography, vitreous haze, and/or anterior chamber inflammation.",
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Ocular Inflammation",
+     "unitOfMeasure": "Participants"
+    }
+   ]
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": false,
+    "restrictiveAgreement": false
+   },
+   "pointOfContact": {
+    "email": "suhlere@ohsu.edu",
+    "organization": "Oregon Health & Science University",
+    "phone": "503-494-5023",
+    "title": "Eric Suler, MD"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          },
+          {
+           "groupId": "OG002",
+           "value": "0"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "2"
+        },
+        {
+         "groupId": "OG001",
+         "value": "2"
+        },
+        {
+         "groupId": "OG002",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "number of participants with adverse events",
+     "groups": [
+      {
+       "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then continue receiving 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+       "id": "OG000",
+       "title": "Randomized 10 mg/kg Abatacept"
+      },
+      {
+       "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then receive 5 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+       "id": "OG001",
+       "title": "Randomized 5 mg/kg Abatacept"
+      },
+      {
+       "description": "All subjects received open label 10mg/kg abatacept during the first 24 weeks of the trial.",
+       "id": "OG002",
+       "title": "Open Label Abatacept"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "2 subjects were randomized to the 5 mg/kg abatacept group but one of these subjects only received 1 treatment before being removed from the study due to worsening. Only 1 of the 2 subjects randomized to this group completed the study. This explains the discrepancy between this table and the participant flow.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "2 years",
+     "title": "Adverse Events",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "10"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "improvement by 2 or more lines of best-corrected visual acuity With the outcome measure being at 24 weeks, only one group is analyzed. All the subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "groups": [
+      {
+       "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then be randomized to receive either 5 mg/kg or 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+       "id": "OG000",
+       "title": "Open-label Abatacept"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "All subjects started the trial on open label abatacept, so only one group is being analyzed for this 24 week outcome.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Week 24",
+     "title": "Number of Participants With Improvement by 2 or More Lines of Best-corrected Visual Acuity",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "6"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Reduction in dose of systemic corticosteroid or other immunosuppressive therapy by at least 50% With the outcome measure being at 24 weeks, only one group is analyzed. All the subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "groups": [
+      {
+       "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then be randomized to receive either 5 mg/kg or 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+       "id": "OG000",
+       "title": "Open-label Abatacept"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "With the outcome measure being at 24 weeks, only one group is analyzed. All 10 subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Week 24",
+     "title": "Number of Participants With Reduction in Systemic Corticosteroid or Other Immunosuppressive Therapy by at Least 50%",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "4"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "9"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Reduction of AC cellular activity and/or vitreous haze by 2 grades. Reduction of chorioretinal infiltrates or reduction of retinal vasculitis. Reduction of cystoid macular edema and/or retinal inflammation. With the outcome measure being at 24 weeks, only one group is analyzed. All the subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "groups": [
+      {
+       "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then be randomized to receive either 5 mg/kg or 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+       "id": "OG000",
+       "title": "Open-label Abatacept"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "With the outcome measure being at 24 weeks, only one group is analyzed. All 10 subjects received open-label abatacept at 10 mg/kg during the first 24 weeks.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Week 24",
+     "title": "Number of Participants With Control of Ocular Inflammation, as Judged on Clinical Criteria, According to Standard Methods",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then 10 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "FG000",
+     "title": "Open-label Abatacept, Then 10 mg/kg Abatacept"
+    },
+    {
+     "description": "Abatacept: Subjects will receive approximately 10 mg/kg rounded to the nearest 25 mg for the first 6 months of the trial. At 6 months subjects will then 5 mg/kg.\n\nAbatacept will be administered as a 30-minute intravenous infusion. Following the initial administration, abatacept will be given at 2 and 4 weeks after the first infusion and every 4 weeks thereafter for up to 2 years.",
+     "id": "FG001",
+     "title": "Open-label Abatacept, Then 5mg/kg Abatacept"
+    }
+   ],
+   "periods": [
+    {
+     "dropWithdraws": [
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "3"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "4"
+        }
+       ],
+       "type": "Lack of Efficacy"
+      }
+     ],
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "5"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "5"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "2"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "1"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "3"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "4"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ]
+  }
+ }
+}

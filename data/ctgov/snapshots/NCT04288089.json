@@ -1,0 +1,5437 @@
+{
+ "derivedSection": {
+  "conditionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D009371",
+     "term": "Neoplasms by Site"
+    },
+    {
+     "id": "D009369",
+     "term": "Neoplasms"
+    },
+    {
+     "id": "D001941",
+     "term": "Breast Diseases"
+    },
+    {
+     "id": "D012871",
+     "term": "Skin Diseases"
+    },
+    {
+     "id": "D017437",
+     "term": "Skin and Connective Tissue Diseases"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D001943",
+     "term": "Breast Neoplasms"
+    }
+   ]
+  },
+  "interventionBrowseModule": {
+   "meshes": [
+    {
+     "id": "C500026",
+     "term": "palbociclib"
+    },
+    {
+     "id": "C000654629",
+     "term": "H3B-6545"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2022-08-29",
+     "filename": "Prot_002.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": false,
+     "label": "Study Protocol",
+     "size": 2588649,
+     "typeAbbrev": "Prot",
+     "uploadDate": "2026-08-10T08:10"
+    },
+    {
+     "date": "2022-11-10",
+     "filename": "SAP_001.pdf",
+     "hasIcf": false,
+     "hasProtocol": false,
+     "hasSap": true,
+     "label": "Statistical Analysis Plan",
+     "size": 570638,
+     "typeAbbrev": "SAP",
+     "uploadDate": "2023-09-15T05:13"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "Participants will receive Palbociclib 75, 100, 125 milligram (mg) capsules or tablets, orally, once daily from Days 1 to 21 followed by 7 days off treatment in 28-day cycles along with H3B-6545 150, 300, 450 mg capsules or tablets, orally, once daily from Days 1 to 28 in 28-day cycles in dose escalation part. Based on MTD or RP2D determined for H3B-6545 in combination with palbociclib in dose escalation part, participants will continue to receive study treatment in dose expansion part until PD, development of unacceptable toxicity, or withdrawal of consent (up to 24 months).",
+     "interventionNames": [
+      "Drug: Palbociclib (75, 100, 125 milligram [mg])",
+      "Drug: H3B-6545 (150, 300, 450 mg)"
+     ],
+     "label": "Palbociclib + H3B-6545 (Dose Escalation and Dose Expansion)",
+     "type": "EXPERIMENTAL"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Palbociclib + H3B-6545 (Dose Escalation and Dose Expansion)"
+     ],
+     "description": "Palbociclib orally, once daily (QD).",
+     "name": "Palbociclib (75, 100, 125 milligram [mg])",
+     "type": "DRUG"
+    },
+    {
+     "armGroupLabels": [
+      "Palbociclib + H3B-6545 (Dose Escalation and Dose Expansion)"
+     ],
+     "description": "H3B-6545 orally, QD.",
+     "name": "H3B-6545 (150, 300, 450 mg)",
+     "type": "DRUG"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Receptors, Estrogen",
+    "Genes, Erbb-2",
+    "Breast Neoplasms"
+   ],
+   "keywords": [
+    "H3B-6545",
+    "Palbociclib",
+    "Metastatic Estrogen Receptor-Positive",
+    "HER2-Negative Breast Cancer"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "Sarasota",
+     "country": "United States",
+     "facility": "Florida Cancer Specialists South - SCRI - PPDS",
+     "geoPoint": {
+      "lat": 27.33643,
+      "lon": -82.53065
+     },
+     "state": "Florida",
+     "zip": "34232"
+    },
+    {
+     "city": "Boston",
+     "country": "United States",
+     "facility": "Massachusetts General Hospital",
+     "geoPoint": {
+      "lat": 42.35843,
+      "lon": -71.05977
+     },
+     "state": "Massachusetts",
+     "zip": "02114"
+    },
+    {
+     "city": "Kansas City",
+     "country": "United States",
+     "facility": "Saint Luke's Cancer Institute",
+     "geoPoint": {
+      "lat": 39.09973,
+      "lon": -94.57857
+     },
+     "state": "Missouri",
+     "zip": "64111"
+    },
+    {
+     "city": "Las Vegas",
+     "country": "United States",
+     "facility": "Comprehensive Cancer Centers of Nevada",
+     "geoPoint": {
+      "lat": 36.17497,
+      "lon": -115.13722
+     },
+     "state": "Nevada",
+     "zip": "89169"
+    },
+    {
+     "city": "Nashville",
+     "country": "United States",
+     "facility": "Tennessee Oncology, PLLC - SCRI - PPDS",
+     "geoPoint": {
+      "lat": 36.16589,
+      "lon": -86.78444
+     },
+     "state": "Tennessee",
+     "zip": "37203"
+    },
+    {
+     "city": "London",
+     "country": "United Kingdom",
+     "facility": "Royal Marsden NHS Foundation Trust",
+     "geoPoint": {
+      "lat": 51.50853,
+      "lon": -0.12574
+     }
+    },
+    {
+     "city": "London",
+     "country": "United Kingdom",
+     "facility": "Sarah Cannon Research Institute UK - SCRI",
+     "geoPoint": {
+      "lat": 51.50853,
+      "lon": -0.12574
+     }
+    },
+    {
+     "city": "Sutton",
+     "country": "United Kingdom",
+     "facility": "Royal Marsden NHS Foundation Trust",
+     "geoPoint": {
+      "lat": 51.35,
+      "lon": -0.2
+     }
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "The primary objective of this study is to evaluate the safety and tolerability of H3B-6545 and palbociclib when administered in combination in order to determine the maximum tolerated dose (MTD) and/or the recommended Phase 2 dose (RP2D) of this combination in women with advanced or metastatic estrogen receptor-positive (ER+) HER2- breast cancer."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "NA",
+    "interventionModel": "SEQUENTIAL",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 31,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "PHASE1"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\n1. ER+ HER2- locally advanced, recurrent, or metastatic breast cancer, as per local laboratory\n2. Prior therapy in the advanced/metastatic setting\n3. Has an Eastern Cooperative Oncology Group (ECOG) performance status of 0 or 1\n4. Has adequate bone marrow and organ function\n\nExclusion Criteria:\n\n1. Uncontrolled significant active infections\n2. Major surgery or other locoregional treatment within 4 weeks before the 1st dose of study drug\n3. Inability to take oral medication or presence of malabsorption\n4. Active cardiac disease or a history of cardiac dysfunction\n5. Evidence of ongoing Alcohol or Drug Abuse",
+   "healthyVolunteers": false,
+   "minimumAge": "18 Years",
+   "sex": "FEMALE",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "briefTitle": "A Study of H3B-6545 in Combination With Palbociclib in Women With Advanced or Metastatic Estrogen Receptor-Positive Human Epidermal Growth Factor Receptor-2 (HER2)-Negative Breast Cancer",
+   "nctId": "NCT04288089",
+   "officialTitle": "An Open-Label Multicenter Phase 1b Study of H3B-6545 in Combination With Palbociclib in Women With Advanced or Metastatic Estrogen Receptor-Positive HER2-Negative Breast Cancer",
+   "orgStudyIdInfo": {
+    "id": "H3B-6545-G000-102"
+   },
+   "organization": {
+    "class": "INDUSTRY",
+    "fullName": "Eisai Inc."
+   },
+   "secondaryIdInfos": [
+    {
+     "id": "2019-004622-17",
+     "type": "EUDRACT_NUMBER"
+    }
+   ]
+  },
+  "ipdSharingStatementModule": {
+   "description": "Eisai's data sharing commitment and further information on how to request data can be found on our website http://eisaiclinicaltrials.com/.",
+   "ipdSharing": "YES"
+  },
+  "outcomesModule": {
+   "primaryOutcomes": [
+    {
+     "description": "The MTD was defined as the highest dose at which no more than 1 of 6 participants experienced a Dose-Limiting Toxicity (DLT) in the dose cohort. DLT was graded as per National Cancer Institute (NCI) Common Terminology Criteria for Adverse Events (CTCAE) version 5.0. DLTs were defined as the following events that occurred in Cycle 1, for which a causal relationship with the study drug could not be ruled out: febrile neutropenia; Grade 4 neutropenia that was not resolved within 7 days; Grade 4 thrombocytopenia; Grade 3 thrombocytopenia lasting greater than (\\>) 7 days or associated with clinically significant bleeding; Grade 4 vomiting and diarrhea; Grade 3 vomiting and diarrhea lasting \\> 72 hours despite treatment; Grade 4 electrolyte abnormality or Grade 3 abnormality lasting \\> 24 hours; Grade 3 or 4 serum creatinine or bilirubin increase; Grade 4 biochemistry or Grade 3 lasting \\> 7 days; Grade 4 or Grade 3 or intolerable grade 2 toxicities of any non-hematologic adverse event.",
+     "measure": "Maximum Tolerated Dose (MTD) of H3B-6545 and Palbociclib",
+     "timeFrame": "Cycle 1 (Cycle length = 28 Days)"
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "TEAE was defined as an adverse event (AE) with an onset that had occurred after receiving study drug. An AE was defined as any untoward medical occurrence in a participants or clinical investigation participant administered an investigational product. An AE does not necessarily have a causal relationship with medicinal product. A serious adverse event (SAE) was defined as any AE if it resulted in death or life-threatening AE or required inpatient hospitalization or prolongation of existing hospitalization or resulted in persistent or significant incapacity or substantial disruption of the ability to conduct normal life functions or was a congenital anomaly/birth defect. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Number of Participants With Treatment-emergent Adverse Events (TEAEs) and Serious Adverse Events (SAEs)",
+     "timeFrame": "From first dose up to 28 days after the last dose of study drug (up to Month 48)"
+    },
+    {
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "AUC(0-t): Area Under the Plasma Concentration-time Curve From Time 0 to the Last Measurable Point for Palbociclib and H3B-6545",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Cmax: Maximum Observed Plasma Concentration for Palbociclib and H3B-6545",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Tmax: Time to Reach the Cmax for Palbociclib and H3B-6545",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "C24: Plasma Concentration at 24 Hour Post-dose for Palbociclib and H3B-6545",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Ratio of palbociclib Cmax Day 21/Day 8, is the ratio of palbociclib exposure on Day 21 and palbociclib exposure on Day 8. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Ratio of Pharmacokinetic (PK) Cmax Parameter Estimates Between Day 21 (Palbociclib) and Day 8 (Palbociclib)",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8 and 21: 0-24 hours postdose"
+    },
+    {
+     "description": "Ratio of palbociclib AUC24 Day 21/Day 8, is the ratio of palbociclib exposure on Day 21 and palbociclib exposure on Day 8. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Ratio of PK AUC24 Parameter Estimates Between Day 21 (Palbociclib) and Day 8 (Palbociclib)",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8 and 21: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Ratio of palbociclib C24 Day 21/Day 8, is the ratio of palbociclib exposure on Day 21 and palbociclib exposure on Day 8. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Ratio of PK C24 Parameter Estimates Between Day 21 (Palbociclib) and Day 8 (Palbociclib)",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8 and 21: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Ratio of palbociclib Cmax Day 21/Day 28, is the ratio of H3B-6545 exposure on Day 21 and H3B-6545 exposure on Day 28. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Ratio of PK Cmax Parameter Estimates Between Day 21 (H3B-6545) and Day 28 (H3B-6545)",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Ratio of H3B-6545 AUC24 Day 21/Day 28, is the ratio of H3B-6545 exposure on Day 21 and H3B-6545 exposure on Day 28. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Ratio of PK AUC24 Parameter Estimates Between Day 21 (H3B-6545) and Day 28 (H3B-6545)",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "Ratio of H3B-6545 C24 Day 21/Day 28, is the ratio of H3B-6545 exposure on Day 21 and H3B-6545 exposure on Day 28. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Ratio of PK C24 Parameter Estimates Between Day 21 (H3B-6545) and Day 28 (H3B-6545)",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)"
+    },
+    {
+     "description": "ORR is defined as the percentage of participants achieving a best overall response (BOR) of confirmed partial response (PR) or complete response (CR). The ORR will be assessed according to Response Evaluation Criteria in Solid Tumors (RECIST) version 1.1. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Objective Response Rate (ORR)",
+     "timeFrame": "From first dose of study drug up to Month 48"
+    },
+    {
+     "description": "DoR is defined as the time from the date of the first documented CR/PR until the first documentation of disease progression (PD) or death, whichever comes first. The DoR will be assessed according to RECIST version 1.1. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Duration of Response (DoR)",
+     "timeFrame": "From the date of first documented CR/PR until the PD or death, whichever occurs first (up to Month 48)"
+    },
+    {
+     "description": "CBR is defined as the percentage of participants with BOR of PR, CR, or durable stable disease (SD) (duration of SD greater than or equal to 23 weeks). Duration of SD is defined as the time from the date of first dose to the date of the first documentation of disease progression or death, whichever occurs first. It will be calculated for participants whose BOR is SD. The CBR will be assessed according to RECIST version 1.1. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Clinical Benefit Rate (CBR)",
+     "timeFrame": "From the first dose of study drug until disease progression or death, whichever occurs first (up to Month 48)"
+    },
+    {
+     "description": "PFS is defined as the time from the first dose date to the date of the first documentation of PD or death (whichever occurs first). Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Progression-free Survival (PFS)",
+     "timeFrame": "From first dose of study drug until first documentation of PD or death, whichever occurs first (up to Month 48)"
+    },
+    {
+     "description": "OS is defined as the time from first dose date to the date of death from any cause. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "measure": "Overall Survival (OS)",
+     "timeFrame": "From the date of first dose to the date of death from any cause (up to Month 48)"
+    }
+   ]
+  },
+  "oversightModule": {
+   "isFdaRegulatedDevice": false,
+   "isFdaRegulatedDrug": true,
+   "oversightHasDmc": false
+  },
+  "referencesModule": {
+   "references": [
+    {
+     "citation": "Furman C, Puyang X, Zhang Z, Wu ZJ, Banka D, Aithal KB, Albacker LA, Hao MH, Irwin S, Kim A, Montesion M, Moriarty AD, Murugesan K, Nguyen TV, Rimkunas V, Sahmoud T, Wick MJ, Yao S, Zhang X, Zeng H, Vaillancourt FH, Bolduc DM, Larsen N, Zheng GZ, Prajapati S, Zhu P, Korpal M. Covalent ERalpha Antagonist H3B-6545 Demonstrates Encouraging Preclinical Activity in Therapy-Resistant Breast Cancer. Mol Cancer Ther. 2022 Jun 1;21(6):890-902. doi: 10.1158/1535-7163.MCT-21-0378.",
+     "pmid": "35642432",
+     "type": "DERIVED"
+    }
+   ]
+  },
+  "sponsorCollaboratorsModule": {
+   "leadSponsor": {
+    "class": "INDUSTRY",
+    "name": "Eisai Inc."
+   },
+   "responsibleParty": {
+    "type": "SPONSOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2027-03-31",
+    "type": "ESTIMATED"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2026-08-27",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2026-08-11",
+   "overallStatus": "ACTIVE_NOT_RECRUITING",
+   "primaryCompletionDateStruct": {
+    "date": "2022-09-16",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2024-03-22",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2023-09-15",
+   "resultsFirstSubmitQcDate": "2023-09-15",
+   "startDateStruct": {
+    "date": "2020-04-01",
+    "type": "ACTUAL"
+   },
+   "statusVerifiedDate": "2026-08",
+   "studyFirstPostDateStruct": {
+    "date": "2020-02-27",
+    "type": "ACTUAL"
+   },
+   "studyFirstSubmitDate": "2020-02-26",
+   "studyFirstSubmitQcDate": "2020-02-26"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "eventGroups": [
+    {
+     "deathsNumAffected": 3,
+     "deathsNumAtRisk": 7,
+     "description": "Participants received palbociclib 100 milligram (mg) capsule, orally, once daily (QD) from Days 1 to 21 followed by H3B-6545 300 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "EG000",
+     "otherNumAffected": 7,
+     "otherNumAtRisk": 7,
+     "seriousNumAffected": 2,
+     "seriousNumAtRisk": 7,
+     "title": "H3B-6545 300 mg + Palbociclib 100 mg"
+    },
+    {
+     "deathsNumAffected": 3,
+     "deathsNumAtRisk": 8,
+     "description": "Participants received palbociclib 125 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 300 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "EG001",
+     "otherNumAffected": 7,
+     "otherNumAtRisk": 8,
+     "seriousNumAffected": 2,
+     "seriousNumAtRisk": 8,
+     "title": "H3B-6545 300 mg + Palbociclib 125 mg"
+    },
+    {
+     "deathsNumAffected": 4,
+     "deathsNumAtRisk": 8,
+     "description": "Participants received palbociclib 125 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 450 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "EG002",
+     "otherNumAffected": 8,
+     "otherNumAtRisk": 8,
+     "seriousNumAffected": 3,
+     "seriousNumAtRisk": 8,
+     "title": "H3B-6545 450 mg + Palbociclib 125 mg"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 8,
+     "description": "Participants received palbociclib 100 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 450 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "EG003",
+     "otherNumAffected": 8,
+     "otherNumAtRisk": 8,
+     "seriousNumAffected": 3,
+     "seriousNumAtRisk": 8,
+     "title": "H3B-6545 450 mg + Palbociclib 100"
+    }
+   ],
+   "frequencyThreshold": "0",
+   "otherEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Blood and lymphatic system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 5,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 7,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Anaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Blood and lymphatic system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 4,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Neutropenia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Blood and lymphatic system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Thrombocytopenia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Angina pectoris"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Atrial fibrillation"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Atrial flutter"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Bradycardia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Palpitations"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Sinus arrhythmia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 5,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 5,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 7,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Sinus bradycardia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Ear and labyrinth disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Ear congestion"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Ear and labyrinth disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypoacusis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Endocrine disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypothyroidism"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Eye disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Lacrimation increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Eye disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Vision blurred"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Eye disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Visual impairment"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Abdominal distension"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Abdominal pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Abdominal pain upper"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Anal haemorrhage"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Colitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Constipation"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Diarrhoea"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Gastrooesophageal reflux disease"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Glossodynia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Haemorrhoids"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 4,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Nausea"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Oral pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Stomatitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Toothache"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Vomiting"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Chest discomfort"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Face oedema"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 3,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 6,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Fatigue"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Malaise"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Oedema peripheral"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pyrexia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Acarodermatitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "COVID-19"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Eye infection"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Folliculitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Upper respiratory tract infection"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 3,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Urinary tract infection"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Injury, poisoning and procedural complications",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 3,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Fall"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Injury, poisoning and procedural complications",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Procedural pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Alanine aminotransferase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Amylase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Aspartate aminotransferase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Blood alkaline phosphatase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Blood bilirubin increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Blood creatinine increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Blood lactate dehydrogenase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 3,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Electrocardiogram QT prolonged"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Electrocardiogram T wave inversion"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Gamma-glutamyltransferase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Lipase increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Lymphocyte count decreased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 5,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Neutrophil count decreased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Oxygen saturation decreased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 3,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Platelet count decreased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Serum ferritin increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Troponin increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Weight decreased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 4,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 3,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "White blood cell count decreased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Decreased appetite"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dehydration"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypercalcaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 3,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hyperglycaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypoalbuminaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypokalaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypomagnesaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hyponatraemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypophosphataemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Vitamin D deficiency"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 3,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Arthralgia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Back pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Bone pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Flank pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Muscle spasms"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Muscular weakness"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Musculoskeletal chest pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Myalgia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Neck pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Osteonecrosis of jaw"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pain in extremity"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Neoplasms benign, malignant and unspecified (incl cysts and polyps)",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Malignant pleural effusion"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Allodynia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dizziness"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dizziness postural"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dysgeusia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Extrapyramidal disorder"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Headache"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypoaesthesia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Lethargy"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Peripheral sensory neuropathy"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Tremor"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Psychiatric disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Anxiety"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Psychiatric disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Confusional state"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Psychiatric disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Depressed mood"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Psychiatric disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Depression"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Psychiatric disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Insomnia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Renal and urinary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Chronic kidney disease"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Renal and urinary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Micturition urgency"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Renal and urinary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pollakiuria"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Renal and urinary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Urinary incontinence"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Reproductive system and breast disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pelvic pain"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Reproductive system and breast disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Vulvovaginal dryness"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Cough"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 3,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dyspnoea"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dyspnoea exertional"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Epistaxis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pleural effusion"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pulmonary embolism"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Alopecia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dry skin"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pain of skin"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pruritus"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 3,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Rash"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Rash maculo-papular"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Skin and subcutaneous tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Sensitive skin"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Vascular disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Haematoma"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Vascular disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 2,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hot flush"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Vascular disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypertension"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Vascular disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Lymphoedema"
+    }
+   ],
+   "seriousEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Blood and lymphatic system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pancytopenia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Atrial fibrillation"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Cardiac disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Myocarditis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Colitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Nausea"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pancreatitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Gastrointestinal disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 2,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Vomiting"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "General disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Asthenia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Hepatobiliary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Cholecystitis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Hepatobiliary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Cholecystitis acute"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Hepatobiliary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Cholelithiasis"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Hepatobiliary disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypertransaminasaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Immune system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypersensitivity"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Lower respiratory tract infection"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Infections and infestations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Pneumonia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Injury, poisoning and procedural complications",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Fall"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Blood glucose increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Investigations",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Liver function test increased"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Metabolism and nutrition disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypercalcaemia"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Musculoskeletal and connective tissue disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Muscular weakness"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Neoplasms benign, malignant and unspecified (incl cysts and polyps)",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Adenocarcinoma gastric"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Neoplasms benign, malignant and unspecified (incl cysts and polyps)",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Metastases to stomach"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Nervous system disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 1,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Dizziness"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Vascular disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 0,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 1,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Hypertension"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Vascular disorders",
+     "sourceVocabulary": "MedDRA (25.1)",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 1,
+       "numAtRisk": 7
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG002",
+       "numAffected": 0,
+       "numAtRisk": 8
+      },
+      {
+       "groupId": "EG003",
+       "numAffected": 0,
+       "numAtRisk": 8
+      }
+     ],
+     "term": "Peripheral embolism"
+    }
+   ],
+   "timeFrame": "First dose of study drug to approximately up to 29 months"
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "7"
+      },
+      {
+       "groupId": "BG001",
+       "value": "8"
+      },
+      {
+       "groupId": "BG002",
+       "value": "8"
+      },
+      {
+       "groupId": "BG003",
+       "value": "8"
+      },
+      {
+       "groupId": "BG004",
+       "value": "31"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Participants received palbociclib 100 milligram (mg) capsule, orally, once daily (QD) from Days 1 to 21 followed by H3B-6545 300 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "BG000",
+     "title": "H3B-6545 300 mg + Palbociclib 100 mg"
+    },
+    {
+     "description": "Participants received palbociclib 125 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 300 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "BG001",
+     "title": "H3B-6545 300 mg + Palbociclib 125 mg"
+    },
+    {
+     "description": "Participants received palbociclib 125 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 450 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "BG002",
+     "title": "H3B-6545 450 mg + Palbociclib 125 mg"
+    },
+    {
+     "description": "Participants received palbociclib 100 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 450 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "BG003",
+     "title": "H3B-6545 450 mg + Palbociclib 100"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG004",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "spread": "7.76",
+           "value": "62.4"
+          },
+          {
+           "groupId": "BG001",
+           "spread": "15.61",
+           "value": "51.9"
+          },
+          {
+           "groupId": "BG002",
+           "spread": "4.96",
+           "value": "56.0"
+          },
+          {
+           "groupId": "BG003",
+           "spread": "14.53",
+           "value": "59.1"
+          },
+          {
+           "groupId": "BG004",
+           "spread": "11.80",
+           "value": "57.2"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "dispersionType": "STANDARD_DEVIATION",
+     "paramType": "MEAN",
+     "title": "Age, Continuous",
+     "unitOfMeasure": "Years"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "7"
+          },
+          {
+           "groupId": "BG001",
+           "value": "8"
+          },
+          {
+           "groupId": "BG002",
+           "value": "8"
+          },
+          {
+           "groupId": "BG003",
+           "value": "8"
+          },
+          {
+           "groupId": "BG004",
+           "value": "31"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          },
+          {
+           "groupId": "BG004",
+           "value": "0"
+          }
+         ],
+         "title": "Male"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "1"
+          },
+          {
+           "groupId": "BG004",
+           "value": "1"
+          }
+         ],
+         "title": "Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "7"
+          },
+          {
+           "groupId": "BG001",
+           "value": "8"
+          },
+          {
+           "groupId": "BG002",
+           "value": "8"
+          },
+          {
+           "groupId": "BG003",
+           "value": "6"
+          },
+          {
+           "groupId": "BG004",
+           "value": "29"
+          }
+         ],
+         "title": "Not Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "1"
+          },
+          {
+           "groupId": "BG004",
+           "value": "1"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Ethnicity (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          },
+          {
+           "groupId": "BG004",
+           "value": "0"
+          }
+         ],
+         "title": "American Indian or Alaska Native"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "1"
+          },
+          {
+           "groupId": "BG004",
+           "value": "1"
+          }
+         ],
+         "title": "Asian"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          },
+          {
+           "groupId": "BG004",
+           "value": "0"
+          }
+         ],
+         "title": "Native Hawaiian or Other Pacific Islander"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          },
+          {
+           "groupId": "BG004",
+           "value": "1"
+          }
+         ],
+         "title": "Black or African American"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "6"
+          },
+          {
+           "groupId": "BG001",
+           "value": "8"
+          },
+          {
+           "groupId": "BG002",
+           "value": "8"
+          },
+          {
+           "groupId": "BG003",
+           "value": "5"
+          },
+          {
+           "groupId": "BG004",
+           "value": "27"
+          }
+         ],
+         "title": "White"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          },
+          {
+           "groupId": "BG004",
+           "value": "0"
+          }
+         ],
+         "title": "More than one race"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "2"
+          },
+          {
+           "groupId": "BG004",
+           "value": "2"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Race (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    }
+   ],
+   "populationDescription": "The Full Analysis Set (FAS) included all participants who received at least one dose of study drug."
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": false,
+    "restrictiveAgreement": false
+   },
+   "pointOfContact": {
+    "email": "esi_oncmedinfo@eisai.com",
+    "organization": "Eisai Inc.",
+    "phone": "1-888-274-2378",
+    "title": "Eisai Medical Information"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "125"
+          }
+         ]
+        }
+       ],
+       "title": "Palbociclib"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "300"
+          }
+         ]
+        }
+       ],
+       "title": "H3B-6545"
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "28"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "The MTD was defined as the highest dose at which no more than 1 of 6 participants experienced a Dose-Limiting Toxicity (DLT) in the dose cohort. DLT was graded as per National Cancer Institute (NCI) Common Terminology Criteria for Adverse Events (CTCAE) version 5.0. DLTs were defined as the following events that occurred in Cycle 1, for which a causal relationship with the study drug could not be ruled out: febrile neutropenia; Grade 4 neutropenia that was not resolved within 7 days; Grade 4 thrombocytopenia; Grade 3 thrombocytopenia lasting greater than (\\>) 7 days or associated with clinically significant bleeding; Grade 4 vomiting and diarrhea; Grade 3 vomiting and diarrhea lasting \\> 72 hours despite treatment; Grade 4 electrolyte abnormality or Grade 3 abnormality lasting \\> 24 hours; Grade 3 or 4 serum creatinine or bilirubin increase; Grade 4 biochemistry or Grade 3 lasting \\> 7 days; Grade 4 or Grade 3 or intolerable grade 2 toxicities of any non-hematologic adverse event.",
+     "groups": [
+      {
+       "description": "Participants received palbociclib (100 mg, 125 mg) from Days 1 to 21 followed by H3B-6545 (300 mg, 450 mg), from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+       "id": "OG000",
+       "title": "All Participants"
+      }
+     ],
+     "paramType": "NUMBER",
+     "populationDescription": "The Dose Evaluable Set (DES) included all participants who were evaluated for DLTs in dose escalation part.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Cycle 1 (Cycle length = 28 Days)",
+     "title": "Maximum Tolerated Dose (MTD) of H3B-6545 and Palbociclib",
+     "type": "PRIMARY",
+     "unitOfMeasure": "milligram"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "TEAE was defined as an adverse event (AE) with an onset that had occurred after receiving study drug. An AE was defined as any untoward medical occurrence in a participants or clinical investigation participant administered an investigational product. An AE does not necessarily have a causal relationship with medicinal product. A serious adverse event (SAE) was defined as any AE if it resulted in death or life-threatening AE or required inpatient hospitalization or prolongation of existing hospitalization or resulted in persistent or significant incapacity or substantial disruption of the ability to conduct normal life functions or was a congenital anomaly/birth defect. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "From first dose up to 28 days after the last dose of study drug (up to Month 48)",
+     "title": "Number of Participants With Treatment-emergent Adverse Events (TEAEs) and Serious Adverse Events (SAEs)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "AUC(0-t): Area Under the Plasma Concentration-time Curve From Time 0 to the Last Measurable Point for Palbociclib and H3B-6545",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Cmax: Maximum Observed Plasma Concentration for Palbociclib and H3B-6545",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Tmax: Time to Reach the Cmax for Palbociclib and H3B-6545",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8, 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "C24: Plasma Concentration at 24 Hour Post-dose for Palbociclib and H3B-6545",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Ratio of palbociclib Cmax Day 21/Day 8, is the ratio of palbociclib exposure on Day 21 and palbociclib exposure on Day 8. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8 and 21: 0-24 hours postdose",
+     "title": "Ratio of Pharmacokinetic (PK) Cmax Parameter Estimates Between Day 21 (Palbociclib) and Day 8 (Palbociclib)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Ratio of palbociclib AUC24 Day 21/Day 8, is the ratio of palbociclib exposure on Day 21 and palbociclib exposure on Day 8. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8 and 21: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Ratio of PK AUC24 Parameter Estimates Between Day 21 (Palbociclib) and Day 8 (Palbociclib)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Ratio of palbociclib C24 Day 21/Day 8, is the ratio of palbociclib exposure on Day 21 and palbociclib exposure on Day 8. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 8 and 21: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Ratio of PK C24 Parameter Estimates Between Day 21 (Palbociclib) and Day 8 (Palbociclib)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Ratio of palbociclib Cmax Day 21/Day 28, is the ratio of H3B-6545 exposure on Day 21 and H3B-6545 exposure on Day 28. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Ratio of PK Cmax Parameter Estimates Between Day 21 (H3B-6545) and Day 28 (H3B-6545)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Ratio of H3B-6545 AUC24 Day 21/Day 28, is the ratio of H3B-6545 exposure on Day 21 and H3B-6545 exposure on Day 28. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Ratio of PK AUC24 Parameter Estimates Between Day 21 (H3B-6545) and Day 28 (H3B-6545)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "Ratio of H3B-6545 C24 Day 21/Day 28, is the ratio of H3B-6545 exposure on Day 21 and H3B-6545 exposure on Day 28. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "Dose Escalation Part: Cycle 1 Days 21 and 28: 0-24 hours postdose; Dose Expansion Part: Cycle 1 Day 21: 0-24 hours postdose (Each Cycle length=28 days)",
+     "title": "Ratio of PK C24 Parameter Estimates Between Day 21 (H3B-6545) and Day 28 (H3B-6545)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "ORR is defined as the percentage of participants achieving a best overall response (BOR) of confirmed partial response (PR) or complete response (CR). The ORR will be assessed according to Response Evaluation Criteria in Solid Tumors (RECIST) version 1.1. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "From first dose of study drug up to Month 48",
+     "title": "Objective Response Rate (ORR)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "DoR is defined as the time from the date of the first documented CR/PR until the first documentation of disease progression (PD) or death, whichever comes first. The DoR will be assessed according to RECIST version 1.1. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "From the date of first documented CR/PR until the PD or death, whichever occurs first (up to Month 48)",
+     "title": "Duration of Response (DoR)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "CBR is defined as the percentage of participants with BOR of PR, CR, or durable stable disease (SD) (duration of SD greater than or equal to 23 weeks). Duration of SD is defined as the time from the date of first dose to the date of the first documentation of disease progression or death, whichever occurs first. It will be calculated for participants whose BOR is SD. The CBR will be assessed according to RECIST version 1.1. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "From the first dose of study drug until disease progression or death, whichever occurs first (up to Month 48)",
+     "title": "Clinical Benefit Rate (CBR)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "PFS is defined as the time from the first dose date to the date of the first documentation of PD or death (whichever occurs first). Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "From first dose of study drug until first documentation of PD or death, whichever occurs first (up to Month 48)",
+     "title": "Progression-free Survival (PFS)",
+     "type": "SECONDARY"
+    },
+    {
+     "anticipatedPostingDate": "2028-03",
+     "denomUnitsSelected": "Participants",
+     "description": "OS is defined as the time from first dose date to the date of death from any cause. Analysis is not final for this outcome measure, and complete data will be posted at study completion date.",
+     "reportingStatus": "NOT_POSTED",
+     "timeFrame": "From the date of first dose to the date of death from any cause (up to Month 48)",
+     "title": "Overall Survival (OS)",
+     "type": "SECONDARY"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Participants received palbociclib 100 milligram (mg) capsule, orally, once daily (QD) from Days 1 to 21 followed by H3B-6545 300 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "FG000",
+     "title": "H3B-6545 300 mg + Palbociclib 100 mg"
+    },
+    {
+     "description": "Participants received palbociclib 125 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 300 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "FG001",
+     "title": "H3B-6545 300 mg + Palbociclib 125 mg"
+    },
+    {
+     "description": "Participants received palbociclib 125 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 450 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "FG002",
+     "title": "H3B-6545 450 mg + Palbociclib 125 mg"
+    },
+    {
+     "description": "Participants received palbociclib 100 mg capsule, orally, QD from Days 1 to 21 followed by H3B-6545 450 mg capsule, orally, QD from Days 9 to 28 in Cycle1. In all 28 days subsequent cycles, palbociclib was administered on Days 1 to 21, and H3B-6545 was administered on Days 1 to 28 until disease progression, development of unacceptable toxicity, or withdrawal of consent.",
+     "id": "FG003",
+     "title": "H3B-6545 450 mg + Palbociclib 100"
+    }
+   ],
+   "periods": [
+    {
+     "dropWithdraws": [
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "2"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG003",
+         "numSubjects": "4"
+        }
+       ],
+       "type": "Ongoing Treatment"
+      }
+     ],
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "7"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "8"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "8"
+        },
+        {
+         "groupId": "FG003",
+         "numSubjects": "8"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "5"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "7"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "7"
+        },
+        {
+         "groupId": "FG003",
+         "numSubjects": "4"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "2"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG003",
+         "numSubjects": "4"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ],
+   "preAssignmentDetails": "This study was planned to be conducted in two parts: Dose Escalation and Dose Expansion. In the Dose Escalation part, a total of 31 participants were enrolled and received the study treatment. However, no participants were enrolled in the Dose Expansion part. In this result summary, data has been reported for dose escalation part only and up to primary completion date (16 September 2022). This study is ongoing and will be updated with final results after study completion.",
+   "recruitmentDetails": "Participants took part in the study at 8 investigative sites in the United States and the United Kingdom from 1 April 2020 to 16 September 2022."
+  }
+ }
+}

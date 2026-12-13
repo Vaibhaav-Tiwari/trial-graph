@@ -1,0 +1,1020 @@
+{
+ "derivedSection": {
+  "conditionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D014652",
+     "term": "Vascular Diseases"
+    },
+    {
+     "id": "D002318",
+     "term": "Cardiovascular Diseases"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D006973",
+     "term": "Hypertension"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2019-11-04",
+     "filename": "Prot_SAP_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": true,
+     "label": "Study Protocol and Statistical Analysis Plan",
+     "size": 135286,
+     "typeAbbrev": "Prot_SAP",
+     "uploadDate": "2019-11-13T13:25"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "The patients in this arm will receive normal primary care.",
+     "label": "Usual Care",
+     "type": "NO_INTERVENTION"
+    },
+    {
+     "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage.",
+     "interventionNames": [
+      "Other: Screen-Educate"
+     ],
+     "label": "Screen-Educate",
+     "type": "ACTIVE_COMPARATOR"
+    },
+    {
+     "description": "Education and treatment program to improve blood pressure control among hypertensive non-diabetic persons. The Screen-Educate and Intensify Treatment adds a pharmacist-led CKD management program and attempts to improve BP management and patient-centered outcomes among persons with newly stratified higher risk CKD based on creatinine, cystatin c and albuminuria.",
+     "interventionNames": [
+      "Other: Screen-Educate",
+      "Other: Screen-Educate and Intensify Treatment"
+     ],
+     "label": "Screen-Educate and Intensify Treatment",
+     "type": "ACTIVE_COMPARATOR"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Screen-Educate",
+      "Screen-Educate and Intensify Treatment"
+     ],
+     "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+     "name": "Screen-Educate",
+     "type": "OTHER"
+    },
+    {
+     "armGroupLabels": [
+      "Screen-Educate and Intensify Treatment"
+     ],
+     "description": "This arm adds option of a pharmacist. PCPs randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education. A primary care clinical pharmacist will schedule a series of appointments with patients found to have confirmed higher-risk CKD (defined as eGFRcreat-cys \\<45, or eGFR 45-59 and ACR \u2265 30 mg/g). The pharmacist will follow treatment algorithms recommended by the 2012 KDIGO international CKD guidelines, and designed by a team of internists and nephrologists.",
+     "name": "Screen-Educate and Intensify Treatment",
+     "type": "OTHER"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Hypertension"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "San Francisco",
+     "country": "United States",
+     "facility": "San Francisco Veteran Affairs Medical Center",
+     "geoPoint": {
+      "lat": 37.77493,
+      "lon": -122.41942
+     },
+     "state": "California",
+     "zip": "94121"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "San Francisco Veterans Affairs Medical Center",
+     "name": "Carmen A Peralta, MD, MAS",
+     "role": "PRINCIPAL_INVESTIGATOR"
+    },
+    {
+     "affiliation": "San Francisco Veterans Affairs Medical Center",
+     "name": "Erica Day, MPH",
+     "role": "STUDY_DIRECTOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "The overall hypothesis of this trial is that screening for chronic kidney disease, followed by education or treatment program will improve blood pressure control among hypertensive non-diabetic persons.",
+   "detailedDescription": "To evaluate a CKD screen-and-educate program in primary care for improving blood pressure management compared with usual care, among non-diabetic adults with hypertension."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "RANDOMIZED",
+    "interventionModel": "PARALLEL",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 1819,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "NA"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\nThe entire primary care medical practice at SFVAMC will be considered. Randomization will occur at the team (nurse) level. Within each team, individual patients will be considered eligible for chronic kidney disease screening by this protocol and inclusion in our trial if they have hypertension without concomitant diabetes, and no prior recorded diagnosis of chronic kidney disease. Hypertension will be defined as systolic blood pressure \\>140 or diastolic blood pressure \\>90 mmHg at more than two encounters (any encounter) within the previous 3 years or a documented diagnosis of hypertension (listed in problem list or ICD-9 code). Diagnosed chronic kidney disease will be defined as a documentation of chronic kidney disease in the problem list or ICD-9 code or on-going nephrology follow up. We define diagnosed chronic kidney disease without consideration of estimated glomerular filtration rate by creatinine or albumin-creatinine-ratio in the laboratory section of the medical record, since work from our group and others has shown that awareness and recognition of chronic kidney disease is extremely low, even among persons with documented reduced estimated glomerular filtration rate or albuminuria. Persons will be required to have seen their physician at least one time within the past 18 months.\n\nExclusion Criteria:\n\nKidney transplant recipients, pregnant women, and individuals with an estimated glomerular filtration rate \\<15 ml/min/1.73 m2 will be excluded from this study as they likely need specialty care for uncontrolled hypertension. Persons aged \\>80 will be excluded because data on aggressive blood pressure lowering in this population are less clear and adverse effects associated with aggressive blood pressure control have been well documented. We will exclude persons with New York Heart Association class III or IV heart failure, known ejection fraction \\<25%, or documented allergy to Angiotensin-Converting Enzyme/Angiotensin II Receptor Blockers. Other exclusion criteria relate to the required ability to communicate with providers and provide informed consent: prevalent dementia, impaired cognition or severe mental illness; expected life expectancy \\<6 months; severe visual impairment in the absence of an available caretaker who can read.",
+   "healthyVolunteers": false,
+   "maximumAge": "80 Years",
+   "minimumAge": "18 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "briefTitle": "Screen-and-treat Program for Chronic Kidney Disease- High Risk Persons",
+   "nctId": "NCT02059408",
+   "officialTitle": "Can a Targeted Screen-and-treat Program for Chronic Kidney Disease Improve Blood Pressure (BP) Management Among Persons at High Risk for Complications ?",
+   "orgStudyIdInfo": {
+    "id": "CP2014R34"
+   },
+   "organization": {
+    "class": "OTHER",
+    "fullName": "University of California, San Francisco"
+   }
+  },
+  "ipdSharingStatementModule": {
+   "description": "There is not currently a plan to make the IDP data available.",
+   "ipdSharing": "NO"
+  },
+  "outcomesModule": {
+   "otherOutcomes": [
+    {
+     "description": "Time in minutes to order and interpret tests. Reported by Primary Care Providers and pharmacists.",
+     "measure": "Testing Time",
+     "timeFrame": "24 months"
+    },
+    {
+     "description": "Reported by Primary Care Providers and pharmacists. Cost in dollars of testing and pharmacist time.",
+     "measure": "Testing Cost",
+     "timeFrame": "24 months"
+    }
+   ],
+   "primaryOutcomes": [
+    {
+     "description": "Change in blood pressure from enrollment to the end of the 12-month follow up period as a continuous outcome,",
+     "measure": "Change in Blood Pressure",
+     "timeFrame": "baseline, 12 months"
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "New use by end of the study",
+     "measure": "ACE/ARB Prescription by a Clinician",
+     "timeFrame": "12 months"
+    }
+   ]
+  },
+  "oversightModule": {
+   "oversightHasDmc": false
+  },
+  "referencesModule": {
+   "references": [
+    {
+     "citation": "Coresh J, Byrd-Holt D, Astor BC, Briggs JP, Eggers PW, Lacher DA, Hostetter TH. Chronic kidney disease awareness, prevalence, and trends among U.S. adults, 1999 to 2000. J Am Soc Nephrol. 2005 Jan;16(1):180-8. doi: 10.1681/ASN.2004070539. Epub 2004 Nov 24.",
+     "pmid": "15563563",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "Peralta CA, Shlipak MG, Judd S, Cushman M, McClellan W, Zakai NA, Safford MM, Zhang X, Muntner P, Warnock D. Detection of chronic kidney disease with creatinine, cystatin C, and urine albumin-to-creatinine ratio and association with progression to end-stage renal disease and mortality. JAMA. 2011 Apr 20;305(15):1545-52. doi: 10.1001/jama.2011.468. Epub 2011 Apr 11.",
+     "pmid": "21482744",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "Shlipak MG, Coresh J, Gansevoort RT. Cystatin C versus creatinine for kidney function-based risk. N Engl J Med. 2013 Dec 19;369(25):2459. doi: 10.1056/NEJMc1312801. No abstract available.",
+     "pmid": "24350959",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "Stevens PE, Levin A; Kidney Disease: Improving Global Outcomes Chronic Kidney Disease Guideline Development Work Group Members. Evaluation and management of chronic kidney disease: synopsis of the kidney disease: improving global outcomes 2012 clinical practice guideline. Ann Intern Med. 2013 Jun 4;158(11):825-30. doi: 10.7326/0003-4819-158-11-201306040-00007.",
+     "pmid": "23732715",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "Peralta CA, Frigaard M, Rubinsky AD, Rolon L, Lo L, Voora S, Seal K, Tuot D, Chao S, Lui K, Chiao P, Powe N, Shlipak M. Implementation of a pragmatic randomized trial of screening for chronic kidney disease to improve care among non-diabetic hypertensive veterans. BMC Nephrol. 2017 Apr 12;18(1):132. doi: 10.1186/s12882-017-0541-6.",
+     "pmid": "28399844",
+     "type": "DERIVED"
+    }
+   ]
+  },
+  "sponsorCollaboratorsModule": {
+   "leadSponsor": {
+    "class": "OTHER",
+    "name": "University of California, San Francisco"
+   },
+   "responsibleParty": {
+    "type": "SPONSOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2018-12",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2020-01-07",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2019-12-18",
+   "overallStatus": "COMPLETED",
+   "primaryCompletionDateStruct": {
+    "date": "2017-01",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2019-12-04",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2019-11-12",
+   "resultsFirstSubmitQcDate": "2019-11-13",
+   "startDateStruct": {
+    "date": "2015-09"
+   },
+   "statusVerifiedDate": "2019-12",
+   "studyFirstPostDateStruct": {
+    "date": "2014-02-11",
+    "type": "ESTIMATED"
+   },
+   "studyFirstSubmitDate": "2014-01-17",
+   "studyFirstSubmitQcDate": "2014-02-10"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "eventGroups": [
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 604,
+     "description": "The patients in this arm will receive normal primary care.",
+     "id": "EG000",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 604,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 604,
+     "title": "Usual Care"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 599,
+     "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+     "id": "EG001",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 599,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 599,
+     "title": "Screen-Educate"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 616,
+     "description": "Education and treatment program to improve blood pressure control among hypertensive non-diabetic persons. The Screen-Educate and Intensify Treatment adds a pharmacist-led CKD management program and attempts to improve BP management and patient-centered outcomes among persons with newly stratified higher risk CKD based on creatinine, cystatin c and albuminuria.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.\n\nScreen-Educate and Intensify Treatment: Adds option of a pharmacist. PCPs randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education.",
+     "id": "EG002",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 616,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 616,
+     "title": "Screen-Educate and Intensify Treatment"
+    }
+   ],
+   "frequencyThreshold": "0"
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "604"
+      },
+      {
+       "groupId": "BG001",
+       "value": "599"
+      },
+      {
+       "groupId": "BG002",
+       "value": "616"
+      },
+      {
+       "groupId": "BG003",
+       "value": "1819"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "The patients in this arm will receive normal primary care.",
+     "id": "BG000",
+     "title": "Usual Care"
+    },
+    {
+     "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+     "id": "BG001",
+     "title": "Screen-Educate"
+    },
+    {
+     "description": "Screen-Educate and Intensify Treatment: This arm adds option of a pharmacist. PCPs randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education. A primary care clinical pharmacist will schedule a series of appointments with patients found to have confirmed higher-risk CKD (defined as eGFRcreat-cys \\<45, or eGFR 45-59 and ACR \u2265 30 mg/g). The pharmacist will follow treatment algorithms recommended by the 2012 KDIGO international CKD guidelines, and designed by a team of internists and nephrologists.",
+     "id": "BG002",
+     "title": "Screen-Educate and Intensify Treatment"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG003",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "lowerLimit": "61",
+           "upperLimit": "72",
+           "value": "68"
+          },
+          {
+           "groupId": "BG001",
+           "lowerLimit": "62",
+           "upperLimit": "72",
+           "value": "68"
+          },
+          {
+           "groupId": "BG002",
+           "lowerLimit": "61",
+           "upperLimit": "72",
+           "value": "68"
+          },
+          {
+           "groupId": "BG003",
+           "lowerLimit": "61",
+           "upperLimit": "72",
+           "value": "68"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "dispersionType": "INTER_QUARTILE_RANGE",
+     "paramType": "MEDIAN",
+     "title": "Age, Continuous",
+     "unitOfMeasure": "years"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "6"
+          },
+          {
+           "groupId": "BG003",
+           "value": "8"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "603"
+          },
+          {
+           "groupId": "BG001",
+           "value": "598"
+          },
+          {
+           "groupId": "BG002",
+           "value": "610"
+          },
+          {
+           "groupId": "BG003",
+           "value": "1811"
+          }
+         ],
+         "title": "Male"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "2"
+          },
+          {
+           "groupId": "BG001",
+           "value": "5"
+          },
+          {
+           "groupId": "BG002",
+           "value": "4"
+          },
+          {
+           "groupId": "BG003",
+           "value": "11"
+          }
+         ],
+         "title": "American Indian or Alaska Native"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "52"
+          },
+          {
+           "groupId": "BG001",
+           "value": "48"
+          },
+          {
+           "groupId": "BG002",
+           "value": "50"
+          },
+          {
+           "groupId": "BG003",
+           "value": "150"
+          }
+         ],
+         "title": "Asian"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          }
+         ],
+         "title": "Native Hawaiian or Other Pacific Islander"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "87"
+          },
+          {
+           "groupId": "BG001",
+           "value": "107"
+          },
+          {
+           "groupId": "BG002",
+           "value": "104"
+          },
+          {
+           "groupId": "BG003",
+           "value": "298"
+          }
+         ],
+         "title": "Black or African American"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "344"
+          },
+          {
+           "groupId": "BG001",
+           "value": "329"
+          },
+          {
+           "groupId": "BG002",
+           "value": "336"
+          },
+          {
+           "groupId": "BG003",
+           "value": "1009"
+          }
+         ],
+         "title": "White"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          },
+          {
+           "groupId": "BG003",
+           "value": "0"
+          }
+         ],
+         "title": "More than one race"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "119"
+          },
+          {
+           "groupId": "BG001",
+           "value": "110"
+          },
+          {
+           "groupId": "BG002",
+           "value": "122"
+          },
+          {
+           "groupId": "BG003",
+           "value": "351"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Race (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "604"
+          },
+          {
+           "groupId": "BG001",
+           "value": "599"
+          },
+          {
+           "groupId": "BG002",
+           "value": "616"
+          },
+          {
+           "groupId": "BG003",
+           "value": "1819"
+          }
+         ]
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "NUMBER",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "participants"
+    }
+   ]
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": false,
+    "restrictiveAgreement": false
+   },
+   "limitationsAndCaveats": {
+    "description": "A limitation in this study was that over 50% of eligible patients were not tested."
+   },
+   "pointOfContact": {
+    "email": "carmenalicia.peralta@ucsf.edu",
+    "organization": "University of California, San Francisco",
+    "phone": "415-221-4810",
+    "phoneExt": "23678",
+    "title": "Carmen Peralta, Professor of Medicine"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "lowerLimit": "-11",
+           "upperLimit": "11",
+           "value": "-1"
+          },
+          {
+           "groupId": "OG001",
+           "lowerLimit": "-11",
+           "upperLimit": "11",
+           "value": "-2"
+          },
+          {
+           "groupId": "OG002",
+           "lowerLimit": "-13",
+           "upperLimit": "10",
+           "value": "-2"
+          }
+         ]
+        }
+       ],
+       "title": "Change in SBP"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "lowerLimit": "-7",
+           "upperLimit": "4",
+           "value": "-2"
+          },
+          {
+           "groupId": "OG001",
+           "lowerLimit": "-7",
+           "upperLimit": "4",
+           "value": "-2"
+          },
+          {
+           "groupId": "OG002",
+           "lowerLimit": "-7",
+           "upperLimit": "5",
+           "value": "-1"
+          }
+         ]
+        }
+       ],
+       "title": "Change in DBP"
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "604"
+        },
+        {
+         "groupId": "OG001",
+         "value": "599"
+        },
+        {
+         "groupId": "OG002",
+         "value": "616"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Change in blood pressure from enrollment to the end of the 12-month follow up period as a continuous outcome,",
+     "dispersionType": "Inter-Quartile Range",
+     "groups": [
+      {
+       "description": "The patients in this arm will receive normal primary care.",
+       "id": "OG000",
+       "title": "Usual Care"
+      },
+      {
+       "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant chronic kidney disease (CKD) management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+       "id": "OG001",
+       "title": "Screen-Educate"
+      },
+      {
+       "description": "Screen-Educate and Intensify Treatment: Adds option of a pharmacist to what is described in the Screen-Educate arm. primary care physician (PCPs) randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education.",
+       "id": "OG002",
+       "title": "Screen-Educate and Intensify Treatment"
+      }
+     ],
+     "paramType": "MEDIAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "baseline, 12 months",
+     "title": "Change in Blood Pressure",
+     "type": "PRIMARY",
+     "unitOfMeasure": "mmHg"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "26"
+          },
+          {
+           "groupId": "OG001",
+           "value": "38"
+          },
+          {
+           "groupId": "OG002",
+           "value": "39"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "604"
+        },
+        {
+         "groupId": "OG001",
+         "value": "599"
+        },
+        {
+         "groupId": "OG002",
+         "value": "616"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "New use by end of the study",
+     "groups": [
+      {
+       "description": "The patients in this arm will receive normal primary care.",
+       "id": "OG000",
+       "title": "Usual Care"
+      },
+      {
+       "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant chronic kidney disease (CKD) management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+       "id": "OG001",
+       "title": "Screen-Educate"
+      },
+      {
+       "description": "Screen-Educate and Intensify Treatment: Adds option of a pharmacist to what is described in the Screen-Educate arm. PCPs randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education.",
+       "id": "OG002",
+       "title": "Screen-Educate and Intensify Treatment"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "12 months",
+     "title": "ACE/ARB Prescription by a Clinician",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "0"
+        },
+        {
+         "groupId": "OG001",
+         "value": "0"
+        },
+        {
+         "groupId": "OG002",
+         "value": "0"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Time in minutes to order and interpret tests. Reported by Primary Care Providers and pharmacists.",
+     "groups": [
+      {
+       "description": "The patients in this arm will receive normal primary care.",
+       "id": "OG000",
+       "title": "Usual Care"
+      },
+      {
+       "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant chronic kidney disease (CKD) management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+       "id": "OG001",
+       "title": "Screen-Educate"
+      },
+      {
+       "description": "Screen-Educate and Intensify Treatment: Adds option of a pharmacist to what is described in the Screen-Educate arm. PCPs randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education.",
+       "id": "OG002",
+       "title": "Screen-Educate and Intensify Treatment"
+      }
+     ],
+     "populationDescription": "Data were not collected for this outcome. It was not feasible.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "24 months",
+     "title": "Testing Time",
+     "type": "OTHER_PRE_SPECIFIED"
+    },
+    {
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "0"
+        },
+        {
+         "groupId": "OG001",
+         "value": "0"
+        },
+        {
+         "groupId": "OG002",
+         "value": "0"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Reported by Primary Care Providers and pharmacists. Cost in dollars of testing and pharmacist time.",
+     "groups": [
+      {
+       "description": "The patients in this arm will receive normal primary care.",
+       "id": "OG000",
+       "title": "Usual Care"
+      },
+      {
+       "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant chronic kidney disease (CKD) management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+       "id": "OG001",
+       "title": "Screen-Educate"
+      },
+      {
+       "description": "Screen-Educate and Intensify Treatment: Adds option of a pharmacist to what is described in the Screen-Educate arm. Primary care physicians (PCPs) randomized to this arm will have the additional option to refer their higher-risk patients to a clinical pharmacist-led CKD management program with education.",
+       "id": "OG002",
+       "title": "Screen-Educate and Intensify Treatment"
+      }
+     ],
+     "populationDescription": "Not feasible to collect data for this outcome.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "24 months",
+     "title": "Testing Cost",
+     "type": "OTHER_PRE_SPECIFIED"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "The patients in this arm will receive normal primary care.",
+     "id": "FG000",
+     "title": "Usual Care"
+    },
+    {
+     "description": "Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm recommends using creatinine, cystatin C and albuminuria for detection and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage.\n\nScreen-Educate: Education program to improve blood pressure control among hypertensive non-diabetic persons. The Screen and Educate arm will recommend using creatinine, cystatin C and albuminuria for screening and risk stratification, followed by guideline-concordant CKD management appropriate for CKD stage. Recommendations are sent to the primary care provider via an electronic note.",
+     "id": "FG001",
+     "title": "Screen-Educate"
+    },
+    {
+     "description": "The Screen-Educate and Intensify Treatment adds a pharmacist-led CKD management program and attempts to improve BP management and patient-centered outcomes among persons with newly stratified higher risk CKD based on creatinine, cystatin c and albuminuria.",
+     "id": "FG002",
+     "title": "Screen-Educate and Intensify Treatment"
+    }
+   ],
+   "periods": [
+    {
+     "dropWithdraws": [
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "0"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "330"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "358"
+        }
+       ],
+       "type": "Did not get tested"
+      }
+     ],
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "604"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "599"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "616"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "604"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "269"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "258"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "0"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "330"
+        },
+        {
+         "groupId": "FG002",
+         "numSubjects": "358"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ]
+  }
+ }
+}

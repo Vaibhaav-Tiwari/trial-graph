@@ -1,0 +1,328 @@
+{
+ "studyVersion": 0,
+ "study": {
+  "protocolSection": {
+   "identificationModule": {
+    "nctId": "NCT01435018",
+    "orgStudyIdInfo": {
+     "id": "ACTG A5263"
+    },
+    "secondaryIdInfos": [
+     {
+      "id": "1U01AI068636",
+      "type": "NIH",
+      "link": "https:&#x2F;&#x2F;reporter.nih.gov&#x2F;quickSearch&#x2F;1U01AI068636"
+     },
+     {
+      "id": "U01CA121947",
+      "type": "NIH",
+      "link": "https:&#x2F;&#x2F;reporter.nih.gov&#x2F;quickSearch&#x2F;U01CA121947"
+     }
+    ],
+    "organization": {
+     "fullName": "Advancing Clinical Therapeutics Globally for HIV&#x2F;AIDS and Other Infections",
+     "class": "NETWORK"
+    },
+    "briefTitle": "Three Chemo Regimens as an Adjunct to ART for Treatment of Advanced AIDS-KS",
+    "officialTitle": "A Randomized Comparison of Three Regimens of Chemotherapy With Compatible Antiretroviral Therapy for Treatment of Advanced AIDS-KS in Resource-Limited Settings"
+   },
+   "statusModule": {
+    "statusVerifiedDate": "2011-09",
+    "overallStatus": "NOT_YET_RECRUITING",
+    "expandedAccessInfo": {
+     "hasExpandedAccess": false
+    },
+    "startDateStruct": {
+     "date": "2011-10"
+    },
+    "primaryCompletionDateStruct": {
+     "date": "2014-08",
+     "type": "ESTIMATED"
+    },
+    "completionDateStruct": {
+     "date": "2020-08",
+     "type": "ESTIMATED"
+    },
+    "studyFirstSubmitDate": "2011-09-14",
+    "studyFirstSubmitQcDate": "2011-09-14",
+    "studyFirstPostDateStruct": {
+     "date": "2011-09-15",
+     "type": "ESTIMATED"
+    },
+    "lastUpdateSubmitDate": "2011-09-14",
+    "lastUpdatePostDateStruct": {
+     "date": "2011-09-15",
+     "type": "ESTIMATED"
+    }
+   },
+   "sponsorCollaboratorsModule": {
+    "responsibleParty": {
+     "type": "SPONSOR"
+    },
+    "leadSponsor": {
+     "name": "Advancing Clinical Therapeutics Globally for HIV&#x2F;AIDS and Other Infections",
+     "class": "NETWORK"
+    },
+    "collaborators": [
+     {
+      "name": "National Institute of Allergy and Infectious Diseases (NIAID)",
+      "class": "NIH"
+     },
+     {
+      "name": "National Cancer Institute (NCI)",
+      "class": "NIH"
+     },
+     {
+      "name": "National Institute of Dental and Craniofacial Research (NIDCR)",
+      "class": "NIH"
+     }
+    ]
+   },
+   "descriptionModule": {
+    "briefSummary": "This study is being done to compare the safety and efficacy of three combination treatments for Kaposi&#x27;s Sarcoma and AIDS."
+   },
+   "conditionsModule": {
+    "conditions": [
+     "HIV-1 Infection"
+    ]
+   },
+   "designModule": {
+    "studyType": "INTERVENTIONAL",
+    "phases": [
+     "PHASE3"
+    ],
+    "designInfo": {
+     "allocation": "RANDOMIZED",
+     "interventionModel": "PARALLEL",
+     "primaryPurpose": "TREATMENT",
+     "maskingInfo": {
+      "masking": "NONE"
+     }
+    },
+    "enrollmentInfo": {
+     "count": 706,
+     "type": "ESTIMATED"
+    }
+   },
+   "armsInterventionsModule": {
+    "armGroups": [
+     {
+      "label": "Arm 1A: Coformulated EFV&#x2F;FTC&#x2F;TDF plus ET",
+      "type": "EXPERIMENTAL",
+      "interventionNames": [
+       "Drug: Coformulated EFV&#x2F;FTC&#x2F;TDF",
+       "Drug: Etoposide"
+      ]
+     },
+     {
+      "label": "Arm 1B: Coformulated EFV&#x2F;FTC&#x2F;TDF plus BV",
+      "type": "EXPERIMENTAL",
+      "interventionNames": [
+       "Drug: Coformulated EFV&#x2F;FTC&#x2F;TDF",
+       "Drug: Bleomycin and Vincristine (BV)"
+      ]
+     },
+     {
+      "label": "Arm 1C: Coformulated EFV&#x2F;FTC&#x2F;TDF plus PLD",
+      "type": "EXPERIMENTAL",
+      "interventionNames": [
+       "Drug: Coformulated EFV&#x2F;FTC&#x2F;TDF",
+       "Drug: Doxorubicin HCL Liposome Injection (PLD)"
+      ]
+     }
+    ],
+    "interventions": [
+     {
+      "type": "DRUG",
+      "name": "Coformulated EFV&#x2F;FTC&#x2F;TDF",
+      "description": "<p>The following ART regimens may be used:</p><ol><li>EFV&#x2F;FTC&#x2F;TDF (Atripla\u00ae) 200 mg&#x2F;300 mg&#x2F;600 mg orally once daily at bedtime or</li><li>FTC&#x2F;TDF 200 mg&#x2F;300 mg (Truvada\u00ae) orally once daily at bedtime plus EFV (Stocrin\u00ae) 600 mg orally once daily at bedtime or</li><li>FTC&#x2F;TDF 200 mg&#x2F;300 mg (Truvada\u00ae) orally once daily plus nevirapine (NVP) 200 mg orally twice daily or</li><li>FTC&#x2F;TDF 200 mg&#x2F;300 mg (Truvada\u00ae) orally once daily plus PI&#x2F;r at standard dosing</li></ol>",
+      "armGroupLabels": [
+       "Arm 1A: Coformulated EFV&#x2F;FTC&#x2F;TDF plus ET",
+       "Arm 1B: Coformulated EFV&#x2F;FTC&#x2F;TDF plus BV",
+       "Arm 1C: Coformulated EFV&#x2F;FTC&#x2F;TDF plus PLD"
+      ]
+     },
+     {
+      "type": "DRUG",
+      "name": "Etoposide",
+      "description": "<p>Beginning on day one of the chemotherapy cycle, ET will be given orally in a dose of 50 mg twice daily for 7 consecutive days for the first cycle.\nIf there is no Grade \u2265 2 toxicity attributable to ET after the first cycle, the dose will be escalated to 150 mg daily for 7 days in divided doses of 100 mg&#x2F;50 mg for the second cycle.\nAfter the second cycle, if there is no Grade \u2265 2 toxicity attributable to ET, the dose will be escalated to 100 mg twice daily for 7 days for the third and subsequent cycles.</p><p>Treatment with ET will continue for six cycles at the maximum dose achieved or until toxicity requiring discontinuation of study chemotherapy, or the site investigator, after consulting with the A5263&#x2F;AMC 066 CMC, has determined that alternative therapy is required, whichever occurs first.</p>",
+      "armGroupLabels": [
+       "Arm 1A: Coformulated EFV&#x2F;FTC&#x2F;TDF plus ET"
+      ]
+     },
+     {
+      "type": "DRUG",
+      "name": "Bleomycin and Vincristine (BV)",
+      "description": "<p>BV will be administered on day one of each chemotherapy cycle.</p><p>Vincristine sulfate will be administered at a dose of 2 mg (fixed dose) in a volume of 2 mL over 1 minute into the sidearm of a rapidly flowing intravenous infusion every 3 weeks.\nThe vincristine infusion will be followed by bleomycin as detailed below.</p><p>Bleomycin sulfate will be administered at a dose of 15 units&#x2F;m2 over 10 minutes every 3 weeks.</p><p>Treatment with BV will continue for six cycles, or until toxicity requiring discontinuation of study chemotherapy, or the site investigator, after consulting with the A5263&#x2F;AMC 066 CMC, has determined that alternative therapy is required, whichever occurs first.</p>",
+      "armGroupLabels": [
+       "Arm 1B: Coformulated EFV&#x2F;FTC&#x2F;TDF plus BV"
+      ]
+     },
+     {
+      "type": "DRUG",
+      "name": "Doxorubicin HCL Liposome Injection (PLD)",
+      "description": "<p>Doxorubicin HCL liposome will be administered by IV infusion in 250 mL of 5% dextrose at a dose of 20 mg&#x2F; m2 body surface area every 3 weeks.\nThe initial infusion rate should not exceed 1 mg&#x2F;minute.\nThe entire dose should be infused within 1 hour.</p><p>Treatment with doxorubicin HCL liposome will continue for six cycles, or until toxicity requiring discontinuation of study chemotherapy, or the site investigator, after consulting with the A5263&#x2F;AMC 066 CMC, has determined that alternative therapy is required, whichever occurs first.</p>",
+      "armGroupLabels": [
+       "Arm 1C: Coformulated EFV&#x2F;FTC&#x2F;TDF plus PLD"
+      ]
+     }
+    ]
+   },
+   "outcomesModule": {
+    "primaryOutcomes": [
+     {
+      "measure": "Lack of clinical efficacy",
+      "description": "Clinical efficacy is defined as Kaposi&#x27;s Sarcoma (KS) progression, death by week 48, entry into an additional step prior to week 48, or loss to follow-up.",
+      "timeFrame": "48 weeks"
+     }
+    ],
+    "secondaryOutcomes": [
+     {
+      "measure": "Death by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "KS progression by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "AIDS-defining event by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "HIV-1 RNA virologic failure by week 48",
+      "description": "Virologic failure is defined as two successive measurements of plasma HIV-1 RNA \u22651000 copies&#x2F;mL at week 12 to week 24 or RNA \u2265400 copies&#x2F;mL at week 24 or later.",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "Kaposi&#x27;s Sarcoma-Immune Reconstitution Inflammatory Syndrome (KS-IRIS) by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "KS tumor response by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "Duration of KS tumor response",
+      "timeFrame": "Throughout the study (7 years)"
+     },
+     {
+      "measure": "KS progression, death, or AIDS defining event by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "KS progression, death, AIDS defining event, or virologic failure by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "KS progression, death, AIDS defining event, virologic failure, or KS-IRIS by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "Time to KS progression or death",
+      "timeFrame": "Throughout the study (7 years)"
+     },
+     {
+      "measure": "Time to death",
+      "timeFrame": "Throughout the study (7 years)"
+     },
+     {
+      "measure": "Change in KS treatment by week 48",
+      "timeFrame": "48 weeks"
+     },
+     {
+      "measure": "Chemotherapy-related toxicities and Adverse Events (AEs) (e.g., Peripheral Neuropathy (PN))",
+      "timeFrame": "Throughout the study (7 years)"
+     },
+     {
+      "measure": "Changes in CD4+ lymphocyte cell count",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     },
+     {
+      "measure": "Adherence to therapy",
+      "timeFrame": "Weeks 3, 6, 9, 12, 15, 18, 21, 24"
+     },
+     {
+      "measure": "Plasma KS-associated herpesvirus (KSHV)",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     },
+     {
+      "measure": "Salivary KSHV",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     },
+     {
+      "measure": "Peripheral blood mononuclear cell (PBMC) KSHV",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     },
+     {
+      "measure": "Presence of oral KS",
+      "timeFrame": "Throughout the study (7 years)"
+     },
+     {
+      "measure": "RNA levels for KSHV genes",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     },
+     {
+      "measure": "Peripheral neuropathy (PN)",
+      "timeFrame": "Througout the study (7 years)"
+     },
+     {
+      "measure": "Symptomatic peripheral neuropathy (SPN)",
+      "timeFrame": "Throughout the study (7 years)"
+     },
+     {
+      "measure": "Immunohistochemical evaluations of viral and cellular gene expression",
+      "timeFrame": "baseline, 24-48 hours after 2nd chemo-therapy cycle begins"
+     },
+     {
+      "measure": "Quality of life measures",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     },
+     {
+      "measure": "Cellular and humoral markers of immune function and activation",
+      "timeFrame": "Baseline, weeks 60, 120, 180, 240, 300, 360"
+     }
+    ]
+   },
+   "eligibilityModule": {
+    "eligibilityCriteria": "<p>Inclusion Criteria for Step 1:</p><ul><li>HIV-1 infection</li><li>Biopsy diagnostic of KS at any time prior to study entry.</li><li>Current KS stage T1 using ACTG criteria.</li><li>A minimum of five indicator KS cutaneous marker lesions plus an additional two lesions greater or equal to 4x4 mm that are accessible for punch biopsy.</li><li>CD4+ lymphocyte cell count obtained within 28 days prior to study entry at a DAIDS-approved laboratory.</li><li>Certain laboratory values, as defined in the protocol, obtained within 14 days prior to study entry.</li><li>Cardiac ejection fraction of greater than or equal to 50% obtained within 14 days prior to study entry.</li><li>Female study volunteers of reproductive potential must have a negative serum or urine pregnancy test with a sensitivity of at least 50 mIU&#x2F;mL performed within 24 hours before initiating the protocol-specified medications.</li><li>All participants must agree not to participate in a conception process (active attempt to become pregnant or to impregnate, donate sperm, in vitro fertilization).</li><li>If participating in sexual activity that could lead to pregnancy, participant must agree that two reliable forms of contraceptives will be used simultaneously while receiving protocol-specified medications, and for 6 weeks after stopping the medications.\nStudy volunteers who are not of reproductive potential (women who have been post-menopausal for at least 24 consecutive months or have undergone hysterectomy and&#x2F;or bilateral oophorectomy or men who have documented azoospermia) are eligible without requiring the use of contraceptives.</li><li>Ability to swallow oral medications and adequate venous access.</li><li>Karnofsky performance status \u2265 60 within 28 days prior to entry.</li><li>Ability and willingness of participant or legal guardian&#x2F;representative to provide informed consent.</li></ul><p>Exclusion Criteria for Step 1:</p><ul><li>Current chronic, acute, or recurrent serious infections for which the participant has not completed at least 14 days of therapy prior to Step 2 entry and&#x2F;or is not clinically stable.</li><li>Serious illness requiring systemic treatment and&#x2F;or hospitalization within 14 days prior to entry.</li><li>Current or history of known pulmonary fibrosis, chronic obstructive pulmonary disease (COPD), emphysema, bronchiectasis, or diffuse or significant local radiographic interstitial infiltrates on chest x-ray (CXR) or computed axial tomography (CAT).</li><li>Oxygen saturation less than 90% and&#x2F;or exercise desaturation greater than 4% within 14 days prior to study enrollment.</li><li>Grade \u22653 peripheral neuropathy (PN) at entry.</li><li>Breastfeeding.</li><li>Receipt of ART for more than 28 days immediately prior to entry.</li><li>Prior or current systemic or locally administered chemotherapy.</li><li>Prior or current radiation therapy.</li><li>Prior or current immunotherapy, e.g., interferon alfa.</li><li>Corticosteroid use at doses above those given as replacement therapy for adrenal insufficiency within the last 30 days prior to study entry.</li><li>Any immunomodulator, HIV vaccine, live attenuated vaccines, or other investigational therapy or investigational vaccine within 30 days prior to study entry.</li><li>Known allergy&#x2F;sensitivity or any hypersensitivity to components of study drugs or their formulation.</li><li>Active drug or alcohol use or dependence that would interfere with adherence to study requirements.</li><li>Current or anticipated receipt of any of the prohibited medications listed in section 5.5.2 of the protocol.</li><li>In the opinion of the investigator, any psychological or social condition, or addictive disorder that would preclude compliance with the protocol.</li><li>New York Heart Association Functional Class II-IV heart failure.</li></ul>",
+    "healthyVolunteers": false,
+    "sex": "ALL",
+    "minimumAge": "18 Years",
+    "stdAges": [
+     "ADULT",
+     "OLDER_ADULT"
+    ]
+   },
+   "contactsLocationsModule": {
+    "overallOfficials": [
+     {
+      "name": "Margaret Borok-Williams, MD",
+      "affiliation": "University of Zimbabwe",
+      "role": "STUDY_CHAIR"
+     },
+     {
+      "name": "Susan E Krown, MD",
+      "affiliation": "AIDS Malignancy Consortium",
+      "role": "STUDY_CHAIR"
+     }
+    ]
+   },
+   "referencesModule": {
+    "references": [
+     {
+      "pmid": "41329190",
+      "type": "DERIVED",
+      "citation": "Epeldegui M, Moser C, Choi Y, Borok M, Campbell TB, MacPhail P, Hosseinipour MC, Samaneka W, Nyirenda M, Kosgei J, Busakhala N, Martinez-Maza O, Krown SE; AMC-066&#x2F;A5263 study team. Serum Biomarkers in Advanced-Stage AIDS-Associated Kaposi Sarcoma in Resource Limited Settings. J Acquir Immune Defic Syndr. 2026 Apr 1;101(4):416-423. doi: 10.1097&#x2F;QAI.0000000000003805."
+     },
+     {
+      "pmid": "32145827",
+      "type": "DERIVED",
+      "citation": "Krown SE, Moser CB, MacPhail P, Matining RM, Godfrey C, Caruso SR, Hosseinipour MC, Samaneka W, Nyirenda M, Busakhala NW, Okuku FM, Kosgei J, Hoagland B, Mwelase N, Oliver VO, Burger H, Mngqibisa R, Nokta M, Campbell TB, Borok MZ; A5263&#x2F;AMC066 protocol team. Treatment of advanced AIDS-associated Kaposi sarcoma in resource-limited settings: a three-arm, open-label, randomised, non-inferiority trial. Lancet. 2020 Apr 11;395(10231):1195-1207. doi: 10.1016&#x2F;S0140-6736(19)33222-2. Epub 2020 Mar 5."
+     }
+    ]
+   }
+  },
+  "hasResults": false
+ }
+}

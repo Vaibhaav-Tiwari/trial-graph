@@ -1,0 +1,1194 @@
+{
+ "derivedSection": {
+  "conditionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D016905",
+     "term": "Gram-Negative Bacterial Infections"
+    },
+    {
+     "id": "D001424",
+     "term": "Bacterial Infections"
+    },
+    {
+     "id": "D001423",
+     "term": "Bacterial Infections and Mycoses"
+    },
+    {
+     "id": "D007239",
+     "term": "Infections"
+    },
+    {
+     "id": "D001899",
+     "term": "Borrelia Infections"
+    },
+    {
+     "id": "D013145",
+     "term": "Spirochaetales Infections"
+    },
+    {
+     "id": "D017282",
+     "term": "Tick-Borne Diseases"
+    },
+    {
+     "id": "D000079426",
+     "term": "Vector Borne Diseases"
+    },
+    {
+     "id": "D000094025",
+     "term": "Post-Infectious Disorders"
+    },
+    {
+     "id": "D002908",
+     "term": "Chronic Disease"
+    },
+    {
+     "id": "D020969",
+     "term": "Disease Attributes"
+    },
+    {
+     "id": "D010335",
+     "term": "Pathologic Processes"
+    },
+    {
+     "id": "D013568",
+     "term": "Pathological Conditions, Signs and Symptoms"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D000077342",
+     "term": "Post-Lyme Disease Syndrome"
+    },
+    {
+     "id": "D008193",
+     "term": "Lyme Disease"
+    }
+   ]
+  },
+  "interventionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D026441",
+     "term": "Mind-Body Therapies"
+    },
+    {
+     "id": "D000529",
+     "term": "Complementary Therapies"
+    },
+    {
+     "id": "D013812",
+     "term": "Therapeutics"
+    },
+    {
+     "id": "D026443",
+     "term": "Spiritual Therapies"
+    },
+    {
+     "id": "D012064",
+     "term": "Relaxation Therapy"
+    },
+    {
+     "id": "D001521",
+     "term": "Behavior Therapy"
+    },
+    {
+     "id": "D011613",
+     "term": "Psychotherapy"
+    },
+    {
+     "id": "D004191",
+     "term": "Behavioral Disciplines and Activities"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D019122",
+     "term": "Meditation"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2021-11-05",
+     "filename": "Prot_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": false,
+     "label": "Study Protocol",
+     "size": 679676,
+     "typeAbbrev": "Prot",
+     "uploadDate": "2021-11-24T17:05"
+    },
+    {
+     "date": "2019-11-04",
+     "filename": "SAP_001.pdf",
+     "hasIcf": false,
+     "hasProtocol": false,
+     "hasSap": true,
+     "label": "Statistical Analysis Plan",
+     "size": 124687,
+     "typeAbbrev": "SAP",
+     "uploadDate": "2021-11-24T17:10"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+     "interventionNames": [
+      "Behavioral: Kundalini Yoga"
+     ],
+     "label": "Meditation Group Therapy",
+     "type": "EXPERIMENTAL"
+    },
+    {
+     "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+     "label": "Wait-List Controls",
+     "type": "NO_INTERVENTION"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Meditation Group Therapy"
+     ],
+     "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+     "name": "Kundalini Yoga",
+     "otherNames": [
+      "Relaxation, stretching and meditation"
+     ],
+     "type": "BEHAVIORAL"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Post Treatment Lyme Disease Syndrome"
+   ],
+   "keywords": [
+    "Lyme DIsease",
+    "Kundalini Yoga"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "Southport",
+     "country": "United States",
+     "facility": "Private Practice Office of Dr. Alexander",
+     "geoPoint": {
+      "lat": 41.13649,
+      "lon": -73.28345
+     },
+     "state": "Connecticut",
+     "zip": "06890"
+    },
+    {
+     "city": "New York",
+     "country": "United States",
+     "facility": "New York State Psychiatric Institute",
+     "geoPoint": {
+      "lat": 40.71427,
+      "lon": -74.00597
+     },
+     "state": "New York",
+     "zip": "10032"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "Research Foundation for Mental Hygiene, Inc.",
+     "name": "Brian A Fallon, MD",
+     "role": "PRINCIPAL_INVESTIGATOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "The investigators wish to conduct a preliminary study to examine the efficacy of meditation among patients with Post Treatment Lyme Syndrome (PTLDS). Specifically, the investigators will use the breathing, meditation, and stretching techniques common to Kundalini Yoga practice. The investigators plan to assess the degree in which this practice can reduce Post-Treatment Lyme Disease symptoms. Because fatigue and pain are so common among patients with PTLDS, the primary focus of this study will be fatigue and pain. Secondary outcomes will include cognitive complaints, physical and mental functioning, medical utilization, somatic symptoms, and psychopathology.",
+   "detailedDescription": "The CDC reports that approximately 10-20% of patients treated for Lyme disease with the IDSA-recommended 2-4 week course of antibiotics will continue to have symptoms of fatigue, pain, or joint and muscle aches despite prior antibiotic treatment. The symptoms can last months or even years after treatment. The medical community officially calls this condition \"Post-treatment Lyme disease Syndrome\" (PTLDS) but some have called it \"chronic Lyme disease.\" Because some patients with PTLDS continue to have ongoing symptoms despite many additional courses of antibiotics beyond the standard course, alternative non-antibiotic treatment programs need to be explored. The proposed study seeks to evaluate the efficacy of meditation among those patients that have been previously treated for Lyme disease but are still continuing to experience prominent symptoms of fatigue and/or pain.\n\nDuring this study, patients will be screened initially over the telephone to assess eligibility, sign consent with the study treating psychiatrist, and complete self-report questionnaires. Forty patients will be enrolled. Of these, 20 will be randomly assigned to meditation group therapy and 20 will be assigned to a wait-list. Assessments will be conducted prior to treatment, at 4 weeks and at 8 weeks. There will also be a 6 month follow-up by questionnaire and telephone interview. Study participants randomized to the wait-list control group will then be offered, after 8 weeks, the option of joining a meditation group for 8 weeks. Each meditation group will be composed of 6-8 subjects.\n\nShould this study find evidence suggesting that meditation therapy is helpful in reducing the symptoms of PTLDS, this would be a valuable finding that would lead to a larger study as it has important public health implications for many individuals now quite disabled with these chronic symptoms."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "RANDOMIZED",
+    "interventionModel": "PARALLEL",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 26,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "NA"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\n* History of prior diagnosis of Lyme Disease at least 6 months prior to assessment\n\n  1. EM Rash seen by health professional\n\n     -OR-\n  2. History of physician diagnosed disseminated Lyme disease\n* Previously treated for Lyme Disease with antibiotics appropriate for stage of disease\n* Current symptoms of PTLDS started within 6 months after getting Lyme disease\n* Current symptoms have been present for at least the last 6 months.\n* Between the ages of 18 and 65, English speaking, male or female\n* Primary complaint of fatigue or pain meeting predetermined severity criteria\n* Individuals whose medical and/or psychiatric treatment has been stable for the prior 8 weeks\n* Individuals who agree to not start a new treatment for PTLS during the course of the study; this applies to both those assigned to the control wait list group and those assigned to the experimental group.\n\nExclusion Criteria:\n\n* Individual with another reasonable medical explanation (other than Lyme) that might better account for current fatigue or pain (e.g., Thyroid Disease, Anemia, Rheumatoid Arthritis)\n* Individual with a major psychiatric diagnosis that might make study participation difficult (e.g, Dissociative Identity Disorder, Psychosis, Post Traumatic Stress Disorder, Substance abuse with the prior 6 months, Pain Disorder treated with opiate-based medication)\n* Individuals with severe depression\n* Individuals with Physical disability that might make study participation difficult\n* Individuals whose current medical status is so severe or unstable that participation in the study (and not receiving new treatments from other providers) would be difficult.\n* Unwillingness to complete questionnaires, speak with study research assistant, or dedicate twenty minutes daily to meditation and stretching\n* Suicide attempts within the last 6 months or current suicidal thoughts\n* Individuals unwilling to delay starting optional treatment for Lyme disease for the duration of the study\n* Individuals with a prior lifetime practice of at least one month of daily practice of MBSR or mindfulness or those who currently practice daily meditation or yoga",
+   "healthyVolunteers": false,
+   "maximumAge": "65 Years",
+   "minimumAge": "18 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "acronym": "LMS",
+   "briefTitle": "Meditation and Stretching for Post Treatment Lyme Disease Syndrome",
+   "nctId": "NCT02344537",
+   "officialTitle": "Meditation and Stretching for Post Treatment Lyme Disease Syndrome",
+   "orgStudyIdInfo": {
+    "id": "6927"
+   },
+   "organization": {
+    "class": "OTHER",
+    "fullName": "Research Foundation for Mental Hygiene, Inc."
+   }
+  },
+  "outcomesModule": {
+   "primaryOutcomes": [
+    {
+     "description": "Self-reported assessment of fatigue as measured by the 7 item PROMIS Fatigue Scale. The raw score range is 7-35. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate greater fatigue",
+     "measure": "Fatigue (Self-reported Level of Fatigue as Measured by the PROMIS Fatigue Scale)",
+     "timeFrame": "Assessed at week 4 and 8; week 8 value is reported (primary endpoint). 6 month assessment not conducted."
+    },
+    {
+     "description": "Self-reported assessment of pain interference as measured by the 6-item PROMIS Pain Interference Scale. The raw score range is 6-30. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate greater pain interference.",
+     "measure": "Pain Interference (PROMIS Pain Interference Scale)",
+     "timeFrame": "Assessed at weeks 4 and 8; week 8 data reported (primary endpoint). 6 month assessment not conducted."
+    },
+    {
+     "description": "Self-reported assessment of satisfaction with global health as measured by the 1st item ( a 5 point scale, range 1-5) on the PROMIS Global Heath Scale where higher scores indicate greater satisfaction with health.",
+     "measure": "Global Health (Self-reported Levels of Satisfaction With Global Health)",
+     "timeFrame": "Assessed at week 4 and 8; week 8 is reported (primary endpoint). 6 month assessment not conducted."
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "Self-reported assessment of physical functioning as measured by the PROMIS Physical Functioning 8 item Scale. Raw score range 8-40. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate better physical functioning.",
+     "measure": "Physical Functioning (as Measured by the PROMIS Physical Functioning Scale)",
+     "timeFrame": "Assessed at weeks 4 and 8; week 8 data reported (primary endpoint). Month 6 assessment not conducted."
+    },
+    {
+     "description": "Self-reported assessment of symptom burden as measured by the 30 item multisystem Global Symptom Questionnaire. Range is 0-120 where higher scores indicate greater symptom burden",
+     "measure": "General Symptom Questionnaire-30 (Self-reported Symptom Burden)",
+     "timeFrame": "Assessed at 4 and 8 weeks; 8 week values are reported (primary endpoint). Month 6 assessment not conducted."
+    },
+    {
+     "description": "Self reported mood as measured by the 21 item Beck Depression Inventory. Range is 0-63 where higher scores indicate greater depression.",
+     "measure": "Beck Depression Inventory",
+     "timeFrame": "Assessed at weeks 4 and 8; 8 week data is reported (primary endpoint). Month 6 assessment not conducted."
+    },
+    {
+     "description": "Assesses satisfaction with social functioning. 8 item scale. Raw score range i 8-40). The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate greater satisfaction with social functioning.",
+     "measure": "PROMIS Social Satisfaction",
+     "timeFrame": "Assessed at 4 and 8 weeks; 8 week values are reported (primary endpoint). 6 month assessment was not conducted. ."
+    },
+    {
+     "description": "This self-report NeuroQoL measure assesses general concerns about cognition. This is an 8 item scale, with raw scores ranging from 8 to 40. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. Higher scores mean fewer cognitive concerns.",
+     "measure": "Applied Cognition General Concerns Short-form",
+     "timeFrame": "Assessed and 4 and 8 weeks; the 8 week results are reported (primary outcome timepoint). The 6 month assessment was not conducted."
+    }
+   ]
+  },
+  "oversightModule": {
+   "oversightHasDmc": false
+  },
+  "referencesModule": {
+   "references": [
+    {
+     "citation": "Collins C. Yoga: intuition, preventive medicine, and treatment. J Obstet Gynecol Neonatal Nurs. 1998 Sep-Oct;27(5):563-8. doi: 10.1111/j.1552-6909.1998.tb02623.x.",
+     "pmid": "9773368",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "Carlson LE, Garland SN. Impact of mindfulness-based stress reduction (MBSR) on sleep, mood, stress and fatigue symptoms in cancer outpatients. Int J Behav Med. 2005;12(4):278-85. doi: 10.1207/s15327558ijbm1204_9.",
+     "pmid": "16262547",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "van der Lee ML, Garssen B. Mindfulness-based cognitive therapy reduces chronic cancer-related fatigue: a treatment study. Psychooncology. 2012 Mar;21(3):264-72. doi: 10.1002/pon.1890. Epub 2010 Dec 19.",
+     "pmid": "22383268",
+     "type": "BACKGROUND"
+    },
+    {
+     "citation": "Grossman P, Kappos L, Gensicke H, D'Souza M, Mohr DC, Penner IK, Steiner C. MS quality of life, depression, and fatigue improve after mindfulness training: a randomized trial. Neurology. 2010 Sep 28;75(13):1141-9. doi: 10.1212/WNL.0b013e3181f4d80d.",
+     "pmid": "20876468",
+     "type": "BACKGROUND"
+    }
+   ]
+  },
+  "sponsorCollaboratorsModule": {
+   "leadSponsor": {
+    "class": "OTHER",
+    "name": "Research Foundation for Mental Hygiene, Inc."
+   },
+   "responsibleParty": {
+    "investigatorAffiliation": "Research Foundation for Mental Hygiene, Inc.",
+    "investigatorFullName": "Brian A Fallon",
+    "investigatorTitle": "Professor of Psychiatry",
+    "type": "PRINCIPAL_INVESTIGATOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2019-05-19",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2023-09-25",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2022-11-27",
+   "overallStatus": "TERMINATED",
+   "primaryCompletionDateStruct": {
+    "date": "2019-05-19",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2023-09-25",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2021-11-24",
+   "resultsFirstSubmitQcDate": "2022-11-27",
+   "startDateStruct": {
+    "date": "2015-11-01",
+    "type": "ACTUAL"
+   },
+   "statusVerifiedDate": "2022-11",
+   "studyFirstPostDateStruct": {
+    "date": "2015-01-26",
+    "type": "ESTIMATED"
+   },
+   "studyFirstSubmitDate": "2015-01-16",
+   "studyFirstSubmitQcDate": "2015-01-22",
+   "whyStopped": "We aimed for 40, but slow enrollment and limited funds led us to terminate the study before completing full enrollment"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "eventGroups": [
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 16,
+     "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+     "id": "EG000",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 16,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 16,
+     "title": "Meditation Group Therapy"
+    },
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 10,
+     "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+     "id": "EG001",
+     "otherNumAffected": 0,
+     "otherNumAtRisk": 10,
+     "seriousNumAffected": 0,
+     "seriousNumAtRisk": 10,
+     "title": "Wait-List Controls"
+    }
+   ],
+   "frequencyThreshold": "0",
+   "timeFrame": "Participants were followed for adverse events over an 8 week period."
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "16"
+      },
+      {
+       "groupId": "BG001",
+       "value": "10"
+      },
+      {
+       "groupId": "BG002",
+       "value": "26"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+     "id": "BG000",
+     "title": "Meditation Group Therapy"
+    },
+    {
+     "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+     "id": "BG001",
+     "title": "Wait-List Controls"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG002",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "spread": "13.0",
+           "value": "48.5"
+          },
+          {
+           "groupId": "BG001",
+           "spread": "14.5",
+           "value": "62.6"
+          },
+          {
+           "groupId": "BG002",
+           "spread": "14.9",
+           "value": "53.4"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "dispersionType": "STANDARD_DEVIATION",
+     "paramType": "MEAN",
+     "title": "Age, Continuous",
+     "unitOfMeasure": "years"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "9"
+          },
+          {
+           "groupId": "BG001",
+           "value": "6"
+          },
+          {
+           "groupId": "BG002",
+           "value": "15"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "7"
+          },
+          {
+           "groupId": "BG001",
+           "value": "4"
+          },
+          {
+           "groupId": "BG002",
+           "value": "11"
+          }
+         ],
+         "title": "Male"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "1"
+          }
+         ],
+         "title": "Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "13"
+          },
+          {
+           "groupId": "BG001",
+           "value": "8"
+          },
+          {
+           "groupId": "BG002",
+           "value": "21"
+          }
+         ],
+         "title": "Not Hispanic or Latino"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "2"
+          },
+          {
+           "groupId": "BG001",
+           "value": "2"
+          },
+          {
+           "groupId": "BG002",
+           "value": "4"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Ethnicity (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "16"
+          },
+          {
+           "groupId": "BG001",
+           "value": "10"
+          },
+          {
+           "groupId": "BG002",
+           "value": "26"
+          }
+         ]
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "NUMBER",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "participants"
+    }
+   ]
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": true
+   },
+   "pointOfContact": {
+    "email": "brian.fallon@nyspi.columbia.edu",
+    "organization": "New York State Psychiatric Institute",
+    "phone": "6467748052",
+    "title": "Brian Fallon, MD"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "6.46",
+           "value": "63.74"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "9.44",
+           "value": "57.15"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Self-reported assessment of fatigue as measured by the 7 item PROMIS Fatigue Scale. The raw score range is 7-35. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate greater fatigue",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at week 4 and 8; week 8 value is reported (primary endpoint). 6 month assessment not conducted.",
+     "title": "Fatigue (Self-reported Level of Fatigue as Measured by the PROMIS Fatigue Scale)",
+     "type": "PRIMARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "11.68",
+           "value": "61.08"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "8.28",
+           "value": "52.9"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Self-reported assessment of pain interference as measured by the 6-item PROMIS Pain Interference Scale. The raw score range is 6-30. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate greater pain interference.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at weeks 4 and 8; week 8 data reported (primary endpoint). 6 month assessment not conducted.",
+     "title": "Pain Interference (PROMIS Pain Interference Scale)",
+     "type": "PRIMARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "1.3",
+           "value": "2.58"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "0.74",
+           "value": "2.62"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Self-reported assessment of satisfaction with global health as measured by the 1st item ( a 5 point scale, range 1-5) on the PROMIS Global Heath Scale where higher scores indicate greater satisfaction with health.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at week 4 and 8; week 8 is reported (primary endpoint). 6 month assessment not conducted.",
+     "title": "Global Health (Self-reported Levels of Satisfaction With Global Health)",
+     "type": "PRIMARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "8.56",
+           "value": "37.41"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "4.63",
+           "value": "41.26"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Self-reported assessment of physical functioning as measured by the PROMIS Physical Functioning 8 item Scale. Raw score range 8-40. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate better physical functioning.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at weeks 4 and 8; week 8 data reported (primary endpoint). Month 6 assessment not conducted.",
+     "title": "Physical Functioning (as Measured by the PROMIS Physical Functioning Scale)",
+     "type": "SECONDARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "26.48",
+           "value": "54.9"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "16.32",
+           "value": "29.5"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Self-reported assessment of symptom burden as measured by the 30 item multisystem Global Symptom Questionnaire. Range is 0-120 where higher scores indicate greater symptom burden",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at 4 and 8 weeks; 8 week values are reported (primary endpoint). Month 6 assessment not conducted.",
+     "title": "General Symptom Questionnaire-30 (Self-reported Symptom Burden)",
+     "type": "SECONDARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "10.72",
+           "value": "16"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "8.19",
+           "value": "11"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Self reported mood as measured by the 21 item Beck Depression Inventory. Range is 0-63 where higher scores indicate greater depression.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at weeks 4 and 8; 8 week data is reported (primary endpoint). Month 6 assessment not conducted.",
+     "title": "Beck Depression Inventory",
+     "type": "SECONDARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "6.85",
+           "value": "38.75"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "5.86",
+           "value": "46.56"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Assesses satisfaction with social functioning. 8 item scale. Raw score range i 8-40). The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. HIgher scores indicate greater satisfaction with social functioning.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed at 4 and 8 weeks; 8 week values are reported (primary endpoint). 6 month assessment was not conducted. .",
+     "title": "PROMIS Social Satisfaction",
+     "type": "SECONDARY",
+     "unitOfMeasure": "score on a scale"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "7.77",
+           "value": "31.66"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "4.4",
+           "value": "37.6"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "12"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "This self-report NeuroQoL measure assesses general concerns about cognition. This is an 8 item scale, with raw scores ranging from 8 to 40. The raw score is converted to a T-score with a mean of 50 and a standard deviation of 10; the results reported here are the T-scores. Higher scores mean fewer cognitive concerns.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+       "id": "OG000",
+       "title": "Meditation Group Therapy"
+      },
+      {
+       "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+       "id": "OG001",
+       "title": "Wait-List Controls"
+      }
+     ],
+     "paramType": "MEAN",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Assessed and 4 and 8 weeks; the 8 week results are reported (primary outcome timepoint). The 6 month assessment was not conducted.",
+     "title": "Applied Cognition General Concerns Short-form",
+     "type": "SECONDARY",
+     "unitOfMeasure": "score on a scale"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.\n\nKundalini Yoga: Kundalini Yoga incorporates mindfulness practice with a triad of stretching, breathing, and meditation. The three components of treatment consist of muscular relaxation/stretching exercises, a meditation period characterized by a directed breathing exercise, and then a guided meditation.",
+     "id": "FG000",
+     "title": "Meditation Group Therapy"
+    },
+    {
+     "description": "The wait-list group will not take part in study treatment (daily meditation or stretching) during the study wait of 8 weeks in order for us to compare change related to the study intervention to change associated with no active treatment ( treatment-as-usual). (After completing 8 weeks of no study treatment as part of the wait-list group, these patients will be offered the opportunity to receive 8 weeks of treatment.)",
+     "id": "FG001",
+     "title": "Wait-List Controls"
+    }
+   ],
+   "periods": [
+    {
+     "dropWithdraws": [
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "1"
+        }
+       ],
+       "type": "Protocol Violation"
+      },
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "1"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "0"
+        }
+       ],
+       "type": "Subject started another treatment after wk 6"
+      },
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "2"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "1"
+        }
+       ],
+       "type": "Participants completed the treatment but the week 8 data not available."
+      }
+     ],
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "16"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "10"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "12"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "8"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "4"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "2"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ]
+  }
+ }
+}

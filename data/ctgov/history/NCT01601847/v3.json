@@ -1,0 +1,300 @@
+{
+ "studyVersion": 3,
+ "study": {
+  "protocolSection": {
+   "identificationModule": {
+    "nctId": "NCT01601847",
+    "orgStudyIdInfo": {
+     "id": "R01HL109293",
+     "type": "NIH",
+     "link": "https:&#x2F;&#x2F;reporter.nih.gov&#x2F;quickSearch&#x2F;R01HL109293"
+    },
+    "organization": {
+     "fullName": "Case Western Reserve University",
+     "class": "OTHER"
+    },
+    "briefTitle": "Wheezing in Black Preterm Infants: Impact of Vitamin D Supplementation Strategy",
+    "officialTitle": "Wheezing in Black Preterm Infants: Impact of Vitamin D Supplementation Strategy",
+    "acronym": "D-Wheeze"
+   },
+   "statusModule": {
+    "statusVerifiedDate": "2013-10",
+    "overallStatus": "RECRUITING",
+    "expandedAccessInfo": {
+     "hasExpandedAccess": false
+    },
+    "studyFirstSubmitDate": "2012-05-16",
+    "studyFirstSubmitQcDate": "2012-05-17",
+    "studyFirstPostDateStruct": {
+     "date": "2012-05-18",
+     "type": "ESTIMATED"
+    },
+    "lastUpdateSubmitDate": "2013-10-08",
+    "lastUpdatePostDateStruct": {
+     "date": "2013-10-09",
+     "type": "ESTIMATED"
+    },
+    "startDateStruct": {
+     "date": "2013-01"
+    },
+    "primaryCompletionDateStruct": {
+     "date": "2017-12",
+     "type": "ESTIMATED"
+    }
+   },
+   "sponsorCollaboratorsModule": {
+    "responsibleParty": {
+     "type": "PRINCIPAL_INVESTIGATOR",
+     "investigatorFullName": "Anna Maria Hibbs",
+     "investigatorTitle": "Assistant Professor of Pediatrics",
+     "investigatorAffiliation": "Case Western Reserve University"
+    },
+    "leadSponsor": {
+     "name": "Case Western Reserve University",
+     "class": "OTHER"
+    },
+    "collaborators": [
+     {
+      "name": "National Heart, Lung, and Blood Institute (NHLBI)",
+      "class": "NIH"
+     },
+     {
+      "name": "Office of Dietary Supplements (ODS)",
+      "class": "NIH"
+     }
+    ]
+   },
+   "oversightModule": {
+    "oversightHasDmc": true
+   },
+   "descriptionModule": {
+    "briefSummary": "The goal of this study is to identify a vitamin D supplementation strategy that best promotes the lung, immune, and overall health of black infants born preterm (30-36 weeks gestational age).\nThis is a high risk population that seems to have unique vitamin D needs, and inappropriate supplementation may promote wheezing or allergy.\nThe results of this study will help form nutritional recommendations for the approximately 100,000 black infants born at 30-36 weeks gestational age in the U.S. every year.",
+    "detailedDescription": "Black infants face the highest rates of prematurity in the U.S. (18%), have high rates of prematurity-associated wheezing illnesses, and tend to have lower vitamin D levels.\nThe goal of this [comparative effectiveness] study is to identify a vit.\nD supplementation strategy that minimizes recurrent wheezing in infancy.\nLong recognized as important for bone health, a growing body of evidence suggests that vit.\nD may play a role in the regulation and development of many organ systems.\nThe D pathway regulates lung inflammation and impacts morphogenesis, structure, and cell growth and survival in bronchial smooth muscle.\nVit.\nD exposure has the potential to skew cytokine expression from a Th1 (less allergic) to a Th2 (more allergic) phenotype.\nDue to their developmental immaturity, preterm infants may be particularly vulnerable to any positive or negative effects of vit.\nD supplementation on the lung, airway, and immune system.\nOur preliminary data, supported by the literature, suggests that overly aggressive vit.\nD supplementation may inadvertently increase wheezing in infancy in black, but not white, preterm infants; however, vit.\nD deficiency could theoretically also increase wheezing via vulnerability to respiratory pathogens.\nThe proposed study is a randomized clinical trial comparing the effect of two different enteral vitamin D supplementation strategies on recurrent wheezing in infancy in 300 black infants born preterm at 28 0&#x2F;7-36 6&#x2F;7 wks gestational age, a population for whom neither vit.\nD requirements nor optimal vit.\nD serum levels have been established.\nThe investigators will test two strategies: (I) sustained supplementation until 6 mo. of age adjusted for prematurity, and (II) cessation of supplementation when a minimum dietary intake of 200 IU&#x2F;day is reached.\nThe specific aims are to characterize the effect of each strategy on (aim 1) recurrent wheezing and (aim 2) allergic sensitization and atopy.\nThe investigators will (aim 3) explore the relationship between vit.\nD serum levels and recurrent wheezing.\nThe investigators hypothesize that strategy II will be more effective in promoting pulmonary health by minimizing recurrent wheezing, allergic sensitization, and overall healthcare utilization, and will be sufficient to prevent clinical vit.\nD deficiency.\nThe investigators also hypothesize that optimal vit.\nD serum levels will be lower than the norms for other populations."
+   },
+   "conditionsModule": {
+    "conditions": [
+     "Wheezing",
+     "Allergy"
+    ]
+   },
+   "designModule": {
+    "studyType": "INTERVENTIONAL",
+    "phases": [
+     "PHASE4"
+    ],
+    "designInfo": {
+     "allocation": "RANDOMIZED",
+     "interventionModel": "PARALLEL",
+     "primaryPurpose": "PREVENTION",
+     "maskingInfo": {
+      "masking": "QUADRUPLE",
+      "whoMasked": [
+       "PARTICIPANT",
+       "CARE_PROVIDER",
+       "INVESTIGATOR",
+       "OUTCOMES_ASSESSOR"
+      ]
+     }
+    },
+    "enrollmentInfo": {
+     "count": 300,
+     "type": "ESTIMATED"
+    }
+   },
+   "armsInterventionsModule": {
+    "armGroups": [
+     {
+      "label": "Sustained",
+      "type": "ACTIVE_COMPARATOR",
+      "description": "Infants will remain on 400 IU&#x2F;day of cholecalciferol until 6 months of age adjusted for prematurity, regardless of dietary intake",
+      "interventionNames": [
+       "Drug: Cholecalciferol"
+      ]
+     },
+     {
+      "label": "Diet-Limited",
+      "type": "PLACEBO_COMPARATOR",
+      "description": "Infants will receive placebo once their dietary intake of vitamin D has exceeded 200 IU&#x2F;day",
+      "interventionNames": [
+       "Dietary Supplement: Cholecalciferol"
+      ]
+     }
+    ],
+    "interventions": [
+     {
+      "type": "DIETARY_SUPPLEMENT",
+      "name": "Cholecalciferol",
+      "description": "Once the dietary intake of vitamin D has exceeded 200 IU&#x2F;Day, the infants will receive placebo until they are 6 months of age adjusted for prematurity",
+      "armGroupLabels": [
+       "Diet-Limited"
+      ]
+     },
+     {
+      "type": "DRUG",
+      "name": "Cholecalciferol",
+      "description": "Infants will receive cholecalciferol 400 IU&#x2F;day PO until they are 6 months of age adjusted for prematurity",
+      "armGroupLabels": [
+       "Sustained"
+      ],
+      "otherNames": [
+       "D-Vi-Sol",
+       "Vitamin D"
+      ]
+     }
+    ]
+   },
+   "outcomesModule": {
+    "primaryOutcomes": [
+     {
+      "measure": "recurrent wheezing",
+      "timeFrame": "up to 12 months adjusted age"
+     }
+    ],
+    "secondaryOutcomes": [
+     {
+      "measure": "Allergic Sensitization",
+      "description": "Measured using the Phadiatop Infant assay",
+      "timeFrame": "Measured at the 12 month adjusted age visit"
+     },
+     {
+      "measure": "Bone Density",
+      "description": "Measured by bone speed of sound (ultrasound)",
+      "timeFrame": "Measured at the 12 month adjusted age visit"
+     }
+    ]
+   },
+   "eligibilityModule": {
+    "eligibilityCriteria": "<p>Inclusion criteria:</p><ol><li>28 0&#x2F;7-36 6&#x2F;7 weeks gestational age (GA) at birth;</li><li>family identifies the child as black or African American;</li><li>&lt; 28 days of supplemental oxygen (subsequent oxygen therapy for &lt; 72 hrs for a brief subsequent illness or surgery will be allowed);</li><li>admitted to the University Hospitals or Metro Health NICU, special care nursery, transitional care nursery, or well-baby nursery as a neonate; and</li><li>&lt; 40 weeks corrected GA at enrollment.</li></ol><p>Exclusion criteria:</p><ol><li>BPD (&gt; 28 days of supplemental oxygen);</li><li>pre-existing diagnosis of moderate to severe osteopenia of prematurity and&#x2F;or alkaline phosphatase &gt; 700;</li><li>history of fracture;</li><li>gastrointestinal surgery, including for NEC;</li><li>known gastrointestinal malabsorption;</li><li>major congenital anomaly;</li><li>congenital pulmonary or airway disorder (e.g., cystic fibrosis, tracheomalacia, swallowing disorder, bronchopulmonary sequestration);</li><li>documented wheezing or stridor prior to enrollment;</li><li>previous vit.\nD supplementation with &gt; 400 IU&#x2F;day;</li><li>family plans to move more than 60 miles from CWRU;</li><li>baseline hypo- or hypercalcemia, hypo- or hyperphosphatemia; and</li><li>baseline 25(OH) D level &lt; 15 ng&#x2F;ml.</li></ol>",
+    "healthyVolunteers": false,
+    "sex": "ALL",
+    "maximumAge": "1 Year",
+    "stdAges": [
+     "CHILD"
+    ]
+   },
+   "contactsLocationsModule": {
+    "centralContacts": [
+     {
+      "name": "Anna Maria Hibbs, MD, MSCE",
+      "role": "CONTACT",
+      "phone": "216-844-3387",
+      "email": "annamaria.hibbs@cwru.edu"
+     },
+     {
+      "name": "Arlene Zadell, RN",
+      "role": "CONTACT",
+      "phone": "216-844-3387",
+      "email": "arlene.zadell@uhhospitals.org"
+     }
+    ],
+    "overallOfficials": [
+     {
+      "name": "Anna Maria Hibbs, MD, MSCE",
+      "affiliation": "Case Western Reserve University",
+      "role": "PRINCIPAL_INVESTIGATOR"
+     }
+    ],
+    "locations": [
+     {
+      "facility": "Case Western Reserve University",
+      "city": "Cleveland",
+      "state": "Ohio",
+      "zip": "44023",
+      "country": "United States",
+      "contacts": [
+       {
+        "name": "Anna Maria Hibbs, MD, MSCE",
+        "role": "CONTACT",
+        "phone": "216-844-3387"
+       }
+      ],
+      "geoPoint": {
+       "lat": 41.4995,
+       "lon": -81.69541
+      },
+      "status": "RECRUITING"
+     },
+     {
+      "facility": "University Hospitals",
+      "city": "Cleveland",
+      "state": "Ohio",
+      "zip": "44023",
+      "country": "United States",
+      "contacts": [
+       {
+        "name": "Anna Maria Hibbs, MD, MSCE",
+        "role": "CONTACT",
+        "phone": "216-844-3387"
+       }
+      ],
+      "geoPoint": {
+       "lat": 41.4995,
+       "lon": -81.69541
+      },
+      "status": "RECRUITING"
+     },
+     {
+      "facility": "MetroHealth Medical Center",
+      "city": "Cleveland",
+      "state": "Ohio",
+      "zip": "44109",
+      "country": "United States",
+      "geoPoint": {
+       "lat": 41.4995,
+       "lon": -81.69541
+      },
+      "status": "SUSPENDED"
+     },
+     {
+      "facility": "Medical University of South Carolina",
+      "status": "RECRUITING",
+      "city": "Charleston",
+      "state": "South Carolina",
+      "zip": "29425",
+      "country": "United States",
+      "contacts": [
+       {
+        "name": "Carol Wagner, MD",
+        "role": "CONTACT",
+        "email": "wagnercl@musc.edu"
+       },
+       {
+        "name": "Carol Wagner, MD",
+        "role": "PRINCIPAL_INVESTIGATOR"
+       }
+      ],
+      "geoPoint": {
+       "lat": 32.77632,
+       "lon": -79.93275
+      }
+     }
+    ]
+   },
+   "referencesModule": {
+    "references": [
+     {
+      "pmid": "35927485",
+      "type": "DERIVED",
+      "citation": "Benson AC, Chen Z, Minich NM, Tatsuoka C, Furman L, Ross K, Hibbs AM. Human milk feeding and wheeze in Black infants born preterm. J Perinatol. 2022 Nov;42(11):1480-1484. doi: 10.1038&#x2F;s41372-022-01471-w. Epub 2022 Aug 4."
+     },
+     {
+      "pmid": "33305842",
+      "type": "DERIVED",
+      "citation": "Huey SL, Acharya N, Silver A, Sheni R, Yu EA, Pena-Rosas JP, Mehta S. Effects of oral vitamin D supplementation on linear growth and other health outcomes among children under five years of age. Cochrane Database Syst Rev. 2020 Dec 8;12(12):CD012875. doi: 10.1002&#x2F;14651858.CD012875.pub2."
+     },
+     {
+      "pmid": "32694857",
+      "type": "DERIVED",
+      "citation": "Ledingham L, Tatsuoka C, Minich N, Ross KR, Kerns LA, Wagner CL, Fuloria M, Groh-Wargo S, Zimmerman T, Hibbs AM. Burden of prematurity-associated recurrent wheezing: caregiver missed work in the D-Wheeze trial. J Perinatol. 2021 Jan;41(1):69-76. doi: 10.1038&#x2F;s41372-020-0729-7. Epub 2020 Jul 21."
+     },
+     {
+      "pmid": "29800180",
+      "type": "DERIVED",
+      "citation": "Hibbs AM, Ross K, Kerns LA, Wagner C, Fuloria M, Groh-Wargo S, Zimmerman T, Minich N, Tatsuoka C. Effect of Vitamin D Supplementation on Recurrent Wheezing in Black Infants Who Were Born Preterm: The D-Wheeze Randomized Clinical Trial. JAMA. 2018 May 22;319(20):2086-2094. doi: 10.1001&#x2F;jama.2018.5729."
+     }
+    ]
+   }
+  },
+  "hasResults": false
+ }
+}

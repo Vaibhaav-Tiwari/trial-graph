@@ -1,0 +1,400 @@
+{
+ "studyVersion": 3,
+ "study": {
+  "protocolSection": {
+   "identificationModule": {
+    "nctId": "NCT06127823",
+    "orgStudyIdInfo": {
+     "id": "H-23055674"
+    },
+    "organization": {
+     "fullName": "Steno Diabetes Center Copenhagen",
+     "class": "OTHER"
+    },
+    "briefTitle": "Effect of Intensive Nutrition Training, Education, and Support in Gestational Diabetes - The INTENSE-GDM TRIAL",
+    "officialTitle": "Effect of Intensive Nutrition Training, Education, and Support Versus Standard Care in Reducing the Need for Insulin Therapy in Gestational Diabetes (INTENSE-GDM): A Randomised Controlled Trial"
+   },
+   "statusModule": {
+    "statusVerifiedDate": "2024-05",
+    "overallStatus": "RECRUITING",
+    "expandedAccessInfo": {
+     "hasExpandedAccess": false
+    },
+    "startDateStruct": {
+     "date": "2024-01-03",
+     "type": "ACTUAL"
+    },
+    "primaryCompletionDateStruct": {
+     "date": "2025-12-31",
+     "type": "ESTIMATED"
+    },
+    "completionDateStruct": {
+     "date": "2025-12-31",
+     "type": "ESTIMATED"
+    },
+    "studyFirstSubmitDate": "2023-10-30",
+    "studyFirstSubmitQcDate": "2023-11-08",
+    "studyFirstPostDateStruct": {
+     "date": "2023-11-13",
+     "type": "ACTUAL"
+    },
+    "lastUpdateSubmitDate": "2024-05-30",
+    "lastUpdatePostDateStruct": {
+     "date": "2024-06-03",
+     "type": "ACTUAL"
+    }
+   },
+   "sponsorCollaboratorsModule": {
+    "responsibleParty": {
+     "type": "PRINCIPAL_INVESTIGATOR",
+     "investigatorFullName": "Bettina Ewers",
+     "investigatorTitle": "Head of Nutrition",
+     "investigatorAffiliation": "Steno Diabetes Center Copenhagen"
+    },
+    "leadSponsor": {
+     "name": "Steno Diabetes Center Copenhagen",
+     "class": "OTHER"
+    },
+    "collaborators": [
+     {
+      "name": "Herlev Hospital",
+      "class": "OTHER"
+     },
+     {
+      "name": "Copenhagen University Hospital, Rigshospitalet",
+      "class": "OTHER"
+     }
+    ]
+   },
+   "oversightModule": {
+    "oversightHasDmc": false,
+    "isFdaRegulatedDrug": false,
+    "isFdaRegulatedDevice": false
+   },
+   "descriptionModule": {
+    "briefSummary": "The treatment of gestational diabetes (GDM) primarily revolves around consuming an optimal diet that does not cause blood glucose levels to become excessively high and provides an adequate supply of micro- and macronutrients without resulting in excessive weight gain during pregnancy.\nIn some cases, it may become necessary to supplement with insulin during pregnancy.\nHowever, insulin treatment is associated with personal, health-related, and healthcare cost-related implications.\nThe rationale for this study is the lack of knowledge regarding whether the extent of support and guidance from a dietitian during pregnancy has an impact on the treatment outcomes for both the mother and the child in cases of GDM.\nThe overall objective is to investigate differences in clinical, cost-related, and patient-reported outcomes between women with GDM randomised to either intensive dietary therapy or standard dietary care (control).\nThe primary endpoint is the effect of intensive dietary therapy on the likelihood of remaining treated with diet only vs. needing insulin therapy.\nThe study design is a randomised controlled parallel group open-label effectiveness trial including 214 women with GDM.",
+    "detailedDescription": "<p>Gestational diabetes (GDM) is defined as glucose intolerance with onset or first recognition during pregnancy.\nThe disease is characterized by hyperglycaemia and a marked insulin resistance secondary to placental hormonal release.\nRisk factors for developing GDM in pregnancy include obesity, excessive gestational weight gain, previous GDM, glucosuria, family history of diabetes, ethnicity, and hypertension.\nHyperglycaemia is associated with serious short- and long-term complications for mother and child including delivering large-for-gestational-age (LGA) babies, macrosomia, preterm birth, caesarean section, preeclampsia, birth injury, respiratory distress syndrome, neonatal hypoglycaemia, jaundice, and increased admission to neonatal intensive care unit (NICU).\nFirst-line treatment in GDM after diagnosis is dietary therapy including a systematic and detailed dietary assessment to identify relevant areas for adjusting the diet and overall lifestyle.\nThe overall goals with dietary therapy are 1) To provide adequate calories and micro- and macronutrients to meet the needs of pregnancy consistent with maintaining normoglycaemia, 1) To improve glycaemic control; and 3) To secure appropriate gestational weight gain and avoid excessive weekly gestational weight gain.\nCurrently, no evidence exists for specific recommendations concerning the optimal frequency, intensity, or duration of visits with a dietitian for improving maternal, foetal, or neonatal outcomes.\nNational clinical guidelines for treatment of GDM recommends up to three visits with a dietitian depending on the time of diagnosis.\nHowever, in the latest national clinical guidelines under review this has been changed to only one visit.</p><p>In most cases dietary improvements are sufficient to achieve glycaemic goals but around one third of all women with GDM will need insulin therapy at some point during pregnancy.\nDecision about additional insulin therapy is based on a combination of ultrasound findings and dietary glycemic control as indicated by the blood glucose protocol as assessed by an obstetrician.\nInsulin therapy can improve glycaemic control and has been shown to be effective in reducing the rate of macrosomia in GDM.\nBut use of insulin during pregnancy is also associated with several clinical implications, increased hospital and medical costs as well as higher costs in relation to delivery, and neonatal care, and personal burden affecting women with GDM.</p><p>In summary, the most optimal way to deliver dietary therapy to women with GDM is not known.\nThe possibility that intensive dietary therapy may reduce the need for initiating insulin treatment without increasing hospital service costs for these women in comparison with women receiving standard dietary care needs to be explored.</p><p>The overall objective is to investigate the effectiveness and hospital service costs of implementing an intervention with intensive dietary counselling and support during pregnancy in women with GDM.</p><p>The INTENSE-GDM trial is a randomised controlled parallel group open-label effectiveness trial including 214 women with GDM.\nParticipants will attend one consultation with a dietitian in the standard care group and up to 5 consultations (including 2 mandatory follow-up visits and 2 optional follow-up visits) with a dietitian in the intensive dietary counselling group.\nBoth groups will receive one end-of-intervention telephone call.</p><p>The primary endpoint is the percentage of women with GDM treated with insulin therapy in the intervention group and the control group at delivery.\nSecondary endpoints include maternal endpoints (changes in body weight from referral to delivery, changes in glycaeted hemoglobin A1c from referral to delivery, time to insulin treatment onset, mean prescribed initial and maximal insulin dose, neonatal endpoints (percentage of LGA, small for gestational age, macrosomia new-borns respectively, percentage of new-borns with neonatal hypoglycaemia and percentage of new-borns admitted to NICU).\nDescriptive&#x2F;exploratory endpoints include changes in maternal endpoints (percentage of cases of preeclampsia, preterm births, cases of acute and planned caesarean sections), neonatal endpoints (percentage of cases of neonatal jaundice, questionnaires (diabetes diet-related quality of life, well-being, perceived autonomy support and competence in diet and diabetes, treatment satisfaction and physical activity during pregnancy).\nHospital costs will be analysed for the two study groups (intensive dietary therapy vs. standard care) including costs from referral with GDM to discharge after delivery divided into the categories 1) outpatient contacts and costs related to the treatment of GDM, 2) delivery costs, 3) inpatient costs after delivery for mother and offspring separately, including NICU costs and 4) total net costs.\nAdditionally, adherence to intervention (number of no shows for planned visits), number and types of visits (face-to-face, video and telephone), changes in dietary intake and adverse events will be recorded.</p>"
+   },
+   "conditionsModule": {
+    "conditions": [
+     "GDM",
+     "Gestational Diabetes",
+     "Nutritional and Metabolic Diseases",
+     "Nutrition Therapy",
+     "Medical Nutrition Therapy"
+    ],
+    "keywords": [
+     "GDM",
+     "Nutrition care",
+     "Dietary management",
+     "Insulin use",
+     "Hospital costs"
+    ]
+   },
+   "designModule": {
+    "studyType": "INTERVENTIONAL",
+    "phases": [
+     "NA"
+    ],
+    "designInfo": {
+     "allocation": "RANDOMIZED",
+     "interventionModel": "PARALLEL",
+     "interventionModelDescription": "The INTENSE-GDM trial is a randomised controlled parallel group open-label effectiveness trial.\nParticipants will be randomised to either an intensive dietary counselling group or a usual dietary care group (control group) in a 1:1 ratio.",
+     "primaryPurpose": "TREATMENT",
+     "maskingInfo": {
+      "masking": "NONE",
+      "maskingDescription": "The randomisation list will be made by a researcher&#x2F;statistician not involved in the trial, who will be the only person to access the randomisation list during the trial."
+     }
+    },
+    "enrollmentInfo": {
+     "count": 214,
+     "type": "ESTIMATED"
+    }
+   },
+   "armsInterventionsModule": {
+    "armGroups": [
+     {
+      "label": "Intensive dietary care group",
+      "type": "EXPERIMENTAL",
+      "description": "Women randomised to the intensive dietary intervention group will receive one initial dietary counselling consultation (60 min), and two mandatory follow-up consultations (2 x 30 min) with a dietitian.\nIn addition, participants in this group will be offered 1-2 follow-up consultations (1-2 x 15-30 min) if needed.",
+      "interventionNames": [
+       "Behavioral: Dietary treatment"
+      ]
+     },
+     {
+      "label": "Standard dietary care group",
+      "type": "ACTIVE_COMPARATOR",
+      "description": "Women randomised to the standard dietary care group will receive one dietary counselling consultation (60 min) according to the initial dietary counselling described without any follow-up consultations with a dietitian.\nParticipants are encouraged to follow their dietary plan until delivery.",
+      "interventionNames": [
+       "Behavioral: Dietary treatment"
+      ]
+     }
+    ],
+    "interventions": [
+     {
+      "type": "BEHAVIORAL",
+      "name": "Dietary treatment",
+      "description": "Dietary counselling",
+      "armGroupLabels": [
+       "Intensive dietary care group",
+       "Standard dietary care group"
+      ]
+     }
+    ]
+   },
+   "outcomesModule": {
+    "primaryOutcomes": [
+     {
+      "measure": "Percentage of insulin-treated",
+      "description": "Percentage of women with GDM treated with insulin therapy in the two study groups",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     }
+    ],
+    "secondaryOutcomes": [
+     {
+      "measure": "Maternal body weight",
+      "description": "Changes in body weight, kg",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Maternal glycaemic control",
+      "description": "Changes in maternal HbA1c, mmol&#x2F;mol",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Onset of insulin treatment",
+      "description": "Time to insulin treatment onset, days",
+      "timeFrame": "From date of randomisation until date of first insulin prescription, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Prescribed insulin",
+      "description": "Mean prescribed initial and maximal insulin dose, units&#x2F;kg body weight",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Large for gestational age (LGA)",
+      "description": "LGA new-borns, %",
+      "timeFrame": "At delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Small for gestational age (SGA)",
+      "description": "SGA new-borns, %",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Macrosomia (birth weight &gt;4,500 g)",
+      "description": "Newborns with macrosomia, %",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Neonatal hypoglycaemia",
+      "description": "New-borns with neonatal hypoglycaemia, %",
+      "timeFrame": "From date of randomisation until data of discharge after child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Admission to neonatal intensive care unit (NICU)",
+      "description": "New-borns admitted to NICU, %",
+      "timeFrame": "From date of randomisation until data of discharge after child delivery, assessed from study completion up to 24 weeks"
+     }
+    ],
+    "otherOutcomes": [
+     {
+      "measure": "Neonatal jaundice",
+      "description": "Newborns with neonatal jaundice, n (%)",
+      "timeFrame": "From date of randomisation until data of discharge after child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Planned caesarean sections",
+      "description": "Cases of planned caesarean sections, n (%)",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Acute caesarean sections",
+      "description": "Cases of acute caesarean sections, n (%)",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Preterm births",
+      "description": "Cases of preterm births, n (%)",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Preeclampsia",
+      "description": "Cases of preeclampsia, n (%)",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Diabetes Diet-related Quality of Life (DDQOL)",
+      "description": "Changes in DDQOL, total score",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Well-being (WHO-5)",
+      "description": "Changes in WHO-5, total score",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Health Care Climate Questionnaire (HCCQ)",
+      "description": "Changes in HCCQ, total score",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Perceived Competence in Diabetes Scale (PCDS)",
+      "description": "Changes in PCDS, total score",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Pregnancy Physical Activity Questionnaire (PPAQ)",
+      "description": "Changes in PPQA, total score",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Treatment satisfaction",
+      "description": "Treatment satisfaction, categorical distribution of answers",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Adherence to intervention",
+      "description": "No shows for planned visits, n (%)",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Type of visits to the dietitian",
+      "description": "Face-to-face, video and telephone, n (%)",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Changes in dietary intake with focus on carbohydrate intakes (total intake and meals)",
+      "description": "Based on an interview",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Adverse events",
+      "description": "Type of adverse events described",
+      "timeFrame": "From date of randomisation until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Outpatient contacts",
+      "description": "Number and type of contacts at hospital related to pregnancy and diabetes treatment, n (%)",
+      "timeFrame": "From date of randomisation until date of discharge after child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Outpatient costs related to the treatment of GDM from referal until",
+      "description": "Diagnosis-related rates, DKK",
+      "timeFrame": "From date of randomisation until date of discharge after child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Delivery costs",
+      "description": "Diagnosis-related delivery costs, DKK",
+      "timeFrame": "From date of labour until date of child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Inpatient costs after delivery for the mother",
+      "description": "Impatient costs after delivery related to admission to a neonatal intensive care unit, DKK",
+      "timeFrame": "From data of child delivery until date of discharge after child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Inpatient costs after delivery for the offspring",
+      "description": "Inpatient costs after delivery related to admission to a neonatal intensive care unit, DKK",
+      "timeFrame": "From data of child delivery until date of discharge after child delivery, assessed from study completion up to 24 weeks"
+     },
+     {
+      "measure": "Total net costs",
+      "description": "Total costs including GDM- and pregnancy-related hospital cost and medical costs, DKK",
+      "timeFrame": "From date of randomisation until date of discharge after child delivery, assessed from study completion up to 24 weeks"
+     }
+    ]
+   },
+   "eligibilityModule": {
+    "eligibilityCriteria": "<p>Inclusion Criteria:</p><ul><li>Newly diagnosed women with GDM referred to Department of Obstetrics Herlev Hospital</li><li>Women diagnosed with GDM based on 2-hour OGTT plasma glucose value \u2265 9.0 mmol&#x2F;l</li><li>Women diagnosed with GDM based on at least 2 plasma glucose measurements above targets (either pre-prandial \u22656.0 mmol&#x2F;l, or 2-hours postprandial \u22658.0 mmol&#x2F;l)</li><li>GA at GDM diagnosis \u2264 34</li><li>Women with an estimated probability of \u226520% for initiating insulin treatment during pregnancy.\nThe estimated probability is based on a logistic regression model developed at SDCC and includes the following variables: prepregnancy BMI, GA at GDM diagnosis, and HbA1c at GDM diagnosis.\nIn cases where HbA1c has not been measured during the initial visit with the dietitian (screening visit), prepregnancy BMI, GA at the time of diagnosis and 2H OGTT will be used to estimate the probability of initiating insulin therapy.</li><li>Provided voluntary written informed parental consent in Danish or English or after translation by an interpreter for non-Danish and non-English speaking parents</li></ul><p>Exclusion Criteria:</p><ul><li>Bariatric surgery</li><li>Other intercurrent illness (e.g., cancer, ulcerative colitis) as judged by medical experts</li><li>Uncontrolled medical issues, as judged by medical experts</li><li>Concomitant participation in other clinical trials that could interfere with the INTENSE- GDM Trial as evaluated by the principle investigator</li><li>Unable to understand the informed consent&#x2F;procedures regardless of spoked language</li></ul>",
+    "healthyVolunteers": false,
+    "sex": "FEMALE",
+    "genderBased": true,
+    "genderDescription": "Only biological gender",
+    "stdAges": [
+     "CHILD",
+     "ADULT",
+     "OLDER_ADULT"
+    ]
+   },
+   "contactsLocationsModule": {
+    "centralContacts": [
+     {
+      "name": "Bettina Ewers, PhD",
+      "role": "CONTACT",
+      "phone": "+4530912997",
+      "email": "bettina.ewers@regionh.dk"
+     },
+     {
+      "name": "Marianne J Hanse, RD",
+      "role": "CONTACT",
+      "phone": "+4523819338",
+      "email": "marianne.juhl.hansen@regionh.dk"
+     }
+    ],
+    "overallOfficials": [
+     {
+      "name": "Bettina Ewers, PhD",
+      "affiliation": "Steno Diabetes Center Copenhagen",
+      "role": "PRINCIPAL_INVESTIGATOR"
+     }
+    ],
+    "locations": [
+     {
+      "facility": "Steno Diabetes Center Copenhagen",
+      "city": "Herlev",
+      "zip": "DK-2730",
+      "country": "Denmark",
+      "contacts": [
+       {
+        "name": "Bettina Ewers, PhD",
+        "role": "CONTACT",
+        "phone": "+45 30912997",
+        "email": "bettina.ewers@regionh.dk"
+       },
+       {
+        "name": "Bettina Ewers, PhD",
+        "role": "PRINCIPAL_INVESTIGATOR"
+       }
+      ],
+      "geoPoint": {
+       "lat": 55.72366,
+       "lon": 12.43998
+      },
+      "status": "RECRUITING"
+     }
+    ]
+   },
+   "referencesModule": {
+    "references": [
+     {
+      "pmid": "39961720",
+      "type": "DERIVED",
+      "citation": "Ewers B, Blond MB, Kelstrup L, Foghsgaard S, Bergholt T, Hansen MJ, Storgaard H, Holmager P, Mathiesen ER. Effect of intensive nutrition training, education and support versus standard therapy in reducing the need for insulin therapy in gestational diabetes (INTENSE-GDM): a protocol for a randomised controlled single-centre trial in Denmark. BMJ Open. 2025 Feb 17;15(2):e089231. doi: 10.1136&#x2F;bmjopen-2024-089231."
+     }
+    ]
+   },
+   "ipdSharingStatementModule": {
+    "ipdSharing": "NO"
+   }
+  },
+  "documentSection": {
+   "largeDocumentModule": {
+    "largeDocs": [
+     {
+      "typeAbbrev": "Prot",
+      "hasProtocol": true,
+      "hasSap": false,
+      "hasIcf": false,
+      "label": "Study Protocol",
+      "date": "2024-03-15",
+      "uploadDate": "2024-05-24T11:01",
+      "filename": "Prot_002.pdf",
+      "size": 587866
+     }
+    ]
+   }
+  },
+  "hasResults": false
+ }
+}

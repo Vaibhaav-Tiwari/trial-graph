@@ -1,0 +1,199 @@
+{
+ "changes": [
+  {
+   "version": 0,
+   "date": "2020-12-15",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [],
+   "lastUpdateSubmitQcDate": "2020-12-15"
+  },
+  {
+   "version": 1,
+   "date": "2020-12-29",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2020-12-29"
+  },
+  {
+   "version": 2,
+   "date": "2021-01-28",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2021-01-28"
+  },
+  {
+   "version": 3,
+   "date": "2021-01-29",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Design"
+   ],
+   "lastUpdateSubmitQcDate": "2021-01-29"
+  },
+  {
+   "version": 4,
+   "date": "2021-03-08",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2021-03-08"
+  },
+  {
+   "version": 5,
+   "date": "2021-10-21",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Identification",
+    "Study Status",
+    "Study Description",
+    "Conditions",
+    "Study Design",
+    "Arms and Interventions",
+    "Outcome Measures",
+    "Eligibility"
+   ],
+   "lastUpdateSubmitQcDate": "2021-10-21"
+  },
+  {
+   "version": 6,
+   "date": "2022-01-31",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "unpostedEvents": [
+    {
+     "type": "RELEASE",
+     "date": "2022-03-07"
+    },
+    {
+     "type": "RESET",
+     "date": "2022-03-15"
+    }
+   ],
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2022-01-31"
+  },
+  {
+   "version": 7,
+   "date": "2022-03-22",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Outcome Measures",
+    "Document Section",
+    "Participant Flow",
+    "Baseline Characteristics",
+    "Outcome Measures (Results)",
+    "Adverse Events",
+    "More Information"
+   ],
+   "lastUpdateSubmitQcDate": "2022-03-22"
+  },
+  {
+   "version": 8,
+   "date": "2022-04-19",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2022-04-19"
+  }
+ ],
+ "originalData": {
+  "primaryOutcomes": [
+   {
+    "measure": "Frequency and severity of solicited AEs (local and systemic reactions) within 7 days after any vaccination",
+    "timeFrame": "until Day 29"
+   },
+   {
+    "measure": "Geometric mean titre (GMT) for neutralizing antibodies against SARS-CoV-2",
+    "timeFrame": "Day 36"
+   }
+  ],
+  "secondaryOutcomes": [
+   {
+    "measure": "Frequency and severity of any unsolicited AE",
+    "timeFrame": "until Day 36"
+   },
+   {
+    "measure": "Frequency and severity of any vaccine-related AE",
+    "timeFrame": "until Day 36"
+   },
+   {
+    "measure": "Frequency and severity of any AE",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Frequency and severity of any vaccine-related AE",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Frequency and severity of any SAE",
+    "timeFrame": "until Day 36"
+   },
+   {
+    "measure": "Frequency and severity of any AESI",
+    "timeFrame": "until Day 36"
+   },
+   {
+    "measure": "Frequency and severity of any SAE",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Frequency and severity of an AESI",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Immune response as measured by neutralizing antibody titres against SARS-CoV-2",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Proportion of subjects with seroconversion in terms of neutralizing antibodies",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Fold increase of SARS-CoV-2 neutralizing antibody titres compared with baseline",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "GMTs for IgG antibodies against SARS-CoV-2",
+    "timeFrame": "until Day 208"
+   },
+   {
+    "measure": "Proportion of subjects with seroconversion in terms of IgG antibodies against SARS-CoV-2 in subjects negative for SARS-CoV-2 at screening",
+    "timeFrame": "until Day 208"
+   }
+  ],
+  "enrollmentInfo": {
+   "count": 150,
+   "type": "ESTIMATED"
+  },
+  "orgFullNameSame": true,
+  "responsiblePartySame": true,
+  "leadSponsorSame": true
+ },
+ "lastUpdateVersions": {
+  "outcomes": 7,
+  "primaryOutcomes": 7,
+  "secondaryOutcomes": 7,
+  "enrollmentInfo": 3
+ },
+ "outcomesUpdateCount": 2
+}

@@ -1,0 +1,951 @@
+{
+ "derivedSection": {
+  "interventionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D019984",
+     "term": "Quality Indicators, Health Care"
+    },
+    {
+     "id": "D011787",
+     "term": "Quality of Health Care"
+    },
+    {
+     "id": "D006298",
+     "term": "Health Services Administration"
+    },
+    {
+     "id": "D017530",
+     "term": "Health Care Quality, Access, and Evaluation"
+    },
+    {
+     "id": "D000470",
+     "term": "Alkaloids"
+    },
+    {
+     "id": "D006571",
+     "term": "Heterocyclic Compounds"
+    },
+    {
+     "id": "D013449",
+     "term": "Sulfonamides"
+    },
+    {
+     "id": "D000577",
+     "term": "Amides"
+    },
+    {
+     "id": "D009930",
+     "term": "Organic Chemicals"
+    },
+    {
+     "id": "D005464",
+     "term": "Fluorobenzenes"
+    },
+    {
+     "id": "D006845",
+     "term": "Hydrocarbons, Fluorinated"
+    },
+    {
+     "id": "D006846",
+     "term": "Hydrocarbons, Halogenated"
+    },
+    {
+     "id": "D006838",
+     "term": "Hydrocarbons"
+    },
+    {
+     "id": "D013450",
+     "term": "Sulfones"
+    },
+    {
+     "id": "D013457",
+     "term": "Sulfur Compounds"
+    },
+    {
+     "id": "D011743",
+     "term": "Pyrimidines"
+    },
+    {
+     "id": "D006573",
+     "term": "Heterocyclic Compounds, 1-Ring"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "D059039",
+     "term": "Standard of Care"
+    },
+    {
+     "id": "D003078",
+     "term": "Colchicine"
+    },
+    {
+     "id": "D000068718",
+     "term": "Rosuvastatin Calcium"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "submissionTracking": {
+    "firstMcpInfo": {
+     "postDateStruct": {
+      "date": "2023-01-10",
+      "type": "ACTUAL"
+     }
+    }
+   },
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2021-02-08",
+     "filename": "Prot_SAP_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": true,
+     "label": "Study Protocol and Statistical Analysis Plan",
+     "size": 1060309,
+     "typeAbbrev": "Prot_SAP",
+     "uploadDate": "2022-12-02T11:16"
+    },
+    {
+     "date": "2021-04-06",
+     "filename": "ICF_001.pdf",
+     "hasIcf": true,
+     "hasProtocol": false,
+     "hasSap": false,
+     "label": "Informed Consent Form",
+     "size": 220628,
+     "typeAbbrev": "ICF",
+     "uploadDate": "2022-11-29T07:47"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization",
+     "interventionNames": [
+      "Drug: Standard of Care (SOC) and Colchicine+Rosuvastatin"
+     ],
+     "label": "Standard of Care (SOC) and Colchicine+Rosuvastatin",
+     "type": "EXPERIMENTAL"
+    },
+    {
+     "description": "Patients will undergo standard of care treatment during hospitalization determined by the primary care team during hospitalization",
+     "label": "Standard of care (SOC)",
+     "type": "NO_INTERVENTION"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Standard of Care (SOC) and Colchicine+Rosuvastatin"
+     ],
+     "description": "Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization",
+     "name": "Standard of Care (SOC) and Colchicine+Rosuvastatin",
+     "otherNames": [
+      "SOC & Colchicine and Rosuvastatin"
+     ],
+     "type": "DRUG"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "SARS-CoV-2"
+   ],
+   "keywords": [
+    "Rosuvastatin",
+    "Colchicine"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "Bridgeport",
+     "country": "United States",
+     "facility": "Bridgeport Hospital",
+     "geoPoint": {
+      "lat": 41.17923,
+      "lon": -73.18945
+     },
+     "state": "Connecticut",
+     "zip": "06610"
+    },
+    {
+     "city": "Greenwich",
+     "country": "United States",
+     "facility": "Greenwich Hospital",
+     "geoPoint": {
+      "lat": 41.02649,
+      "lon": -73.62846
+     },
+     "state": "Connecticut",
+     "zip": "06807"
+    },
+    {
+     "city": "New Haven",
+     "country": "United States",
+     "facility": "Yale New Haven Hosptial System",
+     "geoPoint": {
+      "lat": 41.30815,
+      "lon": -72.92816
+     },
+     "state": "Connecticut",
+     "zip": "06512"
+    },
+    {
+     "city": "New London",
+     "country": "United States",
+     "facility": "Lawrence & Memorial Hospital",
+     "geoPoint": {
+      "lat": 41.35565,
+      "lon": -72.09952
+     },
+     "state": "Connecticut",
+     "zip": "06320"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "Yale University",
+     "name": "Alexandra Lansky, MD",
+     "role": "PRINCIPAL_INVESTIGATOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "This is a pragmatic randomized open-label study of the safety and efficacy of the combination of colchicine and Rosuvastatin in addition to standard of care (SOC) compared to SOC alone in hospitalized patients with SARS-CoV-2",
+   "detailedDescription": "This is a prospective 1:1 randomized open-label clinical trial to investigate the safety and efficacy of the combination of Colchicine + Rosuvastatin added to standard of care (SOC) compared to SOC alone in hospitalized subjects with moderate COVID-19.\n\nSubjects will be screened during admission to hospital. Patients with confirmed SARS-CoV-2 infection, and meeting all other inclusion and exclusion criteria, will be randomized to either Colchicine+Rosuvastatin treatment or SOC for the duration of hospitalization. SOC will be guided by the YNHH SARS-CoV-2 Therapeutics Group. In cases where patients require randomization in another trial evaluating an experimental drug, they will continue on study drug. Patients will be assessed daily while hospitalized for clinical, biomarker, safety, and laboratory parameters based on SOC.\n\nColchicine is an extensively studied oral anti-inflammatory agent with a well-defined safety profile. Colchicine, by inhibiting tubulin polymerization and clathrin-mediated endocytosis has the potential to inhibit SARS-CoV-2 cell entry. In addition, colchicine has a direct anti-inflammatory effect by inhibiting the NLRP3 inflammasome activation which in turn has the potential to reduce the SARS-CoV-2-induced cytokine storm. Statins also have direct anti-inflammatory effects by reducing chemokine release, adhesion molecules, and modulating T cell activity and have the potential to prevent SARS-CoV-2 related endothelial dysfunction and may reduce the morbidity and mortality associated with COVID-19. Rosuvastatin, in particular, appears to have direct antiviral properties by binding and inhibiting the active site of the main protease enzyme (Mpro) of SARS-CoV-2.1\n\nThe combination Colchicine + Rosuvastatin may have a synergetic effect to antagonize SARS-CoV-2 infection, modulate the inflammatory response and to reduce morbidity and mortality associated with acute respiratory distress syndrome (ARDS) and myocardial injury in COVID-19 patients.\n\nBoth drugs have been in use for decades for gout and pericarditis (colchicine) and hyperlipidemia, coronary disease (CAD) and diabetes (rosuvastatin/Crestor), and have been tested in thousands of patients used individually and in combination with a low and well characterized risk profile. Colchicine and rosuvastatin are currently used as standard of care in COVID-19 patients whether due to pre-existing CAD, gout or pericarditis or acute presentations with acute coronary syndromes or acute gout with no expected added risk in the population being studied.\n\nThis study is not intended to support a labeling change or advertising claim for either drug, and the study will be conducted in compliance with the requirements of Yale University's IRB review and a research IND.\n\nSubjects will be screened within 48 hours of hospital admission. Patients with real-time reverse transcription polymerase chain reaction (RT-PCR) confirmed SARS-CoV-2 infection and meeting all inclusion and exclusion criteria, will be randomized to either Colchicine + Rosuvastatin treatment in addition to SOC or SOC alone for the duration of hospitalization.\n\nSubjects will be randomized in a 1:1 manner to one of two arms:\n\nActive treatment:\n\nIn addition to SOC\\* subjects randomized to active treatment will receive:\n\n* Rosuvastatin: 40mg daily AND\n* Colchicine: 0.6mg twice daily for 3 days then 0.6mg daily Note: Dose adjustment based on medical conditions and drug interactions (see section \u00a77.4.1). Subjects previously on chronic statin therapy will be eligible for enrollment in the trial, and if randomized to active treatment, chronic statin therapy will be discontinued and replaced by rosuvastatin 40 mg for 30 days or hospital discharge and resumed thereafter.\n\nStandard of Care Controls:\n\nSubjects will undergo SOC treatment determined by the primary care team and the YNHH treatment algorithm for hospitalized patients with COVID-19.\n\n\\*All standard of care treatments for hospitalized subjects with SARS-CoV-2 are permitted concurrently with the study intervention. This only includes treatments approved by the Yale SOC treatment Committee. Concomitant therapy will be performed according to standard practice, local standards of care and published guidelines. Subjects will not be permitted to participate in other investigational studies. Methods for identifying drug interactions and dose adjustment are listed in section \u00a77.4.1 of the protocol. Drug discontinuation is only permitted with documented adverse reactions (section \u00a77.4.3).\n\nTreatment will continue for a total of 30 days. If the subject is discharged the treatment will stop at that time."
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "RANDOMIZED",
+    "interventionModel": "PARALLEL",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "TREATMENT"
+   },
+   "enrollmentInfo": {
+    "count": 250,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "PHASE3"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria 1.18 years or older and confirmed SARS-CoV-2 infection by RT-PCR 2. Patient is admitted to the floor (non-ICU) within 48 hours of hospital admission 3. The patient, or legally authorized representative, has been informed of the nature of the study, agrees to its provisions and has provided witnessed (by 2 independent members of the health care team) oral informed consent, or a photograph of the signed informed consent approved by the Institutional Review Board (IRB)\n\nExclusion Criteria:\n\n1. Known pregnancy or nursing mothers\n2. Known allergy to statins or colchicine\n3. Patient is on chronic colchicine or oral corticosteroid treatment\n4. Acute liver disease defined by elevated transaminases (AST/ALT \\> 3x ULN)\n5. Severe chronic kidney disease defined as glomerular filtration rate (GFR) \\< 30mL/min1.73 m2\n6. Severe QTc prolongation (\\>500ms narrow QRS\\<120ms and \\>550ms for wide QRS\\>120)\n7. Presents with severe disease on admission (WHO ordinal scale of clinical improvement scores 5-8)\n8. Rhabdomyolysis or CPK \\> 5x ULN\n9. Thrombocytopenia defined as platelet count \\< 50,000 / mm3\n10. Leukopenia defined as white blood cell count \\< 3000 ml\n11. Severe anemia defined as Hemoglobin value \\<8 g/100ml\n12. Participation in any other clinical trial of an experimental treatment for COVID-19",
+   "healthyVolunteers": false,
+   "minimumAge": "18 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "acronym": "COLSTAT",
+   "briefTitle": "Colchicine/Statins for the Prevention of COVID-19 Complications (COLSTAT) Trial",
+   "nctId": "NCT04472611",
+   "officialTitle": "Colchicine/Statins for the Prevention of COVID-19 Complications (COLSTAT) Trial",
+   "orgStudyIdInfo": {
+    "id": "2000027950"
+   },
+   "organization": {
+    "class": "OTHER",
+    "fullName": "Yale University"
+   }
+  },
+  "ipdSharingStatementModule": {
+   "ipdSharing": "NO"
+  },
+  "outcomesModule": {
+   "primaryOutcomes": [
+    {
+     "description": "As defined by World Health Organization Ordinal Scale, which ranges from 1 to 8. Severity of COVID measured by WHO Scores 5-8: Defined as 5= Hospitalized requiring including CPAP, face mask, high flow nasal cannula (Excludes regular nasal cannula), 6= Hospitalized requiring intubation and mechanical ventilation, 7= Hospitalized requiring mechanical ventilation and additional organ support (vasopressors, renal replacement therapy, ECMO), 8= Death. Data presented is for Max WHO scores 5-8, indicating moderately to severely infected participants.",
+     "measure": "Number of Participants With COVID 19 Severity",
+     "timeFrame": "30 Days"
+    }
+   ]
+  },
+  "oversightModule": {
+   "isFdaRegulatedDevice": false,
+   "isFdaRegulatedDrug": true,
+   "oversightHasDmc": true
+  },
+  "referencesModule": {
+   "references": [
+    {
+     "citation": "Shah T, McCarthy M, Nasir I, Archer H, Ragheb E, Kluger J, Kashyap N, Paredes C, Patel P, Lu J, Kandel P, Song C, Khan M, Huang H, Ul Haq F, Ahmad R, Howes C, Cambi B, Lancaster G, Cleman M, Dela Cruz C, Parise H, Lansky A. Colchicine and high-intensity rosuvastatin in the treatment of non-critically ill patients hospitalised with COVID-19: a randomised clinical trial. BMJ Open. 2023 Feb 24;13(2):e067910. doi: 10.1136/bmjopen-2022-067910.",
+     "pmid": "36828654",
+     "type": "DERIVED"
+    },
+    {
+     "citation": "Shah T, McCarthy M, Nasir I, Archer H, Ragheb E, Kluger J, Kashyap N, Paredes C, Patel P, Lu J, Kandel P, Song C, Khan M, Ul Haq F, Ahmad R, Howes C, Cambi B, Lancaster G, Cleman M, Dela Cruz CS, Parise H, Lansky A. Design and rationale of the colchicine/statin for the prevention of COVID-19 complications (COLSTAT) trial. Contemp Clin Trials. 2021 Nov;110:106547. doi: 10.1016/j.cct.2021.106547. Epub 2021 Aug 28.",
+     "pmid": "34461322",
+     "type": "DERIVED"
+    }
+   ]
+  },
+  "sponsorCollaboratorsModule": {
+   "leadSponsor": {
+    "class": "OTHER",
+    "name": "Yale University"
+   },
+   "responsibleParty": {
+    "type": "SPONSOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2022-03-30",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2023-04-27",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2023-04-25",
+   "overallStatus": "COMPLETED",
+   "primaryCompletionDateStruct": {
+    "date": "2022-03-30",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2023-04-27",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2022-12-20",
+   "resultsFirstSubmitQcDate": "2023-04-25",
+   "startDateStruct": {
+    "date": "2020-10-30",
+    "type": "ACTUAL"
+   },
+   "statusVerifiedDate": "2023-04",
+   "studyFirstPostDateStruct": {
+    "date": "2020-07-15",
+    "type": "ACTUAL"
+   },
+   "studyFirstSubmitDate": "2020-07-14",
+   "studyFirstSubmitQcDate": "2020-07-14"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "description": "Adverse events were recorded for patients starting at date/time of enrollment through study exit at 60 day post-discharge timepoint, up to a maximum of 90 days.",
+   "eventGroups": [
+    {
+     "deathsNumAffected": 7,
+     "deathsNumAtRisk": 125,
+     "description": "Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization\n\nStandard of Care (SOC) and Colchicine+Rosuvastatin: Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization",
+     "id": "EG000",
+     "otherNumAffected": 9,
+     "otherNumAtRisk": 125,
+     "seriousNumAffected": 4,
+     "seriousNumAtRisk": 125,
+     "title": "Standard of Care (SOC) and Colchicine+Rosuvastatin"
+    },
+    {
+     "deathsNumAffected": 4,
+     "deathsNumAtRisk": 125,
+     "description": "Patients will undergo standard of care treatment during hospitalization determined by the primary care team during hospitalization",
+     "id": "EG001",
+     "otherNumAffected": 2,
+     "otherNumAtRisk": 125,
+     "seriousNumAffected": 4,
+     "seriousNumAtRisk": 125,
+     "title": "Standard of Care (SOC)"
+    }
+   ],
+   "frequencyThreshold": "0",
+   "otherEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "Diarrhea",
+     "organSystem": "Gastrointestinal disorders",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 5,
+       "numAtRisk": 125,
+       "numEvents": 5
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 0,
+       "numAtRisk": 125,
+       "numEvents": 0
+      }
+     ],
+     "term": "Gastrointestinal Distress"
+    },
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "Increased amount of liver function test values",
+     "organSystem": "Immune system disorders",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 4,
+       "numAtRisk": 125,
+       "numEvents": 4
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 2,
+       "numAtRisk": 125,
+       "numEvents": 2
+      }
+     ],
+     "term": "Increased Liver Function Tests"
+    }
+   ],
+   "seriousEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "Respiratory failure",
+     "organSystem": "Respiratory, thoracic and mediastinal disorders",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 4,
+       "numAtRisk": 125,
+       "numEvents": 4
+      },
+      {
+       "groupId": "EG001",
+       "numAffected": 4,
+       "numAtRisk": 125,
+       "numEvents": 4
+      }
+     ],
+     "term": "Death"
+    }
+   ],
+   "timeFrame": "Adverse events were recorded for patients starting at date/time of enrollment through study exit at 60 day post-discharge timepoint."
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "125"
+      },
+      {
+       "groupId": "BG001",
+       "value": "125"
+      },
+      {
+       "groupId": "BG002",
+       "value": "250"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization",
+     "id": "BG000",
+     "title": "SOC and Colchicine and Rosuvastatin"
+    },
+    {
+     "description": "Patients will undergo standard of care treatment during hospitalization determined by the primary care team during hospitalization",
+     "id": "BG001",
+     "title": "Standard of Care (SOC)"
+    },
+    {
+     "description": "Total of all reporting groups",
+     "id": "BG002",
+     "title": "Total"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "<=18 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "74"
+          },
+          {
+           "groupId": "BG001",
+           "value": "77"
+          },
+          {
+           "groupId": "BG002",
+           "value": "151"
+          }
+         ],
+         "title": "Between 18 and 65 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "51"
+          },
+          {
+           "groupId": "BG001",
+           "value": "48"
+          },
+          {
+           "groupId": "BG002",
+           "value": "99"
+          }
+         ],
+         "title": ">=65 years"
+        }
+       ]
+      }
+     ],
+     "description": "Age 18+ hospitalized with COVID No liver, kidney issues",
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Age, Categorical",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "spread": "14.6",
+           "value": "60.4"
+          },
+          {
+           "groupId": "BG001",
+           "spread": "16.1",
+           "value": "62.4"
+          },
+          {
+           "groupId": "BG002",
+           "spread": "15.3",
+           "value": "61.4"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "dispersionType": "STANDARD_DEVIATION",
+     "paramType": "MEAN",
+     "title": "Age, Continuous",
+     "unitOfMeasure": "years"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "69"
+          },
+          {
+           "groupId": "BG001",
+           "value": "55"
+          },
+          {
+           "groupId": "BG002",
+           "value": "124"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "56"
+          },
+          {
+           "groupId": "BG001",
+           "value": "70"
+          },
+          {
+           "groupId": "BG002",
+           "value": "126"
+          }
+         ],
+         "title": "Male"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "0"
+          },
+          {
+           "groupId": "BG002",
+           "value": "0"
+          }
+         ],
+         "title": "American Indian or Alaska Native"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "2"
+          },
+          {
+           "groupId": "BG002",
+           "value": "2"
+          }
+         ],
+         "title": "Asian"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "1"
+          }
+         ],
+         "title": "Native Hawaiian or Other Pacific Islander"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "24"
+          },
+          {
+           "groupId": "BG001",
+           "value": "13"
+          },
+          {
+           "groupId": "BG002",
+           "value": "37"
+          }
+         ],
+         "title": "Black or African American"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "76"
+          },
+          {
+           "groupId": "BG001",
+           "value": "81"
+          },
+          {
+           "groupId": "BG002",
+           "value": "157"
+          }
+         ],
+         "title": "White"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "24"
+          },
+          {
+           "groupId": "BG001",
+           "value": "27"
+          },
+          {
+           "groupId": "BG002",
+           "value": "51"
+          }
+         ],
+         "title": "More than one race"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          },
+          {
+           "groupId": "BG001",
+           "value": "1"
+          },
+          {
+           "groupId": "BG002",
+           "value": "2"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Race (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "125"
+          },
+          {
+           "groupId": "BG001",
+           "value": "125"
+          },
+          {
+           "groupId": "BG002",
+           "value": "250"
+          }
+         ]
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "Participants"
+    }
+   ],
+   "populationDescription": "Patients hospitalized with moderate to severe symptoms of COVID being treated with standard protocol medications as set by hospital"
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": false,
+    "restrictiveAgreement": false
+   },
+   "pointOfContact": {
+    "email": "alexandra.lansky@yale.edu",
+    "organization": "Yale University School of Medicine",
+    "phone": "203 737 2142",
+    "title": "Dr. Alexandra Lansky"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "5"
+          },
+          {
+           "groupId": "OG001",
+           "value": "4"
+          }
+         ],
+         "title": "Max WHO score 5"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "2"
+          },
+          {
+           "groupId": "OG001",
+           "value": "0"
+          }
+         ],
+         "title": "Max WHO score 6"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "4"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "title": "Max WHO score 7"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "6"
+          },
+          {
+           "groupId": "OG001",
+           "value": "3"
+          }
+         ],
+         "title": "Max WHO score 8"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "17"
+        },
+        {
+         "groupId": "OG001",
+         "value": "8"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "As defined by World Health Organization Ordinal Scale, which ranges from 1 to 8. Severity of COVID measured by WHO Scores 5-8: Defined as 5= Hospitalized requiring including CPAP, face mask, high flow nasal cannula (Excludes regular nasal cannula), 6= Hospitalized requiring intubation and mechanical ventilation, 7= Hospitalized requiring mechanical ventilation and additional organ support (vasopressors, renal replacement therapy, ECMO), 8= Death. Data presented is for Max WHO scores 5-8, indicating moderately to severely infected participants.",
+     "groups": [
+      {
+       "description": "Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization\n\nStandard of Care (SOC) and Colchicine+Rosuvastatin: Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization",
+       "id": "OG000",
+       "title": "Standard of Care (SOC) and Colchicine+Rosuvastatin"
+      },
+      {
+       "description": "Patients will undergo standard of care treatment during hospitalization determined by the primary care team during hospitalization",
+       "id": "OG001",
+       "title": "Standard of Care (SOC)"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "Moderately infected COVID patients requiring hospitalization.",
+     "reportingStatus": "POSTED",
+     "timeFrame": "30 Days",
+     "title": "Number of Participants With COVID 19 Severity",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization\n\nStandard of Care (SOC) and Colchicine+Rosuvastatin: Patients will take Rosuvastatin 40mg daily and Colchicine 0.6mg twice for 3 days and then 0.6mg daily during hospitalization",
+     "id": "FG000",
+     "title": "Standard of Care (SOC) and Colchicine+Rosuvastatin"
+    },
+    {
+     "description": "Patients will undergo standard of care treatment during hospitalization determined by the primary care team during hospitalization",
+     "id": "FG001",
+     "title": "Standard of Care (SOC)"
+    }
+   ],
+   "periods": [
+    {
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "125"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "125"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "122"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "125"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "3"
+        },
+        {
+         "groupId": "FG001",
+         "numSubjects": "0"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ]
+  }
+ }
+}

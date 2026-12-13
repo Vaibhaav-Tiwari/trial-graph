@@ -1,0 +1,1599 @@
+{
+ "derivedSection": {
+  "interventionBrowseModule": {
+   "ancestors": [
+    {
+     "id": "D004304",
+     "term": "Dosage Forms"
+    },
+    {
+     "id": "D004364",
+     "term": "Pharmaceutical Preparations"
+    }
+   ],
+   "meshes": [
+    {
+     "id": "C093875",
+     "term": "montelukast"
+    },
+    {
+     "id": "D013607",
+     "term": "Tablets"
+    }
+   ]
+  },
+  "miscInfoModule": {
+   "submissionTracking": {
+    "firstMcpInfo": {
+     "postDateStruct": {
+      "date": "2025-08-17",
+      "type": "ACTUAL"
+     }
+    }
+   },
+   "versionHolder": "2026-12-11"
+  }
+ },
+ "documentSection": {
+  "largeDocumentModule": {
+   "largeDocs": [
+    {
+     "date": "2022-02-24",
+     "filename": "Prot_SAP_000.pdf",
+     "hasIcf": false,
+     "hasProtocol": true,
+     "hasSap": true,
+     "label": "Study Protocol and Statistical Analysis Plan",
+     "size": 561939,
+     "typeAbbrev": "Prot_SAP",
+     "uploadDate": "2025-07-29T14:01"
+    },
+    {
+     "date": "2024-11-07",
+     "filename": "ICF_002.pdf",
+     "hasIcf": true,
+     "hasProtocol": false,
+     "hasSap": false,
+     "label": "Informed Consent Form",
+     "size": 189096,
+     "typeAbbrev": "ICF",
+     "uploadDate": "2025-10-22T14:05"
+    }
+   ]
+  }
+ },
+ "hasResults": true,
+ "protocolSection": {
+  "armsInterventionsModule": {
+   "armGroups": [
+    {
+     "description": "Montelukast(Singulair) 10mg to be taken in addition to standard institutional premedication",
+     "interventionNames": [
+      "Drug: Montelukast 10 Mg Oral Tablet"
+     ],
+     "label": "Montelukast (Singulair)",
+     "type": "OTHER"
+    }
+   ],
+   "interventions": [
+    {
+     "armGroupLabels": [
+      "Montelukast (Singulair)"
+     ],
+     "description": "Montelukast(Singulair) 10mg to be taken at least 2 hours prior to initiation of monoclonal antibody infusion addition to institutional protocol premedication regiment",
+     "name": "Montelukast 10 Mg Oral Tablet",
+     "otherNames": [
+      "Singulair"
+     ],
+     "type": "DRUG"
+    }
+   ]
+  },
+  "conditionsModule": {
+   "conditions": [
+    "Infusion Reaction",
+    "Monoclonal Antibody"
+   ]
+  },
+  "contactsLocationsModule": {
+   "locations": [
+    {
+     "city": "Clovis",
+     "country": "United States",
+     "facility": "Community Cancer Institute",
+     "geoPoint": {
+      "lat": 36.82523,
+      "lon": -119.70292
+     },
+     "state": "California",
+     "zip": "93611"
+    }
+   ],
+   "overallOfficials": [
+    {
+     "affiliation": "UCSF - Fresno",
+     "name": "MOHAMMED BUKARI, MD",
+     "role": "PRINCIPAL_INVESTIGATOR"
+    }
+   ]
+  },
+  "descriptionModule": {
+   "briefSummary": "The use of monoclonal antibodies (MA) either alone or as part of chemoimmunotherapy in oncology, benign and malignant hematology is expanding. Of the 17 therapeutic MAs approved in 2017 by FDA, 50% of them are indicated for hematologic and oncologic condition. With increasing number of approved agents, therapeutic MAs have become one of the fastest growing areas in the management of benign and malignant hematologic condition. Advancement of recombinant technology allows development of partially or fully humanized new agents. Despite this, they still carry significant risk of immune and non-immune mediated adverse events. Most of the therapeutic monoclonal antibody related adverse events (MCAAE) The severity of reaction is variable, ranging from mild involvement of single organ to severe and life-threatening reactions requiring hospitalization or even resulting in death.\n\nEven for mild infusion reactions, where re-initiation of infusion is possible, there is resultant delay in delivery of infusions, distress to patients, and additional utilization of health care resources.\n\nDue to unpredictability of standard infusion reaction (SIR), efforts have been focused on premedication to decreasing the incidence and severity of infusion reaction. Most institutions have protocols using corticosteroid, acetaminophen and antihistamine as part of their premedication protocols. This has reduced but not eliminated standard infusion reactions. Most recently, mast cell stabilizers are being added to standard protocols to further reduce the incidence and severity of standard infusion reactions with variable anecdotal success without formal study. Of all the monoclonal antibodies, only Daratumumab has been evaluated using this strategy.\n\nThis study seeks to evaluate the efficacy of mast cell stabilizer Montelukast (SINGULAIR) 10 mg in decreasing the SIR in patients receiving therapeutic MAs either alone or as part of chemoimmunotherapy in hematologic condition. The MAs being studied includes: Blinatumomab (BLINCYTO, Amgen Inc.), Daratumumab (DARZALEX, Janssen Biotech, Inc.), Elotuzumab (EMPLICIT, Bristol-Myers Squibb Company), Gemtuzumab (MYLOTARG, Pfizer Inc.), Obinutuzumab (GAZYVA, Genentech USA, Inc.), and Rituximab (RITUXAN, Genentech US); The investigators postulate that 10 mg of Montelukast, when given in addition to standard premedication, will lead to decrease in incidence of MA associated SIR, shorter infusion time and decrease use of additional health care resources",
+   "detailedDescription": "Study design:\n\nThis is a Phase II single arm open label study evaluating 10 mg Montelukast given at least 2 hours prior to infusion of monoclonal antibody in addition to standard premedication. Monoclonal antibodies being evaluated include those commonly used to treat hematologic and oncologic malignancies like (Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab).\n\nArms/Intervention; Study subjects will be given 10 mg of Montelukast to be orally self-administered at least 2 hours prior to beginning of chemotherapy section Standard premedication will be administered according to institution protocol"
+  },
+  "designModule": {
+   "designInfo": {
+    "allocation": "NA",
+    "interventionModel": "SINGLE_GROUP",
+    "maskingInfo": {
+     "masking": "NONE"
+    },
+    "primaryPurpose": "SUPPORTIVE_CARE"
+   },
+   "enrollmentInfo": {
+    "count": 40,
+    "type": "ACTUAL"
+   },
+   "phases": [
+    "PHASE2"
+   ],
+   "studyType": "INTERVENTIONAL"
+  },
+  "eligibilityModule": {
+   "eligibilityCriteria": "Inclusion Criteria:\n\n1. Patients must be at least 18 years.\n2. Able to provide consent for study participation (English and Spanish).\n3. Patients with hematologic disorders or malignancies starting on any of the following monoclonal antibodies alone or in combination with chemotherapy (Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab).\n4. Able to tolerate leukotriene antagonist including Montelukast.\n5. Able to tolerate oral intake.\n6. Available for follow up by phone and on site.\n\nExclusion Criteria:\n\n1. Patients undergoing treatment with above monoclonal antibodies for indications other than stated in above eligibility criteria.\n2. Patients who cannot provide informed consent in English or Spanish.\n3. Patients taking Montelukast or other leukotriene antagonists for other indications at the time of screening.\n4. Known allergic reactions to Montelukast or other leukotriene inhibitors.\n5. On monoclonal antibodies other than the ones being studied (Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab).\n6. History of uncontrolled depression or suicidal ideation or psychiatric illness.\n7. Known Severe Hepatic Impairment (AST\\>10x ULN; ALT\\>10x ULN; ALP\\>10x ULN; and/or Bilirubin \\>5x ULN).\n8. Patient with eosinophilic vasculitis.\n9. Unable to comply with phone or in person follow-up.\n10. Patients participating in another clinical trial.\n11. Pregnancy",
+   "healthyVolunteers": false,
+   "minimumAge": "18 Years",
+   "sex": "ALL",
+   "stdAges": [
+    "ADULT",
+    "OLDER_ADULT"
+   ]
+  },
+  "identificationModule": {
+   "briefTitle": "Efficacy of Montelukast in Reducing the Incidence and Severity of Monoclonal Antibodies Associated Infusion Reactions",
+   "nctId": "NCT04198623",
+   "officialTitle": "A Phase II Study, Evaluating the Efficacy of Montelukast in Reducing the Incidence and Severity of Monoclonal Antibodies Associated Infusion Reactions",
+   "orgStudyIdInfo": {
+    "id": "IRB2019105"
+   },
+   "organization": {
+    "class": "OTHER",
+    "fullName": "University of California, San Francisco"
+   },
+   "secondaryIdInfos": [
+    {
+     "domain": "US FDA",
+     "id": "IND146287",
+     "type": "OTHER"
+    }
+   ]
+  },
+  "ipdSharingStatementModule": {
+   "description": "Incidence rate of Infusion reaction Tolerability of infusion reaction",
+   "infoTypes": [
+    "CSR"
+   ],
+   "ipdSharing": "YES",
+   "timeFrame": "Sept, 2022"
+  },
+  "outcomesModule": {
+   "otherOutcomes": [
+    {
+     "measure": "Infusion Data Cycle 1",
+     "timeFrame": "Cycle 1"
+    },
+    {
+     "measure": "Infusion Data Cycle 2-6",
+     "timeFrame": "Cycle 2-6"
+    }
+   ],
+   "primaryOutcomes": [
+    {
+     "description": "The incidence rate of infusion reaction includes all clinical sign and symptoms of reaction graded by CTCAE v5.0 in patients receiving each cycle monoclonal antibody infusions. The grade and rate of each grade will be measured and or calculated for each cycle of infusion up to 6 cycles or treatment discontinuation which ever comes first",
+     "measure": "Number of Participants With Standard Infusion Reactions (SIR) at Cycle 1 and During Subsequent Cycles of Monoclonal Antibody Infusion",
+     "timeFrame": "Through study completion (average 6 months)"
+    }
+   ],
+   "secondaryOutcomes": [
+    {
+     "description": "The time from start to end of each cycle of infusion of monoclonal antibody will be measured in the study subject up to 6 cycles or treatment discontinuation which ever comes first. Average infusion time will then be calculated.",
+     "measure": "Average Infusion Duration of Each Cycle of the Monoclonal Antibody Infusion in the Study Subject",
+     "timeFrame": "Through study completion (average 6 months)"
+    },
+    {
+     "description": "The incidence rate of Grade 3 infusion reaction includes all clinical sign and symptoms of reaction graded by CTCAE v5.0 as grade 3 in patients receiving all monoclonal antibodies through out the entire duration of treatment(up to 6 cycles or till treatment is discontinue which ever comes first",
+     "measure": "Incidence Rate of Grade 3 or More Monoclonal Antibody Infusion Throughout the Entire Duration of Infusion (up to 6 Cycles or Till Discontinuation Whichever Comes First)",
+     "timeFrame": "Through study completion (average 6 months)"
+    },
+    {
+     "description": "Rate at which monoclonal antibody treatment is stopped and changed to new treatment due to adverse drug reaction attributed to monoclonal antibody infusion",
+     "measure": "Discontinuation Rate of Monoclonal Antibody Infusion Due to SIRs",
+     "timeFrame": "Through study completion (average 6 months)"
+    }
+   ]
+  },
+  "oversightModule": {
+   "isFdaRegulatedDevice": false,
+   "isFdaRegulatedDrug": true,
+   "isUsExport": false,
+   "oversightHasDmc": true
+  },
+  "sponsorCollaboratorsModule": {
+   "leadSponsor": {
+    "class": "OTHER",
+    "name": "University of California, San Francisco"
+   },
+   "responsibleParty": {
+    "investigatorAffiliation": "University of California, San Francisco",
+    "investigatorFullName": "Mohammed Bukari, MD",
+    "investigatorTitle": "Principal Investigator",
+    "type": "PRINCIPAL_INVESTIGATOR"
+   }
+  },
+  "statusModule": {
+   "completionDateStruct": {
+    "date": "2024-07-31",
+    "type": "ACTUAL"
+   },
+   "expandedAccessInfo": {
+    "hasExpandedAccess": false
+   },
+   "lastUpdatePostDateStruct": {
+    "date": "2025-12-15",
+    "type": "ACTUAL"
+   },
+   "lastUpdateSubmitDate": "2025-11-26",
+   "overallStatus": "COMPLETED",
+   "primaryCompletionDateStruct": {
+    "date": "2024-07-31",
+    "type": "ACTUAL"
+   },
+   "resultsFirstPostDateStruct": {
+    "date": "2025-12-15",
+    "type": "ACTUAL"
+   },
+   "resultsFirstSubmitDate": "2025-07-30",
+   "resultsFirstSubmitQcDate": "2025-11-26",
+   "startDateStruct": {
+    "date": "2020-03-20",
+    "type": "ACTUAL"
+   },
+   "statusVerifiedDate": "2025-07",
+   "studyFirstPostDateStruct": {
+    "date": "2019-12-13",
+    "type": "ACTUAL"
+   },
+   "studyFirstSubmitDate": "2019-12-10",
+   "studyFirstSubmitQcDate": "2019-12-11"
+  }
+ },
+ "resultsSection": {
+  "adverseEventsModule": {
+   "description": "National Cancer Institute Common Terminology of Standard Adverse Effect (NCI CTCAE v5.0)",
+   "eventGroups": [
+    {
+     "deathsNumAffected": 0,
+     "deathsNumAtRisk": 40,
+     "description": "Montelukast(Singulair) 10mg to be taken in addition to standard institutional premedication\n\nMontelukast 10 Mg Oral Tablet: Montelukast(Singulair) 10mg to be taken at least 2 hours prior to initiation of monoclonal antibody infusion addition to institutional protocol premedication regiment",
+     "id": "EG000",
+     "otherNumAffected": 2,
+     "otherNumAtRisk": 40,
+     "seriousNumAffected": 12,
+     "seriousNumAtRisk": 40,
+     "title": "Montelukast (Singulair)"
+    }
+   ],
+   "frequencyThreshold": "5",
+   "otherEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "notes": "Diarrhea, rash, nausea and vomiting",
+     "organSystem": "Immune system disorders",
+     "sourceVocabulary": "NCI CTCAE v5.0",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 2,
+       "numAtRisk": 40,
+       "numEvents": 2
+      }
+     ],
+     "term": "National Cancer Institute Common Terminology of Standard Adverse Effect (NCI CTCAE v5.0)"
+    }
+   ],
+   "seriousEvents": [
+    {
+     "assessmentType": "SYSTEMATIC_ASSESSMENT",
+     "organSystem": "Immune system disorders",
+     "sourceVocabulary": "NCI CTCAE v5.0",
+     "stats": [
+      {
+       "groupId": "EG000",
+       "numAffected": 12,
+       "numAtRisk": 40,
+       "numEvents": 12
+      }
+     ],
+     "term": "Infusion reaction"
+    }
+   ],
+   "timeFrame": "6 months post start of cycle 1 of infusion"
+  },
+  "baselineCharacteristicsModule": {
+   "denoms": [
+    {
+     "counts": [
+      {
+       "groupId": "BG000",
+       "value": "40"
+      }
+     ],
+     "units": "Participants"
+    }
+   ],
+   "groups": [
+    {
+     "description": "Phase II single arm open label study evaluating 10 mg Montelukast given at least 1 hour prior to infusion of each dose of Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab) in addition to standard premedication up to 6 doses",
+     "id": "BG000",
+     "title": "Open Label Single Arm Treatment Group"
+    }
+   ],
+   "measures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          }
+         ],
+         "title": "<=18 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "18"
+          }
+         ],
+         "title": "Between 18 and 65 years"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "22"
+          }
+         ],
+         "title": ">=65 years"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Age, Categorical",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "spread": "15.9",
+           "value": "63"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "dispersionType": "STANDARD_DEVIATION",
+     "paramType": "MEAN",
+     "title": "Age, Continuous",
+     "unitOfMeasure": "years"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "25"
+          }
+         ],
+         "title": "Female"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "15"
+          }
+         ],
+         "title": "Male"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Sex: Female, Male",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          }
+         ],
+         "title": "American Indian or Alaska Native"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          }
+         ],
+         "title": "Asian"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          }
+         ],
+         "title": "Native Hawaiian or Other Pacific Islander"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "3"
+          }
+         ],
+         "title": "Black or African American"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "25"
+          }
+         ],
+         "title": "White"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "0"
+          }
+         ],
+         "title": "More than one race"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "11"
+          }
+         ],
+         "title": "Unknown or Not Reported"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Race (NIH/OMB)",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "40"
+          }
+         ]
+        }
+       ],
+       "title": "United States"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Region of Enrollment",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "15"
+          }
+         ],
+         "title": "At least 1 medication allergy"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "25"
+          }
+         ],
+         "title": "No Medication allergy"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Medication allergy",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "7"
+          }
+         ]
+        }
+       ],
+       "title": "Present"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "33"
+          }
+         ]
+        }
+       ],
+       "title": "Absent"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "At least 1 Atopic Condition (",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "21"
+          }
+         ],
+         "title": "Rituximab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "7"
+          }
+         ],
+         "title": "Daratumumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "3"
+          }
+         ],
+         "title": "Blinatumomab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "5"
+          }
+         ],
+         "title": "Gemtuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "1"
+          }
+         ],
+         "title": "Elotuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "3"
+          }
+         ],
+         "title": "Obinutuzumab"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Monoclonal Antibody Treatment",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "3"
+          }
+         ],
+         "title": "Follicular lymphoma"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "12"
+          }
+         ],
+         "title": "Diffuse Large B cell Lymphoma"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "4"
+          }
+         ],
+         "title": "Marginal Zone Lymphoma"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "8"
+          }
+         ],
+         "title": "Multiple Myeloma/amyloidosis"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "2"
+          }
+         ],
+         "title": "CLL"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "3"
+          }
+         ],
+         "title": "ALL"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "6"
+          }
+         ],
+         "title": "AML"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "BG000",
+           "value": "2"
+          }
+         ],
+         "title": "ITP/AIHA"
+        }
+       ]
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "title": "Diagnosis",
+     "unitOfMeasure": "Participants"
+    }
+   ]
+  },
+  "moreInfoModule": {
+   "certainAgreement": {
+    "piSponsorEmployee": true
+   },
+   "pointOfContact": {
+    "email": "Mohammed.Bukari@ucsf.edu",
+    "organization": "UCSF Fresno/Community Cancer Institute",
+    "phone": "3473019055",
+    "title": "Mohammed Sani Bukari MD, Associate clinical professor"
+   }
+  },
+  "outcomeMeasuresModule": {
+   "outcomeMeasures": [
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "14"
+          }
+         ],
+         "title": "Infusion reaction"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "26"
+          }
+         ],
+         "title": "No infusion reaction"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "40"
+          }
+         ],
+         "units": "Participants"
+        }
+       ],
+       "title": "Cycle 1 infusion reaction"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "4"
+          }
+         ],
+         "title": "Infusion reaction"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "35"
+          }
+         ],
+         "title": "No infusion reaction"
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "39"
+          }
+         ],
+         "units": "Participants"
+        }
+       ],
+       "title": "Cycle 2-6 infusion reaction"
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "The incidence rate of infusion reaction includes all clinical sign and symptoms of reaction graded by CTCAE v5.0 in patients receiving each cycle monoclonal antibody infusions. The grade and rate of each grade will be measured and or calculated for each cycle of infusion up to 6 cycles or treatment discontinuation which ever comes first",
+     "groups": [
+      {
+       "description": "Montelukast(Singulair) 10mg to be taken in addition to standard institutional premedication\n\nMontelukast 10 Mg Oral Tablet: Montelukast(Singulair) 10mg to be taken at least 2 hours prior to initiation of monoclonal antibody infusion addition to institutional protocol premedication regiment",
+       "id": "OG000",
+       "title": "Montelukast (Singulair)"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "The incidence rate of all grades of infusion reaction on the day of infusion during or after administration of cycle 1 of Monoclonal Antibody treatment in all participants",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Through study completion (average 6 months)",
+     "title": "Number of Participants With Standard Infusion Reactions (SIR) at Cycle 1 and During Subsequent Cycles of Monoclonal Antibody Infusion",
+     "type": "PRIMARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "151.0",
+           "value": "267.0"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "70.3",
+           "value": "194.0"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "21"
+          },
+          {
+           "groupId": "OG001",
+           "value": "21"
+          }
+         ],
+         "units": "Participants"
+        },
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "21"
+          },
+          {
+           "groupId": "OG001",
+           "value": "76"
+          }
+         ],
+         "units": "Number of infusion"
+        }
+       ],
+       "title": "Rituximab infusions"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "56.0",
+           "value": "311.0"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "18.0",
+           "value": "218.5"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          },
+          {
+           "groupId": "OG001",
+           "value": "3"
+          }
+         ],
+         "units": "Participants"
+        },
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          },
+          {
+           "groupId": "OG001",
+           "value": "15"
+          }
+         ],
+         "units": "Number of infusion"
+        }
+       ],
+       "title": "Obinutuzumab infusions"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "132.0",
+           "value": "110.0"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "103.7",
+           "value": "87.4"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "7"
+          },
+          {
+           "groupId": "OG001",
+           "value": "7"
+          }
+         ],
+         "units": "Participants"
+        },
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "7"
+          },
+          {
+           "groupId": "OG001",
+           "value": "33"
+          }
+         ],
+         "units": "Number of infusion"
+        }
+       ],
+       "title": "Daratumumab infusions"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "59.7",
+           "value": "162.8"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "391.4",
+           "value": "292.4"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "5"
+          },
+          {
+           "groupId": "OG001",
+           "value": "5"
+          }
+         ],
+         "units": "Participants"
+        },
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "5"
+          },
+          {
+           "groupId": "OG001",
+           "value": "8"
+          }
+         ],
+         "units": "Number of infusion"
+        }
+       ],
+       "title": "Gemtuzumab infusions"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "spread": "84.3",
+           "value": "60.0"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "244.0",
+           "value": "115.5"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          },
+          {
+           "groupId": "OG001",
+           "value": "3"
+          }
+         ],
+         "units": "Participants"
+        },
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          },
+          {
+           "groupId": "OG001",
+           "value": "15"
+          }
+         ],
+         "units": "Number of infusion"
+        }
+       ],
+       "title": "Blinatumomab infusions"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "comment": "Only one data point captured for this instance",
+           "groupId": "OG000",
+           "spread": "NA",
+           "value": "176"
+          },
+          {
+           "groupId": "OG001",
+           "spread": "11.4",
+           "value": "68.0"
+          }
+         ]
+        }
+       ],
+       "denoms": [
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          },
+          {
+           "groupId": "OG001",
+           "value": "1"
+          }
+         ],
+         "units": "Participants"
+        },
+        {
+         "counts": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          },
+          {
+           "groupId": "OG001",
+           "value": "5"
+          }
+         ],
+         "units": "Number of infusion"
+        }
+       ],
+       "title": "Elotuzumab infusions"
+      }
+     ],
+     "denomUnitsSelected": "Number of infusion",
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        },
+        {
+         "groupId": "OG001",
+         "value": "40"
+        }
+       ],
+       "units": "Participants"
+      },
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        },
+        {
+         "groupId": "OG001",
+         "value": "152"
+        }
+       ],
+       "units": "Number of infusion"
+      }
+     ],
+     "description": "The time from start to end of each cycle of infusion of monoclonal antibody will be measured in the study subject up to 6 cycles or treatment discontinuation which ever comes first. Average infusion time will then be calculated.",
+     "dispersionType": "Standard Deviation",
+     "groups": [
+      {
+       "description": "Phase II single arm open label study evaluating 10 mg Montelukast given at least 1 hour prior to infusion of each dose of Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab) in addition to standard premedication up to 6 doses",
+       "id": "OG000",
+       "title": "Open Label Single Arm Treatment Group - Cycle 1 Infusion"
+      },
+      {
+       "description": "Phase II single arm open label study evaluating 10 mg Montelukast given at least 1 hour prior to infusion of each dose of Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab) in addition to standard premedication up to 6 doses",
+       "id": "OG001",
+       "title": "Open Label Single Arm Treatment Group - Cycles 2-6"
+      }
+     ],
+     "paramType": "MEAN",
+     "populationDescription": "Total population is separated to the differing monoclonal antibody treatment regimen",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Through study completion (average 6 months)",
+     "title": "Average Infusion Duration of Each Cycle of the Monoclonal Antibody Infusion in the Study Subject",
+     "type": "SECONDARY",
+     "typeUnitsAnalyzed": "Number of infusion",
+     "unitOfMeasure": "minutes"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "14"
+          }
+         ],
+         "title": "Infusion reactions"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "26"
+          }
+         ],
+         "title": "No infusion reactions"
+        }
+       ],
+       "title": "Infusion reactions (all grades) of cycle 1"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "4"
+          }
+         ],
+         "title": "Infusion reactions"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "36"
+          }
+         ],
+         "title": "No infusion reactions"
+        }
+       ],
+       "title": "Infusion reactions (grade 3 or greater) of cycle 1"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "4"
+          }
+         ],
+         "title": "Infusion reactions"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "36"
+          }
+         ],
+         "title": "No infusion reactions"
+        }
+       ],
+       "title": "Infusion reactions (all grades) of cycle 2-6"
+      },
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "0"
+          }
+         ],
+         "title": "Infusion reactions"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "40"
+          }
+         ],
+         "title": "No infusion reactions"
+        }
+       ],
+       "title": "Infusion reactions (grade 3 or greater) of cycle 2-6"
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "The incidence rate of Grade 3 infusion reaction includes all clinical sign and symptoms of reaction graded by CTCAE v5.0 as grade 3 in patients receiving all monoclonal antibodies through out the entire duration of treatment(up to 6 cycles or till treatment is discontinue which ever comes first",
+     "groups": [
+      {
+       "description": "Montelukast(Singulair) 10mg to be taken in addition to standard institutional premedication\n\nMontelukast 10 Mg Oral Tablet: Montelukast(Singulair) 10mg to be taken at least 2 hours prior to initiation of monoclonal antibody infusion addition to institutional protocol premedication regiment",
+       "id": "OG000",
+       "title": "Montelukast (Singulair)"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "Patient who had infusion reaction",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Through study completion (average 6 months)",
+     "title": "Incidence Rate of Grade 3 or More Monoclonal Antibody Infusion Throughout the Entire Duration of Infusion (up to 6 Cycles or Till Discontinuation Whichever Comes First)",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "37"
+          }
+         ],
+         "title": "No"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          }
+         ],
+         "title": "Yes"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "description": "Rate at which monoclonal antibody treatment is stopped and changed to new treatment due to adverse drug reaction attributed to monoclonal antibody infusion",
+     "groups": [
+      {
+       "description": "Phase II single arm open label study evaluating 10 mg Montelukast given at least 1 hour prior to infusion of each dose of Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab) in addition to standard premedication up to 6 doses",
+       "id": "OG000",
+       "title": "Open Label Single Arm Treatment Group"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Through study completion (average 6 months)",
+     "title": "Discontinuation Rate of Monoclonal Antibody Infusion Due to SIRs",
+     "type": "SECONDARY",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "21"
+          }
+         ],
+         "title": "Rituximab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "7"
+          }
+         ],
+         "title": "Daratumumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "5"
+          }
+         ],
+         "title": "Gemtuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          }
+         ],
+         "title": "Obinutuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          }
+         ],
+         "title": "Blinatumomab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          }
+         ],
+         "title": "Elotuzumab"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "groups": [
+      {
+       "description": "Breakdown of infusion drugs",
+       "id": "OG000",
+       "title": "Open Label Single Arm Treatment Group"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Cycle 1",
+     "title": "Infusion Data Cycle 1",
+     "type": "OTHER_PRE_SPECIFIED",
+     "unitOfMeasure": "Participants"
+    },
+    {
+     "classes": [
+      {
+       "categories": [
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "20"
+          }
+         ],
+         "title": "Rituximab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "7"
+          }
+         ],
+         "title": "Daratumumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "5"
+          }
+         ],
+         "title": "Gemtuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          }
+         ],
+         "title": "Obinutuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "3"
+          }
+         ],
+         "title": "Blinatumomab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          }
+         ],
+         "title": "Elotuzumab"
+        },
+        {
+         "measurements": [
+          {
+           "groupId": "OG000",
+           "value": "1"
+          }
+         ],
+         "title": "Removed from study"
+        }
+       ]
+      }
+     ],
+     "denoms": [
+      {
+       "counts": [
+        {
+         "groupId": "OG000",
+         "value": "40"
+        }
+       ],
+       "units": "Participants"
+      }
+     ],
+     "groups": [
+      {
+       "description": "Breakdown of infusion drugs",
+       "id": "OG000",
+       "title": "Open Label Single Arm Treatment Group"
+      }
+     ],
+     "paramType": "COUNT_OF_PARTICIPANTS",
+     "populationDescription": "1 patient was taken off study due to covid-19 pandemic and suspension of non-essential clinical trial",
+     "reportingStatus": "POSTED",
+     "timeFrame": "Cycle 2-6",
+     "title": "Infusion Data Cycle 2-6",
+     "type": "OTHER_PRE_SPECIFIED",
+     "unitOfMeasure": "Participants"
+    }
+   ]
+  },
+  "participantFlowModule": {
+   "groups": [
+    {
+     "description": "Phase II single arm open label study evaluating 10 mg Montelukast given at least 1 hour prior to infusion of each dose of Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab) in addition to standard premedication up to 6 doses",
+     "id": "FG000",
+     "title": "Open Label Single Arm Treatment Group"
+    }
+   ],
+   "periods": [
+    {
+     "dropWithdraws": [
+      {
+       "reasons": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "1"
+        }
+       ],
+       "type": "1 patient was taken off due to covid-19 pandemic shut down"
+      }
+     ],
+     "milestones": [
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "40"
+        }
+       ],
+       "type": "STARTED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "39"
+        }
+       ],
+       "type": "COMPLETED"
+      },
+      {
+       "achievements": [
+        {
+         "groupId": "FG000",
+         "numSubjects": "1"
+        }
+       ],
+       "type": "NOT COMPLETED"
+      }
+     ],
+     "title": "Overall Study"
+    }
+   ],
+   "preAssignmentDetails": "Patients with hematologic disorders or malignancies starting on any of the following monoclonal antibodies alone or in combination with chemotherapy (Blinatumomab, Daratumumab, Elotuzumab, Gemtuzumab, Obinutuzumab, and Rituximab",
+   "recruitmentDetails": "Hematology and Oncology Clinic of Community Cancer Institute"
+  }
+ }
+}

@@ -1,0 +1,189 @@
+{
+ "changes": [
+  {
+   "version": 0,
+   "date": "2014-02-10",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [],
+   "lastUpdateSubmitQcDate": "2014-02-10"
+  },
+  {
+   "version": 1,
+   "date": "2014-09-04",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2014-09-04"
+  },
+  {
+   "version": 2,
+   "date": "2015-03-04",
+   "status": "NOT_YET_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2015-03-04"
+  },
+  {
+   "version": 3,
+   "date": "2015-10-14",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Contacts/Locations"
+   ],
+   "lastUpdateSubmitQcDate": "2015-10-14"
+  },
+  {
+   "version": 4,
+   "date": "2016-11-15",
+   "status": "RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Description",
+    "Arms and Interventions",
+    "IPDSharing",
+    "References"
+   ],
+   "lastUpdateSubmitQcDate": "2016-11-15"
+  },
+  {
+   "version": 5,
+   "date": "2017-04-18",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Design",
+    "Contacts/Locations",
+    "References"
+   ],
+   "lastUpdateSubmitQcDate": "2017-04-18"
+  },
+  {
+   "version": 6,
+   "date": "2018-02-06",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2018-02-06"
+  },
+  {
+   "version": 7,
+   "date": "2018-07-27",
+   "status": "ACTIVE_NOT_RECRUITING",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status"
+   ],
+   "lastUpdateSubmitQcDate": "2018-07-27"
+  },
+  {
+   "version": 8,
+   "date": "2019-01-15",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "unpostedEvents": [
+    {
+     "type": "RELEASE",
+     "date": "2019-11-12"
+    },
+    {
+     "type": "UNRELEASE",
+     "date": "2019-11-12"
+    }
+   ],
+   "moduleLabels": [
+    "Study Status",
+    "Study Design"
+   ],
+   "lastUpdateSubmitQcDate": "2019-01-15"
+  },
+  {
+   "version": 9,
+   "date": "2019-11-13",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Description",
+    "Arms and Interventions",
+    "Outcome Measures",
+    "Document Section",
+    "Participant Flow",
+    "Baseline Characteristics",
+    "Outcome Measures (Results)",
+    "Adverse Events",
+    "Limitations and Caveats",
+    "More Information"
+   ],
+   "lastUpdateSubmitQcDate": "2019-11-13"
+  },
+  {
+   "version": 10,
+   "date": "2019-12-18",
+   "status": "COMPLETED",
+   "studyType": "INTERVENTIONAL",
+   "moduleLabels": [
+    "Study Status",
+    "Study Design",
+    "Outcome Measures",
+    "Outcome Measures (Results)",
+    "Limitations and Caveats"
+   ],
+   "lastUpdateSubmitQcDate": "2019-12-18"
+  }
+ ],
+ "originalData": {
+  "primaryOutcomes": [
+   {
+    "measure": "Change in blood pressure",
+    "description": "Change in blood pressure from enrollment to the end of the 12-month follow up period as a continuous outcome,",
+    "timeFrame": "12 months"
+   }
+  ],
+  "secondaryOutcomes": [
+   {
+    "measure": "ACE&#x2F;ARB prescription by a clinician",
+    "description": "Percent of persons with controlled blood pressure, defined as less than 140&#x2F;90 at 2 consecutive visits.",
+    "timeFrame": "12 months"
+   }
+  ],
+  "otherOutcomes": [
+   {
+    "measure": "testing time",
+    "description": "Time in minutes to order and interpret tests.\nReported by Primary Care Providers and pharmacists.",
+    "timeFrame": "24 months"
+   },
+   {
+    "measure": "Testing Cost",
+    "description": "Reported by Primary Care Providers and pharmacists.\nCost in dollars of testing and pharmacist time.",
+    "timeFrame": "24 months"
+   }
+  ],
+  "enrollmentInfo": {
+   "count": 135,
+   "type": "ESTIMATED"
+  },
+  "orgFullNameSame": true,
+  "responsiblePartySame": true,
+  "leadSponsorSame": true
+ },
+ "lastUpdateVersions": {
+  "outcomes": 10,
+  "primaryOutcomes": 10,
+  "secondaryOutcomes": 10,
+  "otherOutcomes": 9,
+  "enrollmentInfo": 10
+ },
+ "outcomesUpdateCount": 2
+}

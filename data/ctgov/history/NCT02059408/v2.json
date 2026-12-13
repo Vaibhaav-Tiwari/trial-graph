@@ -1,0 +1,236 @@
+{
+ "studyVersion": 2,
+ "study": {
+  "protocolSection": {
+   "identificationModule": {
+    "nctId": "NCT02059408",
+    "orgStudyIdInfo": {
+     "id": "CP2014R34"
+    },
+    "organization": {
+     "fullName": "University of California, San Francisco",
+     "class": "OTHER"
+    },
+    "briefTitle": "Screen-and-treat Program for Chronic Kidney Disease- High Risk Persons",
+    "officialTitle": "Can a Targeted Screen-and-treat Program for Chronic Kidney Disease Improve Blood Pressure (BP) Management Among Persons at High Risk for Complications ?"
+   },
+   "statusModule": {
+    "statusVerifiedDate": "2015-03",
+    "overallStatus": "NOT_YET_RECRUITING",
+    "expandedAccessInfo": {
+     "hasExpandedAccess": false
+    },
+    "startDateStruct": {
+     "date": "2015-05"
+    },
+    "primaryCompletionDateStruct": {
+     "date": "2017-01",
+     "type": "ESTIMATED"
+    },
+    "completionDateStruct": {
+     "date": "2017-05",
+     "type": "ESTIMATED"
+    },
+    "studyFirstSubmitDate": "2014-01-17",
+    "studyFirstSubmitQcDate": "2014-02-10",
+    "studyFirstPostDateStruct": {
+     "date": "2014-02-11",
+     "type": "ESTIMATED"
+    },
+    "lastUpdateSubmitDate": "2015-03-04",
+    "lastUpdatePostDateStruct": {
+     "date": "2015-03-06",
+     "type": "ESTIMATED"
+    }
+   },
+   "sponsorCollaboratorsModule": {
+    "responsibleParty": {
+     "type": "SPONSOR"
+    },
+    "leadSponsor": {
+     "name": "University of California, San Francisco",
+     "class": "OTHER"
+    }
+   },
+   "oversightModule": {
+    "oversightHasDmc": false
+   },
+   "descriptionModule": {
+    "briefSummary": "The overall hypothesis of this trial is that screening for chronic kidney disease, followed by education or treatment program will improve blood pressure control among hypertensive non-diabetic persons."
+   },
+   "conditionsModule": {
+    "conditions": [
+     "Hypertension"
+    ]
+   },
+   "designModule": {
+    "studyType": "INTERVENTIONAL",
+    "phases": [
+     "PHASE3"
+    ],
+    "designInfo": {
+     "allocation": "RANDOMIZED",
+     "interventionModel": "PARALLEL",
+     "primaryPurpose": "TREATMENT",
+     "maskingInfo": {
+      "masking": "NONE"
+     }
+    },
+    "enrollmentInfo": {
+     "count": 135,
+     "type": "ESTIMATED"
+    }
+   },
+   "armsInterventionsModule": {
+    "armGroups": [
+     {
+      "label": "Usual Care",
+      "type": "NO_INTERVENTION"
+     },
+     {
+      "label": "Screen-Educate",
+      "type": "ACTIVE_COMPARATOR",
+      "description": "education program to improve blood pressure control among hypertensive non-diabetic persons.",
+      "interventionNames": [
+       "Other: Screen-Educate"
+      ]
+     },
+     {
+      "label": "Screen-Educate and Intensify Treatment",
+      "type": "ACTIVE_COMPARATOR",
+      "description": "education and treatment program to improve blood pressure control among hypertensive non-diabetic persons.",
+      "interventionNames": [
+       "Other: Screen-Educate",
+       "Other: Screen-Educate and Treat"
+      ]
+     }
+    ],
+    "interventions": [
+     {
+      "type": "OTHER",
+      "name": "Screen-Educate",
+      "armGroupLabels": [
+       "Screen-Educate",
+       "Screen-Educate and Intensify Treatment"
+      ]
+     },
+     {
+      "type": "OTHER",
+      "name": "Screen-Educate and Treat",
+      "armGroupLabels": [
+       "Screen-Educate and Intensify Treatment"
+      ]
+     }
+    ]
+   },
+   "outcomesModule": {
+    "primaryOutcomes": [
+     {
+      "measure": "Change in blood pressure",
+      "description": "Change in blood pressure from enrollment to the end of the 12-month follow up period as a continuous outcome,",
+      "timeFrame": "12 months"
+     }
+    ],
+    "secondaryOutcomes": [
+     {
+      "measure": "ACE&#x2F;ARB prescription by a clinician",
+      "description": "Percent of persons with controlled blood pressure, defined as less than 140&#x2F;90 at 2 consecutive visits.",
+      "timeFrame": "12 months"
+     }
+    ],
+    "otherOutcomes": [
+     {
+      "measure": "testing time",
+      "description": "Time in minutes to order and interpret tests.\nReported by Primary Care Providers and pharmacists.",
+      "timeFrame": "24 months"
+     },
+     {
+      "measure": "Testing Cost",
+      "description": "Reported by Primary Care Providers and pharmacists.\nCost in dollars of testing and pharmacist time.",
+      "timeFrame": "24 months"
+     }
+    ]
+   },
+   "eligibilityModule": {
+    "eligibilityCriteria": "<p>Inclusion Criteria:</p><p>The entire primary care medical practice at SFVAMC will be considered.\nRandomization will occur at the team (nurse) level.\nWithin each team, individual patients will be considered eligible for chronic kidney disease screening by this protocol and inclusion in our trial if they have hypertension without concomitant diabetes, and no prior recorded diagnosis of chronic kidney disease.\nHypertension will be defined as systolic blood pressure &gt;140 or diastolic blood pressure &gt;90 mmHg at more than two encounters (any encounter) within the previous 3 years or a documented diagnosis of hypertension (listed in problem list or ICD-9 code).\nDiagnosed chronic kidney disease will be defined as a documentation of chronic kidney disease in the problem list or ICD-9 code or on-going nephrology follow up.\nWe define diagnosed chronic kidney disease without consideration of estimated glomerular filtration rate by creatinine or albumin-creatinine-ratio in the laboratory section of the medical record, since work from our group and others has shown that awareness and recognition of chronic kidney disease is extremely low, even among persons with documented reduced estimated glomerular filtration rate or albuminuria.\nPersons will be required to have seen their physician at least one time within the past 18 months.</p><p>Exclusion Criteria:</p><p>Kidney transplant recipients, pregnant women, and individuals with an estimated glomerular filtration rate &lt;15 ml&#x2F;min&#x2F;1.73\nm2 will be excluded from this study as they likely need specialty care for uncontrolled hypertension.\nPersons aged &gt;80 will be excluded because data on aggressive blood pressure lowering in this population are less clear and adverse effects associated with aggressive blood pressure control have been well documented.\nWe will exclude persons with New York Heart Association class III or IV heart failure, known ejection fraction &lt;25%, or documented allergy to Angiotensin-Converting Enzyme&#x2F;Angiotensin II Receptor Blockers.\nOther exclusion criteria relate to the required ability to communicate with providers and provide informed consent: prevalent dementia, impaired cognition or severe mental illness; expected life expectancy &lt;6 months; severe visual impairment in the absence of an available caretaker who can read.</p>",
+    "healthyVolunteers": false,
+    "sex": "ALL",
+    "minimumAge": "18 Years",
+    "maximumAge": "80 Years",
+    "stdAges": [
+     "ADULT",
+     "OLDER_ADULT"
+    ]
+   },
+   "contactsLocationsModule": {
+    "centralContacts": [
+     {
+      "name": "Carmen Peralta, MD, MAS",
+      "role": "CONTACT",
+      "phone": "415-221-4810"
+     },
+     {
+      "name": "Erica Day, MPH",
+      "role": "CONTACT",
+      "phone": "415-221-4810",
+      "phoneExt": "3383",
+      "email": "erica.day@va.gov"
+     }
+    ],
+    "overallOfficials": [
+     {
+      "name": "Carmen A Peralta, MD, MAS",
+      "affiliation": "San Francisco Veterans Affairs Medical Center",
+      "role": "PRINCIPAL_INVESTIGATOR"
+     },
+     {
+      "name": "Erica Day, MPH",
+      "affiliation": "San Francisco Veterans Affairs Medical Center",
+      "role": "STUDY_DIRECTOR"
+     }
+    ],
+    "locations": [
+     {
+      "facility": "San Francisco Veteran Affairs Medical Center",
+      "city": "San Francisco",
+      "state": "California",
+      "zip": "94121",
+      "country": "United States",
+      "contacts": [
+       {
+        "name": "Carmen A Peralta, MD, MAS",
+        "role": "CONTACT",
+        "phone": "415-221-4810"
+       },
+       {
+        "name": "Erica Day, MPH",
+        "role": "CONTACT",
+        "phone": "415-221-4810",
+        "phoneExt": "3382",
+        "email": "erica.day@va.gov"
+       },
+       {
+        "name": "Carmen Peralta, MD, MAS",
+        "role": "PRINCIPAL_INVESTIGATOR"
+       }
+      ],
+      "geoPoint": {
+       "lat": 37.77493,
+       "lon": -122.41942
+      }
+     }
+    ]
+   },
+   "referencesModule": {
+    "references": [
+     {
+      "pmid": "28399844",
+      "type": "DERIVED",
+      "citation": "Peralta CA, Frigaard M, Rubinsky AD, Rolon L, Lo L, Voora S, Seal K, Tuot D, Chao S, Lui K, Chiao P, Powe N, Shlipak M. Implementation of a pragmatic randomized trial of screening for chronic kidney disease to improve care among non-diabetic hypertensive veterans. BMC Nephrol. 2017 Apr 12;18(1):132. doi: 10.1186&#x2F;s12882-017-0541-6."
+     }
+    ]
+   }
+  },
+  "hasResults": false
+ }
+}
