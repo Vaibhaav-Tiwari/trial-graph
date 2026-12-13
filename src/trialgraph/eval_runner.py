@@ -182,6 +182,11 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _bt(summary: dict[str, Any], system: str, qt: str) -> dict[str, Any] | None:
+    """One system's entry for a question type, or None when its run did not cover that type (a --limit run)."""
+    return summary[system]["by_question_type"].get(qt)
+
+
 def _rate(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.1%}"
 
@@ -212,8 +217,8 @@ def why_baselines_miss(summary: dict[str, Any], qtypes: list[str], records: list
          "| Question type | " + " | ".join(f"{LABELS[s]}: trials / abstained" for s in systems) + " |",
          "|---|" + "---:|" * len(systems)]
     for qt in qtypes:
-        cells = [f"{summary[s]['by_question_type'][qt]['mean_trials_in_context']:.1f} / "
-                 f"{summary[s]['by_question_type'][qt]['abstained']}" for s in systems]
+        cells = [f"{e['mean_trials_in_context']:.1f} / {e['abstained']}" if (e := _bt(summary, s, qt)) else "—"
+                 for s in systems]
         L.append(f"| {qt} | " + " | ".join(cells) + " |")
     L.append("| All | " + " | ".join(f"{summary[s]['mean_trials_in_context']:.1f} / {summary[s]['abstained']}"
                                      for s in systems) + " |")
@@ -305,7 +310,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
           "|---|---:|" + "---:|" * len(systems)]
     for qt in qtypes:
         n = summary[systems[0]]["by_question_type"].get(qt, {}).get("n", 0)
-        cells = [f"{summary[s]['by_question_type'][qt]['accuracy']:.1%}" for s in systems]
+        cells = [f"{e['accuracy']:.1%}" if (e := _bt(summary, s, qt)) else "—" for s in systems]
         L.append(f"| {qt} | {n} | " + " | ".join(cells) + " |")
     if "longctx" in summary:
         c = summary["longctx"]
@@ -320,9 +325,9 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
     L += ["", "## Where each system wins (A, B, TrialGraph)", ""]
     if "trialgraph" in summary:
         for qt in qtypes:
-            acc = {s: summary[s]["by_question_type"][qt]["accuracy"] for s in competitors}
+            acc = {s: e["accuracy"] for s in competitors if (e := _bt(summary, s, qt))}
             best = max(acc.values())
-            winners = [LABELS[s] for s in competitors if acc[s] == best]
+            winners = [LABELS[s] for s in acc if acc[s] == best]
             L.append(f"- {qt}: {' and '.join(winners)} ({best:.1%})"
                      + (" (tie)" if len(winners) > 1 else ""))
     L += why_baselines_miss(summary, qtypes, records)
@@ -374,13 +379,16 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
     groups = ["Overall"] + qtypes
     width = 0.8 / len(systems)
     for i, s in enumerate(systems):
-        vals = [summary[s]["accuracy"]] + [summary[s]["by_question_type"][qt]["accuracy"] for qt in qtypes]
+        vals = [summary[s]["accuracy"]] + [e["accuracy"] if (e := _bt(summary, s, qt)) else float("nan")
+                                           for qt in qtypes]
         xs = [g + (i - (len(systems) - 1) / 2) * width for g in range(len(groups))]
         bars = ax.bar(xs, [v * 100 for v in vals], width * 0.92, color=COLORS[s], label=LABELS[s])
         for b, v in zip(bars, vals, strict=True):
+            if math.isnan(v):
+                continue
             ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{v:.0%}", ha="center", va="bottom",
                     fontsize=7.5, color="#3d3d3a")
-    ns = [summary[systems[0]]["n"]] + [summary[systems[0]]["by_question_type"][qt]["n"] for qt in qtypes]
+    ns = [summary[systems[0]]["n"]] + [max(e["n"] for s in systems if (e := _bt(summary, s, qt))) for qt in qtypes]
     ax.set_xticks(range(len(groups)), [f"{g.replace(' ', chr(10))}\n(n={n})" for g, n in zip(groups, ns, strict=True)])
     ax.set_ylabel("Accuracy (%)")
     ax.set_ylim(0, 110)
