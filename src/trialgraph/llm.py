@@ -25,6 +25,7 @@ If the context does not contain enough information, reply with exactly: {ABSTAIN
 
 End your reply with one line in this form:
 ANSWER: <short answer>
+Put the short answer on the same line as ANSWER:.
 For a list, separate values with commas. For a count, give the number. For a percentage, give the number
 followed by %. For a "how common" question, give the percentage of matching trials and a label. For a yes/no question, give Yes or No. For a trial, give its official title."""
 
@@ -65,9 +66,16 @@ def cited_numbers(text: str) -> list[int]:
 
 
 def final_answer(text: str) -> str:
-    """The text after the last ``ANSWER:`` line, or the whole reply when the line is missing."""
-    matches = re.findall(r"^\s*\**ANSWER\**\s*:\s*(.+)$", text, flags=re.IGNORECASE | re.MULTILINE)
-    return (matches[-1] if matches else text).strip()
+    """The value on the last ``ANSWER:`` line (or the next line when it is empty); "" when there is none."""
+    lines = text.splitlines()
+    for i in range(len(lines) - 1, -1, -1):
+        m = re.match(r"^\s*\**ANSWER\**\s*:\**\s*(.*)$", lines[i], flags=re.IGNORECASE)
+        if m:
+            value = m.group(1).strip()
+            if not value:
+                value = next((x.strip() for x in lines[i + 1:] if x.strip()), "")
+            return value
+    return ""
 
 
 def is_abstention(text: str) -> bool:
@@ -89,8 +97,20 @@ class LLM(Protocol):
     async def complete(self, system: str, user: str) -> LLMReply: ...
 
 
+def supports_temperature_zero(model: str) -> bool:
+    """False for models that reject any temperature but 1 (litellm's check; e.g. claude-sonnet-5-5)."""
+    if not model.startswith("anthropic/"):
+        return True
+    from litellm.llms.anthropic.common_utils import AnthropicModelInfo
+
+    return bool(AnthropicModelInfo._supports_sampling_params(model.split("/", 1)[1]))
+
+
 class LiteLLM:
-    """litellm chat completion at temperature 0. Cost comes from litellm's price table for the model."""
+    """litellm chat completion at temperature 0, or the model's fixed sampling when it rejects 0.
+
+    Cost comes from litellm's price table for the model.
+    """
 
     def __init__(self, settings: Settings | None = None, *, max_tokens: int = 600) -> None:
         self.settings = settings or Settings.from_env()
@@ -99,6 +119,7 @@ class LiteLLM:
         model = self.settings.llm_model
         self.model = model if "/" in model else f"{provider}/{model}"
         self.max_tokens = max_tokens
+        self.temperature = 0.0 if supports_temperature_zero(self.model) else None
 
     async def complete(self, system: str, user: str) -> LLMReply:
         import litellm
@@ -107,7 +128,7 @@ class LiteLLM:
         resp = await litellm.acompletion(
             model=self.model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            temperature=0.0,
+            **({"temperature": self.temperature} if self.temperature is not None else {}),
             max_tokens=self.max_tokens,
             api_key=self.api_key,
             num_retries=3,
