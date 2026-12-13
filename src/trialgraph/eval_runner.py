@@ -457,6 +457,27 @@ def render_only(settings: Settings) -> int:
     return 0
 
 
+def stratified_sample(items: list[QAItem], n: int, seed: int) -> list[QAItem]:
+    """`n` questions, allocated to each question_type in proportion (largest remainder), chosen with `seed`.
+
+    Kept in file order, so a sample is reproducible from (n, seed) alone.
+    """
+    import random
+
+    if n >= len(items):
+        return list(items)
+    groups: dict[str, list[QAItem]] = {}
+    for it in items:
+        groups.setdefault(it.question_type, []).append(it)
+    quota = {qt: n * len(g) / len(items) for qt, g in groups.items()}
+    take = {qt: int(q) for qt, q in quota.items()}
+    for qt in sorted(quota, key=lambda q: (-(quota[q] - take[q]), q))[: n - sum(take.values())]:
+        take[qt] += 1
+    rng = random.Random(seed)
+    chosen = {it.id for qt, g in sorted(groups.items()) for it in rng.sample(g, take[qt])}
+    return [it for it in items if it.id in chosen]
+
+
 def make_recorder(records: list[dict[str, Any]], llm: LLM | None, lines: dict[str, set[str]]):
     """`finish(item, system, result)`: grade one system's result and append its record.
 
@@ -526,25 +547,26 @@ async def sql_system(settings: Settings, llm: LLM):
 
 
 async def lightrag_system(settings: Settings, llm: LLM):
-    """(per-question function, meta) for LightRAG retrieval with the shared answer prompt."""
-    import dataclasses
-    import inspect
+    """(per-question function, meta) for LightRAG retrieval (mix mode) with the shared answer prompt.
 
-    from trialgraph import lightrag_baseline as lr
+    `LightRAGBaseline.open` loads the index from `$TRIALGRAPH_LIGHTRAG_DIR` (or `data/cache/lightrag`) and
+    builds it only when absent. Its cost per question includes LightRAG's keyword-extraction call.
+    """
+    from trialgraph.lightrag_baseline import LightRAGBaseline
     from trialgraph.llm import cited_numbers
 
-    stats = lr.build_index(settings)
-    if inspect.isawaitable(stats):
-        stats = await stats
+    base = await LightRAGBaseline.open(settings)
 
     async def fn(item: QAItem) -> dict[str, Any]:
-        v = await lr.answer(item.question, item.possible_answers, llm=llm)
+        v = await base.answer(llm, item.question, item.possible_answers)
         return {"reply": v.answer, "cited": cited_numbers(v.answer), "items": v.items, "abstained": v.abstained,
                 "tokens": v.retrieved_tokens, "latency_ms": v.latency_ms, "cost_usd": v.cost_usd,
                 "input_tokens": v.input_tokens, "output_tokens": v.output_tokens}
 
-    info = dataclasses.asdict(stats) if dataclasses.is_dataclass(stats) else dict(stats)
-    return fn, {"index": info}
+    return fn, {"index": base.stats.as_dict(), "close": base.close,
+                "grounding": "LightRAG entity and relation descriptions are LLM-written, so citing them fails the "
+                             "verbatim check; cited raw chunks pass it",
+                "token_matched": False}
 
 
 MERGE_RUNNERS = {"sql": sql_system, "lightrag": lightrag_system}
@@ -571,13 +593,19 @@ async def run_merge(args: argparse.Namespace, settings: Settings, llm: LLM, item
     for system in new_systems:
         start = time.perf_counter()
         fn, info = await MERGE_RUNNERS[system](settings, llm)
+        close = info.pop("close", None)
         print(f"{LABELS[system]}: {len(items)} questions")
-        results = await _gather(items, fn, args.concurrency)
+        try:
+            results = await _gather(items, fn, args.concurrency)
+        finally:
+            if close is not None:
+                await close()
         for item, res in zip(items, results, strict=True):
             await finish(item, system, res)
         merged[system] = {
             **info,
             "questions": len(items),
+            "sample": getattr(args, "sample_note", None),
             "run_seconds": round(time.perf_counter() - start, 1),
             "llm_model": llm.model,
             "llm_temperature": getattr(llm, "temperature", None),
@@ -619,6 +647,11 @@ async def run(args: argparse.Namespace) -> int:
         items.extend(load_qa(split, settings))
     if args.limit:
         items = items[: args.limit]
+    if getattr(args, "sample", 0):
+        if not args.merge:
+            raise SystemExit("--sample applies to --merge runs only; the published systems run on every question")
+        items = stratified_sample(items, args.sample, args.seed)
+        args.sample_note = {"n": len(items), "seed": args.seed, "method": "stratified by question_type"}
     nct_ids = sorted(p.stem for p in (settings.data_dir / "ctgov" / "snapshots").glob("NCT*.json"))
     lines = protocol_lines(settings, nct_ids)
     if args.merge:
@@ -754,6 +787,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="run with a model that rejects temperature 0 (not an official run)")
     p.add_argument("--merge", action="store_true",
                    help="run only --systems (sql, lightrag) and add them to the existing eval_results.json")
+    p.add_argument("--sample", type=int, default=0,
+                   help="with --merge: a seeded, stratified sample of N questions (for systems over budget)")
+    p.add_argument("--seed", type=int, default=13)
     p.add_argument("--render-only", action="store_true",
                    help="rebuild eval_summary.md and charts from the existing eval_results.json")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")

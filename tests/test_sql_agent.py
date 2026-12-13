@@ -182,3 +182,16 @@ def test_merge_refuses_published_systems(reports):
     with pytest.raises(SystemExit, match="--merge runs only"):
         asyncio.run(eval_runner.run_merge(argparse.Namespace(systems="trialgraph", concurrency=1), settings,
                                           ScriptLLM([]), _items(), {}))
+
+
+def test_stratified_sample_is_proportional_and_reproducible():
+    items = [QAItem(id=f"{t}{i}", question="q", answer="a", question_type=t, qa_template="t", corpus_size=13,
+                    possible_answers=None, sql_query="", sql_response=[], evidence_size=1)
+             for t, n in (("Cross-Comparison", 181), ("Evidence Synthesis", 96), ("Multi-Hop Reasoning", 16),
+                          ("Subset Reasoning", 54)) for i in range(n)]
+    a = eval_runner.stratified_sample(items, 100, seed=13)
+    assert len(a) == 100 and a == eval_runner.stratified_sample(items, 100, seed=13)
+    from collections import Counter
+    counts = Counter(i.question_type for i in a)
+    assert counts == {"Cross-Comparison": 52, "Evidence Synthesis": 28, "Multi-Hop Reasoning": 5, "Subset Reasoning": 15}
+    assert a != eval_runner.stratified_sample(items, 100, seed=14)
