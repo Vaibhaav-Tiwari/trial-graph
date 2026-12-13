@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import json
 import math
+import re
 import statistics
 import sys
 import time
@@ -32,6 +33,7 @@ SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx")
 COMPETITORS = ("dense", "hybrid", "trialgraph")  # longctx is a reference ceiling, not a competitor
 LABELS = {"dense": "Baseline A: dense top-10", "hybrid": "Baseline B: hybrid RRF, token-matched",
           "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)"}
+SHORT = {"dense": "A", "hybrid": "B", "trialgraph": "TrialGraph", "longctx": "C (ceiling)"}
 COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100"}
 
 
@@ -157,7 +159,10 @@ def _temperature(meta: dict[str, Any]) -> str:
     return f"temperature {t:g}"
 
 
-def why_baselines_miss(summary: dict[str, Any], qtypes: list[str]) -> list[str]:
+_POSTED_RE = re.compile(r"posted|results section", re.IGNORECASE)
+
+
+def why_baselines_miss(summary: dict[str, Any], qtypes: list[str], records: list[dict[str, Any]]) -> list[str]:
     systems = [s for s in SYSTEMS if s in summary]
     L = ["", "## Why the baselines abstain or miss", "",
          ("Every tier_a template asks about a set of trials (\"trials using Drug interventions\", \"Primary outcome "
@@ -178,6 +183,17 @@ def why_baselines_miss(summary: dict[str, Any], qtypes: list[str]) -> list[str]:
                "both for every trial. The LLM is told to use only the context, so it abstains or answers from a "
                "partial set. TrialGraph's fact table puts the asked-for fields of every trial side by side. "
                "Reference C has every section of every trial.")]
+    posted = []
+    for s in ("dense", "hybrid"):
+        ab = [r for r in records if r["system"] == s and r["abstained"]]
+        if ab:
+            n = sum(bool(_POSTED_RE.search(r["reply"])) for r in ab)
+            posted.append(f"{LABELS[s]}: {n} of {len(ab)}")
+    if posted:
+        L += ["", ("Effect of the shared outcome-designation sentence: abstentions whose reply says posted results "
+                   "were missing from the context: " + "; ".join(posted) + ". The sentence tells every system that "
+                   "registered protocol outcomes do not count, so a baseline that retrieved only a trial's "
+                   "registered outcomes now abstains instead of answering from them.")]
     return L
 
 
@@ -267,7 +283,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
             winners = [LABELS[s] for s in competitors if acc[s] == best]
             L.append(f"- {qt}: {' and '.join(winners)} ({best:.1%})"
                      + (" (tie)" if len(winners) > 1 else ""))
-    L += why_baselines_miss(summary, qtypes)
+    L += why_baselines_miss(summary, qtypes, records)
     L += limits(meta, summary, records)
     tg_tokens = summary.get("trialgraph", {}).get("avg_retrieved_tokens")
     hy_tokens = summary.get("hybrid", {}).get("avg_retrieved_tokens")
@@ -323,12 +339,12 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
             ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{v:.0%}", ha="center", va="bottom",
                     fontsize=7.5, color="#3d3d3a")
     ns = [summary[systems[0]]["n"]] + [summary[systems[0]]["by_question_type"][qt]["n"] for qt in qtypes]
-    ax.set_xticks(range(len(groups)), [f"{g}\n(n={n})" for g, n in zip(groups, ns, strict=True)])
+    ax.set_xticks(range(len(groups)), [f"{g.replace(' ', chr(10))}\n(n={n})" for g, n in zip(groups, ns, strict=True)])
     ax.set_ylabel("Accuracy (%)")
     ax.set_ylim(0, 110)
     ax.yaxis.grid(True, color="#e6e5e0", linewidth=0.8)
     ax.set_axisbelow(True)
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=len(systems))
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
     ax.set_title("Accuracy by question type", loc="left", color="#1f1f1d")
     fig.tight_layout()
     fig.savefig(charts_dir / "accuracy_by_type.png")
@@ -340,7 +356,7 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
         ax.scatter(r["latency_p50_ms"], r["accuracy"] * 100, s=90, color=COLORS[s], edgecolor="white",
                    linewidth=2, label=LABELS[s], zorder=3)
         cost = "cost n/a" if r["cost_per_question_usd"] is None else f"${r['cost_per_question_usd']:.4f}/question"
-        ax.annotate(f"{LABELS[s]}\n{cost}", (r["latency_p50_ms"], r["accuracy"] * 100), textcoords="offset points",
+        ax.annotate(f"{SHORT[s]}: {cost}", (r["latency_p50_ms"], r["accuracy"] * 100), textcoords="offset points",
                     xytext=(8, 6), fontsize=8, color="#3d3d3a")
     ax.set_xlabel("p50 latency per question (ms)")
     ax.set_ylabel("Accuracy (%)")
@@ -348,7 +364,7 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
     ax.set_xlim(left=0, right=max(summary[s]["latency_p50_ms"] for s in systems) * 1.6)
     ax.grid(True, color="#e6e5e0", linewidth=0.8)
     ax.set_axisbelow(True)
-    ax.legend(frameon=False, loc="lower right", fontsize=8)
+    ax.legend(frameon=False, loc="center right", fontsize=8)
     ax.set_title("p50 latency vs accuracy (labels: query-time cost)", loc="left", color="#1f1f1d")
     fig.tight_layout()
     fig.savefig(charts_dir / "latency_vs_accuracy.png")
@@ -383,12 +399,22 @@ async def ensure_graph(graph, settings: Settings, split: str) -> None:
         await asyncio.to_thread(ingest_main, ["--split", split])
 
 
+def render_only(settings: Settings) -> int:
+    """Rewrite eval_summary.md and the charts from reports/eval_results.json; no graph or LLM calls."""
+    data = json.loads((settings.reports_dir / "eval_results.json").read_text())
+    write_markdown(settings.reports_dir / "eval_summary.md", data["meta"], data["summary"], data["records"])
+    write_charts(settings.reports_dir / "charts", data["summary"])
+    return 0
+
+
 async def run(args: argparse.Namespace) -> int:
     from trialgraph.graph_rag import TrialGraphQA
     from trialgraph.ingest import open_graph
     from trialgraph.vector_rag import VectorIndex, answer_with, corpus_documents, fastembed_embedder
 
     settings = Settings.from_env()
+    if args.render_only:
+        return render_only(settings)
     llm: LLM | None = None
     if not args.retrieval_only:
         from trialgraph.llm import LiteLLM
@@ -556,6 +582,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retrieval-only", action="store_true", help="no LLM calls; print token/latency figures")
     p.add_argument("--allow-default-temperature", action="store_true",
                    help="run with a model that rejects temperature 0 (not an official run)")
+    p.add_argument("--render-only", action="store_true",
+                   help="rebuild eval_summary.md and charts from the existing eval_results.json")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
     return asyncio.run(run(p.parse_args(argv)))
 
