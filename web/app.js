@@ -57,7 +57,7 @@ function startLoading(el, steps) {
     const s = (performance.now() - t0) / 1000;
     elapsed.textContent = `${s.toFixed(1)} s`;
     const current = [...steps].reverse().find(([at]) => s >= at);
-    if (current && step.textContent !== current[1]) step.textContent = current[1];
+    if (current && !step.dataset.fixed && step.textContent !== current[1]) step.textContent = current[1];
   }, 100);
   return () => clearInterval(id);
 }
@@ -394,6 +394,10 @@ async function runCompare({ id = null, question = null } = {}) {
         break;
       } catch (err) {
         if (err.status !== 503 || !/still building/.test(err.message) || attempt >= 6) throw err;
+        document.querySelectorAll("#compare-columns .loading .step").forEach((el) => {
+          el.dataset.fixed = "1";
+          el.textContent = "Preparing the comparison index; this takes about 15 seconds after the server starts";
+        });
         await new Promise((ok) => setTimeout(ok, 5000));
       }
     }
@@ -427,7 +431,8 @@ async function runCompare({ id = null, question = null } = {}) {
   } catch (err) {
     stops.forEach((s) => s());
     $("#col-hybrid .column-body").innerHTML = "";
-    $("#col-graph .column-body").innerHTML = errorHtml(err, "The comparison did not finish.");
+    $("#col-graph .column-body").innerHTML = errorHtml(err, err.status === 429
+      ? "The comparison limit was reached." : "The comparison did not finish.");
   } finally {
     btn.disabled = false;
   }
