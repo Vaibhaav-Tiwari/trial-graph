@@ -269,10 +269,12 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
         L.append(f"| {qt} | {n} | " + " | ".join(cells) + " |")
     if "longctx" in summary:
         c = summary["longctx"]
+        c_cost = ("not priced (model missing from litellm's table)" if c["cost_per_question_usd"] is None
+                  else f"${c['cost_per_question_usd']:.5f} per question")
         L += ["", (f"Reference C puts all {meta.get('corpus_trials')} protocol documents ({c['avg_retrieved_tokens']:.0f} "
                    "tokens) in every prompt. It is a ceiling for what the LLM can do with the whole corpus in view, "
                    "not a retrieval system: its prompt grows with the corpus. With prompt caching its query-time cost "
-                   f"was ${c['cost_per_question_usd']:.5f} per question (cache reads {c['cache_read_tokens']:,} tokens, "
+                   f"was {c_cost} (cache reads {c['cache_read_tokens']:,} tokens, "
                    f"cache writes {c['cache_write_tokens']:,} tokens, ${c['total_cost_usd']:.2f} for the run).")]
     competitors = [s for s in COMPETITORS if s in summary]
     L += ["", "## Where each system wins (A, B, TrialGraph)", ""]

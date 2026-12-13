@@ -92,3 +92,24 @@ def test_eval_results_token_parity_if_present():
     n = summary["trialgraph"]["n"]
     tg_generated = tg * n / (n - len(gated)) if n > len(gated) else tg
     assert abs(hy / tg_generated - 1) <= 0.05
+
+
+def test_summary_renders_when_a_model_is_not_priced(tmp_path):
+    """write_markdown must not fail when litellm cannot price the model (cost_per_question_usd is None)."""
+    from trialgraph.eval_runner import summarize, write_markdown
+
+    def rec(system, qt):
+        return {"id": f"{system}-{qt}", "system": system, "question_type": qt, "qa_template": "t", "gold": "x",
+                "correct": system == "trialgraph", "abstained": False, "grounded": True, "retrieved_tokens": 10,
+                "latency_ms": 5.0, "cost_usd": None, "judged_by_llm": False, "predicted": "x", "reply": "",
+                "trials_in_context": 1, "fact_table_tokens": 50, "fact_table_trials": 1}
+
+    records = [rec(s, qt) for s in ("dense", "hybrid", "trialgraph", "longctx") for qt in ("A", "B")]
+    summary = summarize(records)
+    assert summary["longctx"]["cost_per_question_usd"] is None
+    meta = {"generated_at": "now", "split": "tier_a", "questions": 2, "llm_model": "m", "llm_temperature": 0.0,
+            "concurrency": 1, "corpus_trials": 1, "hybrid_target_tokens": 10}
+    out = tmp_path / "summary.md"
+    write_markdown(out, meta, summary, records)
+    text = out.read_text()
+    assert "not priced" in text and "| n/a |" in text
