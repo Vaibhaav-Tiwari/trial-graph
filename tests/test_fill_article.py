@@ -104,5 +104,21 @@ def _min_summary():
     return {k: dict(s) for k in ("trialgraph", "hybrid", "longctx", "dense")}
 
 
+@needs_results
+def test_local_mode_warns_on_stale_readme_and_claims_but_succeeds(results, tmp_path, capsys):
+    rerun = copy.deepcopy(results)
+    rerun["summary"]["dense"]["latency_p50_ms"] = 4321.0
+    rerun["summary"]["longctx"]["by_question_type"]["Cross-Comparison"]["accuracy"] = 0.99
+    path = tmp_path / "eval_results.json"
+    path.write_text(json.dumps(rerun))
+    out = tmp_path / "x_article.md"
+    args = ["--results", str(path), "--out", str(out)]
+    assert fill_article.main(args) == 1
+    assert fill_article.main([*args, "--local"]) == 0
+    err = capsys.readouterr().err
+    assert "warning: update by hand" in err and "5140 ms" in err and "one category" in err
+    assert "4321 ms" in out.read_text()
+
+
 def test_missing_results_file_exits_nonzero(tmp_path):
     assert fill_article.main(["--results", str(tmp_path / "nope.json")]) == 2

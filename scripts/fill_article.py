@@ -295,6 +295,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "docs/x_article.md")
     ap.add_argument("--readme", type=Path, default=ROOT / "README.md")
     ap.add_argument("--check", action="store_true", help="only check the article and README numbers")
+    ap.add_argument(
+        "--local",
+        action="store_true",
+        help="after your own make eval: fill the article, fail only on its numbers, and list README cells and "
+        "fixed sentences that no longer match as warnings to update by hand",
+    )
     args = ap.parse_args(argv)
     if not args.results.exists():
         print(f"error: {args.results} not found; run make eval first", file=sys.stderr)
@@ -310,15 +316,21 @@ def main(argv: list[str] | None = None) -> int:
         args.out.write_text(text)
         print(f"wrote {args.out}")
     article = args.out.read_text()
-    problems = check_claims(results)
+    problems = []
     if PLACEHOLDER.search(article):
         problems.append(f"{args.out}: unfilled placeholder {PLACEHOLDER.search(article).group(0)}")
     problems += check_numbers(article, results, str(args.out.name))
+    stale = check_claims(results)
     if args.readme.exists():
         try:
-            problems += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
+            stale += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
         except ValueError as exc:
-            problems.append(str(exc))
+            stale.append(str(exc))
+    if args.local:
+        if stale:
+            print("warning: update by hand to match your results:\n  " + "\n  ".join(stale), file=sys.stderr)
+    else:
+        problems += stale
     if problems:
         print("error: numbers not traceable to eval_results.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1

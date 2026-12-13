@@ -215,8 +215,8 @@ make ui     # ask questions in the browser at http://127.0.0.1:8000/
 A rerun will not match these numbers exactly. The Anthropic API does not return bit-identical text at
 temperature 0, so a few verdicts can flip, and latency and cost depend on machine load and the network.
 `python scripts/fill_article.py --check` compares this post with the committed results file. After your
-own `make eval`, run `python scripts/fill_article.py` without `--check` to regenerate the post from your
-results.
+own `make eval`, run `python scripts/fill_article.py --local`. It writes the post from your results and
+lists the README cells and fixed sentences that no longer match, for you to update by hand.
 
 Every number in this post comes from `reports/eval_results.json`. `scripts/fill_article.py` writes them
 in and fails if any number in the post is not in that file.
