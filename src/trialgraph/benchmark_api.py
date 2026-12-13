@@ -9,12 +9,15 @@ from __future__ import annotations
 import asyncio
 import functools
 import json
+import logging
 import threading
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+
+log = logging.getLogger(__name__)
 
 # Display names for the systems in eval_results.json, in the order the UI lists them.
 SYSTEMS = {
@@ -149,21 +152,34 @@ class GradeIn(BaseModel):
 
 
 @functools.lru_cache(maxsize=1)
-def _qa_items() -> dict[str, Any]:
-    """Benchmark items by normalized question text, read once."""
-    from trialgraph.data_loader import load_qa
+def _qa_items() -> tuple[dict[str, Any], str]:
+    """(benchmark items by normalized question text, status), read once.
 
-    return {normalize_question(i.question): i for i in load_qa("tier_a")}
+    Reading the dataset can need a download. A failure is cached like a success, as status `unavailable`,
+    so later requests answer at once instead of retrying the download.
+    """
+    try:
+        from trialgraph.data_loader import load_qa
+
+        return {normalize_question(i.question): i for i in load_qa("tier_a")}, "ready"
+    except Exception as exc:  # noqa: BLE001 - any failure means "grade nothing"
+        log.warning("benchmark questions unavailable for grading: %s", exc)
+        return {}, "unavailable"
 
 
-def grade_view(body: GradeIn, items: dict[str, Any]) -> dict[str, Any]:
-    """Grade each reply with make eval's deterministic rules; null for a question outside the benchmark."""
+def grade_view(body: GradeIn, items: dict[str, Any], status: str = "ready") -> dict[str, Any]:
+    """Grade each reply with make eval's deterministic rules.
+
+    Every reply is graded null for a question outside the benchmark, or when the benchmark questions could
+    not be read (`status: unavailable`).
+    """
     from trialgraph.grader import grade_deterministic
 
     item = items.get(normalize_question(body.question))
     if item is None:
-        return {"question_id": None, "gold": None, "correct": {k: None for k in body.replies}}
+        return {"question_id": None, "gold": None, "correct": {k: None for k in body.replies}, "status": status}
     return {
+        "status": status,
         "question_id": item.id,
         "gold": item.answer,
         "correct": {k: (grade_deterministic(item, v).correct if v else False) for k, v in body.replies.items()},
@@ -184,6 +200,7 @@ def make_router(results: EvalResults) -> APIRouter:
     @router.post("/benchmark/grade")
     async def benchmark_grade(body: GradeIn) -> dict[str, Any]:
         """Correct or incorrect for each reply to a benchmark question, as make eval grades it."""
-        return grade_view(body, await asyncio.to_thread(_qa_items))
+        items, status = await asyncio.to_thread(_qa_items)
+        return grade_view(body, items, status)
 
     return router

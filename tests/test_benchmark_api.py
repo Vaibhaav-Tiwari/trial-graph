@@ -77,7 +77,7 @@ def app_env(tmp_path, monkeypatch):
         return NS(correct=reply.endswith("DRUG, OTHER"))
 
     item = NS(id="q1", answer="Drug, Other")
-    monkeypatch.setattr(benchmark_api, "_qa_items", lambda: {" ".join(Q1.split()).lower(): item})
+    monkeypatch.setattr(benchmark_api, "_qa_items", lambda: ({" ".join(Q1.split()).lower(): item}, "ready"))
     import trialgraph.grader
     monkeypatch.setattr(trialgraph.grader, "grade_deterministic", fake_grade)
     idle_hybrid = HybridBaseline(lambda: (None, 0), lambda: None)
@@ -133,9 +133,36 @@ def test_grade_benchmark_question_with_eval_rules(app_env):
 def test_grade_free_question_is_ungraded(app_env):
     body = app_env.client.post("/benchmark/grade", json={"question": "Which trials use a device?",
                                                          "replies": {"graph": "ANSWER: x"}}).json()
-    assert body == {"question_id": None, "gold": None, "correct": {"graph": None}}
+    assert body == {"question_id": None, "gold": None, "correct": {"graph": None}, "status": "ready"}
     assert app_env.graded == []
 
 
 def test_eval_results_file_route(app_env):
     assert app_env.client.get("/reports/eval_results.json").json()["meta"]["questions"] == 2
+
+
+def test_grade_dataset_unavailable_is_ungraded_and_not_retried(tmp_path, monkeypatch):
+    """A failed dataset read degrades to ungraded replies, once; later requests do not retry the download."""
+    import trialgraph.data_loader
+
+    attempts = []
+
+    def offline(split, settings=None):
+        attempts.append(split)
+        raise OSError("no network and no HF cache")
+
+    monkeypatch.setattr(trialgraph.data_loader, "load_qa", offline)
+    benchmark_api._qa_items.cache_clear()
+    try:
+        app = create_app(settings=Settings(data_dir=tmp_path, reports_dir=tmp_path), graphs=NS(),
+                         answer_fn=None, options_lookup=lambda q: None,
+                         hybrid=HybridBaseline(lambda: (None, 0), lambda: None), guard=RequestGuard(0, 0))
+        with TestClient(app) as client:
+            for _ in range(3):
+                r = client.post("/benchmark/grade", json={"question": Q1, "replies": {"graph": "ANSWER: x"}})
+                assert r.status_code == 200
+                assert r.json() == {"question_id": None, "gold": None, "correct": {"graph": None},
+                                    "status": "unavailable"}
+        assert attempts == ["tier_a"]
+    finally:
+        benchmark_api._qa_items.cache_clear()
