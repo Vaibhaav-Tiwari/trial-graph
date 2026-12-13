@@ -209,7 +209,14 @@ git clone https://github.com/Vaibhaav-Tiwari/trial-graph && cd trial-graph
 make setup && make up && make ingest
 make eval   # writes reports/eval_results.json, reports/eval_summary.md, reports/charts/*.png
 python scripts/fill_article.py
+make ui     # ask questions in the browser at http://127.0.0.1:8000/
 ```
+
+A rerun will not match these numbers exactly. The Anthropic API does not return bit-identical text at
+temperature 0, so a few verdicts can flip, and latency and cost depend on machine load and the network.
+`python scripts/fill_article.py --check` compares this post with the committed results file. After your
+own `make eval`, run `python scripts/fill_article.py`. It writes the post from your results and prints
+a warning for each README cell and fixed sentence that no longer matches, for you to edit by hand.
 
 Every number in this post comes from `reports/eval_results.json`. `scripts/fill_article.py` writes them
 in and fails if any number in the post is not in that file.

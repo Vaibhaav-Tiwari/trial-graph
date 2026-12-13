@@ -30,13 +30,31 @@ The tier_a split has 347 questions over 13 trials. Every system uses the same LL
 make setup     # .venv with Python 3.11 and this package (needs uv)
 make up        # start HydraDB + its S3 store in Docker, or reuse the running containers
 make ingest    # write tier_a (with amendment history) to namespace trialgraph_eval, then lint
-make rebuild   # clear the namespace and ingest again
-make test      # unit tests; the HydraDB round-trip test runs when port 7687 is open
-make lint      # ruff, then SelfGraph graph lint -> reports/lint_report.json
+make eval      # run all systems on tier_a -> reports/eval_results.json, eval_summary.md, charts/*.png
 make ui        # API + web app on http://127.0.0.1:8000/ (UI_PORT to change)
 ```
 
-Ingestion needs no LLM key. Copy `.env.example` to `.env` for later phases.
+A fresh clone runs those five in that order. `make eval` and `make ui` call the LLM, so copy `.env.example`
+to `.env` and set `LLM_API_KEY` first. Ingestion needs no key. Other targets:
+
+```bash
+make rebuild   # clear the namespace and ingest again
+make test      # unit tests; the HydraDB round-trip test runs when port 7687 is open
+make lint      # ruff, then SelfGraph graph lint -> reports/lint_report.json
+```
+
+### Rerunning the benchmark
+
+A rerun of `make eval` will not reproduce the committed numbers exactly:
+
+- The Anthropic API does not return bit-identical text at temperature 0, so a few verdicts can flip.
+- Latency and cost depend on machine load and the network, so they will differ.
+- `python scripts/fill_article.py --check` compares the article with the committed
+  `reports/eval_results.json`. After your own `make eval`, run `python scripts/fill_article.py`.
+  It writes the article from your results and exits 0. It fails only if an article number is missing from
+  your results file. A `warning:` line names each README `## Results` cell and each fixed article sentence
+  (for example "Evidence Synthesis is the one category Reference C wins") that your results no longer
+  support. Edit those by hand.
 
 ## Runtime
 
@@ -154,8 +172,8 @@ From `reports/lint_report.json` and the `make ingest` log:
 | Critical lint issues (`type_off_schema`, `unsupported_fact`, `unresolved_placeholder`) | 0 |
 | `orphan_entity` (clauses only past versions stated) | 91 |
 
-Ingesting the 13 current records alone gives 1053 relations. The 23 extra `REQUIRES_CRITERION` relations come
-from the history pages' criteria markup, which splits some criteria into more bullets.
+The full ingest has more `REQUIRES_CRITERION` relations than an ingest of the current records alone. The
+history pages' criteria markup splits some criteria into more bullets.
 
 | Entity type | Count | Relation type (current) | Count |
 |---|---:|---|---:|

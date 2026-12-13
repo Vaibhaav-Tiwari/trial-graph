@@ -104,5 +104,22 @@ def _min_summary():
     return {k: dict(s) for k in ("trialgraph", "hybrid", "longctx", "dense")}
 
 
+@needs_results
+def test_fill_warns_on_stale_claims_and_readme_while_check_fails(results, tmp_path, capsys):
+    rerun = copy.deepcopy(results)
+    rerun["summary"]["dense"]["latency_p50_ms"] = 4321.0
+    rerun["summary"]["longctx"]["by_question_type"]["Cross-Comparison"]["accuracy"] = 0.99
+    path = tmp_path / "eval_results.json"
+    path.write_text(json.dumps(rerun))
+    out = tmp_path / "x_article.md"
+    args = ["--results", str(path), "--out", str(out)]
+    assert fill_article.main(args) == 0
+    err = capsys.readouterr().err
+    assert "warning:" in err and "Edit them by hand" in err
+    assert "one category" in err and "5140 ms" in err
+    assert "4321 ms" in out.read_text()
+    assert fill_article.main([*args, "--check"]) == 1
+
+
 def test_missing_results_file_exits_nonzero(tmp_path):
     assert fill_article.main(["--results", str(tmp_path / "nope.json")]) == 2

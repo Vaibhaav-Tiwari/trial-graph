@@ -5,8 +5,9 @@ key is missing from the results, when any {{...}} is left, or when a number in t
 README's "## Results" section) cannot be traced to eval_results.json.
 
 Usage:
-    python scripts/fill_article.py            # fill the article, then check it and the README
-    python scripts/fill_article.py --check    # check docs/x_article.md and README.md only
+    python scripts/fill_article.py            # fill the article; fail on untraceable article numbers,
+                                              # warn on stale README cells and fixed sentences
+    python scripts/fill_article.py --check    # check only; fail on any mismatch (committed results)
 """
 
 from __future__ import annotations
@@ -294,7 +295,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--template", type=Path, default=ROOT / "docs/x_article.template.md")
     ap.add_argument("--out", type=Path, default=ROOT / "docs/x_article.md")
     ap.add_argument("--readme", type=Path, default=ROOT / "README.md")
-    ap.add_argument("--check", action="store_true", help="only check the article and README numbers")
+    ap.add_argument(
+        "--check",
+        action="store_true",
+        help="only check: fail on any article number, README Results cell, or fixed sentence that does not match",
+    )
     args = ap.parse_args(argv)
     if not args.results.exists():
         print(f"error: {args.results} not found; run make eval first", file=sys.stderr)
@@ -310,15 +315,24 @@ def main(argv: list[str] | None = None) -> int:
         args.out.write_text(text)
         print(f"wrote {args.out}")
     article = args.out.read_text()
-    problems = check_claims(results)
+    problems = []
     if PLACEHOLDER.search(article):
         problems.append(f"{args.out}: unfilled placeholder {PLACEHOLDER.search(article).group(0)}")
     problems += check_numbers(article, results, str(args.out.name))
+    stale = check_claims(results)
     if args.readme.exists():
         try:
-            problems += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
+            stale += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
         except ValueError as exc:
-            problems.append(str(exc))
+            stale.append(str(exc))
+    if args.check:
+        problems += stale
+    elif stale:
+        print(
+            "warning: the article was written, but these README cells and fixed article sentences no longer "
+            "match the results. Edit them by hand:\n  " + "\n  ".join(stale),
+            file=sys.stderr,
+        )
     if problems:
         print("error: numbers not traceable to eval_results.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
