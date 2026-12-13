@@ -1,0 +1,133 @@
+"""Pieces every answering system shares: the answer prompt, the LLM client, token counting, citation parsing.
+
+TrialGraph and both vector baselines call ``answer_from_context`` with the same prompt, model and
+temperature (0.0). Only the numbered context differs, so accuracy differences come from retrieval.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Protocol
+
+from trialgraph.config import Settings
+
+ABSTAIN_MARKER = "INSUFFICIENT EVIDENCE"
+
+SYSTEM_PROMPT = f"""You answer questions about ClinicalTrials.gov protocols.
+Use only the numbered context below. Do not use outside knowledge.
+Cite the context items that support each factual claim with their numbers, like [1] or [2][5].
+When the question covers a set of trials, check every trial in the context before answering.
+When the question compares two trials, give each trial's value.
+If the context does not contain enough information, reply with exactly: {ABSTAIN_MARKER}
+
+End your reply with one line in this form:
+ANSWER: <short answer>
+For a list, separate values with commas. For a count, give the number. For a percentage, give the number
+followed by %. For a "how common" question, give the percentage of matching trials and a label. For a yes/no question, give Yes or No. For a trial, give its official title."""
+
+
+def build_user_prompt(question: str, context: str, options: list[str] | None = None) -> str:
+    opts = f"\nAnswer options: {', '.join(options)}" if options else ""
+    return f"Context:\n{context}\n\nQuestion: {question}{opts}"
+
+
+@lru_cache(maxsize=1)
+def _encoding():
+    import tiktoken
+
+    return tiktoken.get_encoding("cl100k_base")
+
+
+def count_tokens(text: str) -> int:
+    """Tokens under cl100k_base. One counter for every system, so token budgets compare directly."""
+    return len(_encoding().encode(text))
+
+
+def truncate_tokens(text: str, limit: int) -> str:
+    enc = _encoding()
+    ids = enc.encode(text)
+    return text if len(ids) <= limit else enc.decode(ids[:limit])
+
+
+_CITE_RE = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)*)\]")
+
+
+def cited_numbers(text: str) -> list[int]:
+    """Citation numbers in order of first use. Handles [1], [1][2] and [1, 2]."""
+    seen: dict[int, None] = {}
+    for group in _CITE_RE.findall(text):
+        for part in re.split(r"[,;]", group):
+            seen.setdefault(int(part), None)
+    return list(seen)
+
+
+def final_answer(text: str) -> str:
+    """The text after the last ``ANSWER:`` line, or the whole reply when the line is missing."""
+    matches = re.findall(r"^\s*\**ANSWER\**\s*:\s*(.+)$", text, flags=re.IGNORECASE | re.MULTILINE)
+    return (matches[-1] if matches else text).strip()
+
+
+def is_abstention(text: str) -> bool:
+    return ABSTAIN_MARKER in text.upper()
+
+
+@dataclass
+class LLMReply:
+    text: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: float
+
+
+class LLM(Protocol):
+    model: str
+
+    async def complete(self, system: str, user: str) -> LLMReply: ...
+
+
+class LiteLLM:
+    """litellm chat completion at temperature 0. Cost comes from litellm's price table for the model."""
+
+    def __init__(self, settings: Settings | None = None, *, max_tokens: int = 600) -> None:
+        self.settings = settings or Settings.from_env()
+        self.api_key = self.settings.require_llm_key()
+        provider = self.settings.llm_provider
+        model = self.settings.llm_model
+        self.model = model if "/" in model else f"{provider}/{model}"
+        self.max_tokens = max_tokens
+
+    async def complete(self, system: str, user: str) -> LLMReply:
+        import litellm
+
+        start = time.perf_counter()
+        resp = await litellm.acompletion(
+            model=self.model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            temperature=0.0,
+            max_tokens=self.max_tokens,
+            api_key=self.api_key,
+            num_retries=3,
+        )
+        latency = (time.perf_counter() - start) * 1000
+        usage = resp.usage
+        try:
+            cost = float(litellm.completion_cost(completion_response=resp))
+        except Exception:  # noqa: BLE001 - model missing from litellm's price table
+            cost = float("nan")
+        return LLMReply(
+            text=resp.choices[0].message.content or "",
+            input_tokens=int(usage.prompt_tokens),
+            output_tokens=int(usage.completion_tokens),
+            cost_usd=cost,
+            latency_ms=latency,
+        )
+
+
+async def answer_from_context(
+    llm: LLM, question: str, context: str, options: list[str] | None = None
+) -> LLMReply:
+    return await llm.complete(SYSTEM_PROMPT, build_user_prompt(question, context, options))
