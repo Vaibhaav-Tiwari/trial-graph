@@ -1,116 +1,221 @@
 <!--
-DRAFT TEMPLATE. Every double-brace placeholder is filled from reports/eval_results.json by
-`python scripts/fill_article.py`, which writes reports/x_article.md and fails if any
-placeholder is left or any key is missing. Do not type numbers into this file.
+TEMPLATE. `python scripts/fill_article.py` fills every double-brace placeholder from
+reports/eval_results.json and writes docs/x_article.md. It fails on a missing key, a leftover
+placeholder, or any number in the output that eval_results.json does not contain. Edit this file,
+not docs/x_article.md.
 -->
 
-# We gave GraphRAG a fair fight on clinical trial protocols. Here is where the graph wins, and where it does not.
+# A graph beat token-matched RAG on clinical trial protocols. Full-corpus context still wins one category.
 
-Han et al. ([arXiv:2502.11371](https://arxiv.org/abs/2502.11371)) compared RAG and GraphRAG on the same
-benchmarks and found that neither wins everywhere: each is better on different question types. Many GraphRAG
-results also compare against a vector baseline that reads less text. So we set up a test where the
-baseline reads as many tokens as the graph does, and asked which questions still separate them.
+Han et al. ([arXiv:2502.11371](https://arxiv.org/abs/2502.11371)) ran RAG and GraphRAG on the same
+benchmarks and found each one wins on different question types. Many GraphRAG write-ups also compare
+against a vector baseline that reads less text than the graph does. We wanted a test without that gap.
 
-The test: real ClinicalTrials.gov protocols from
-[`Parexel/clinical-trials-qa`](https://huggingface.co/datasets/Parexel/clinical-trials-qa), a graph built
-with [SelfGraph](https://github.com/hydra-db/selfgraph) and stored in
-[HydraDB](https://github.com/hydra-db/hydradb), and the same LLM ({{llm_model}}) behind every system.
+We built TrialGraph: ClinicalTrials.gov protocols from
+[`Parexel/clinical-trials-qa`](https://huggingface.co/datasets/Parexel/clinical-trials-qa), turned into a
+graph by [SelfGraph](https://github.com/hydra-db/selfgraph) and stored in
+[HydraDB](https://github.com/hydra-db/hydradb). We ran it against two vector baselines and a
+full-corpus ceiling on the same 347 questions.
 
-## 1. Setup and fairness rules
+## Setup
 
-| Rule | How we enforce it |
-|---|---|
-| Same corpus | All three systems read the same markdown rendering of each CT.gov record. |
-| Same LLM | {{llm_model}} answers for every system, with the same answer prompt. |
-| Same token budget | Baseline B is capped at {{token_budget}} retrieved tokens and padded up to TrialGraph's average. A unit test fails if the averages drift apart. |
-| Same grader | One grader scores every answer against the dataset's ground truth. |
-| Same questions | Split `{{split}}`: {{n_questions}} questions, none naming an NCT ID. |
+Every system reads the same markdown rendering of the same 13 frozen CT.gov records. One LLM
+answers for all of them: `anthropic/claude-sonnet-4-6` at temperature 0.0, with one shared answer prompt.
+One grader scores every reply against the dataset's ground truth, and an abstention counts as wrong.
 
-Systems:
+| System | What goes into the prompt | Avg retrieved tokens |
+|---|---|---:|
+| Baseline A | dense top-10 chunks (`BAAI/bge-small-en-v1.5`) | 981 |
+| Baseline B | hybrid BM25 + dense with reciprocal rank fusion, filled to TrialGraph's token count | 1637 |
+| TrialGraph | a per-trial fact table built from HydraDB relations, with numbered `[n]` evidence lines | 1649 |
+| Reference C | all 13 protocol documents | 25987 |
 
-- **Baseline A:** dense vector RAG, top-k chunks.
-- **Baseline B:** hybrid BM25 + dense with reciprocal rank fusion, token-matched to TrialGraph.
-- **TrialGraph:** SelfGraph `retrieve` over typed relations (`Trial -> Intervention -> InterventionType`,
-  `Trial -> OutcomeMeasure -> OutcomeDesignation`), numbered `[n]` evidence, and `check_answerable`
-  for abstention.
+Baseline B is the fair fight. Its token target was 1649, TrialGraph's mean, and it measured
+1637. Reference C is not a retrieval system. It shows what the LLM does with the whole corpus in
+view, at 15.8x TrialGraph's tokens per question, and its prompt grows with every trial
+you add.
 
-Average retrieved tokens per question: Baseline A {{tokens_a}}, Baseline B {{tokens_b}}, TrialGraph
-{{tokens_tg}}.
+## Results
 
-## 2. Results
+| System | Accuracy | Correct | Abstained | Citation grounding |
+|---|---:|---:|---:|---:|
+| Baseline A | 8.1% | 28 | 285 | 98.4% |
+| Baseline B (token-matched) | 16.4% | 57 | 210 | 100.0% |
+| TrialGraph | **89.6%** | 311 | 2 | 100.0% |
+| Reference C (full corpus) | 82.1% | 285 | 5 | 99.7% |
 
 ![Accuracy by question type](../reports/charts/accuracy_by_type.png)
 
-| Question type (n) | Baseline A | Baseline B (token-matched) | TrialGraph |
-|---|---:|---:|---:|
-| Cross-Comparison ({{n_cross}}) | {{acc_a_cross}} | {{acc_b_cross}} | {{acc_tg_cross}} |
-| Evidence Synthesis ({{n_synth}}) | {{acc_a_synth}} | {{acc_b_synth}} | {{acc_tg_synth}} |
-| Subset Reasoning ({{n_subset}}) | {{acc_a_subset}} | {{acc_b_subset}} | {{acc_tg_subset}} |
-| Multi-Hop Reasoning ({{n_multihop}}) | {{acc_a_multihop}} | {{acc_b_multihop}} | {{acc_tg_multihop}} |
-| **All** | **{{acc_a}}** | **{{acc_b}}** | **{{acc_tg}}** |
+| Question type (n) | Baseline A | Baseline B | TrialGraph | Reference C |
+|---|---:|---:|---:|---:|
+| Cross-Comparison (181) | 12.2% | 18.2% | 90.1% | 81.8% |
+| Evidence Synthesis (96) | 5.2% | 24.0% | 81.2% | 86.5% |
+| Multi-Hop Reasoning (16) | 6.2% | 6.2% | 100.0% | 87.5% |
+| Subset Reasoning (54) | 0.0% | 0.0% | 100.0% | 74.1% |
+
+Every tier_a question asks about a set of trials or names two of them, so a correct answer needs one
+field from every trial in the set. Similarity search does not deliver that. Baseline B had chunks from
+7.2 trials in context on average, and TrialGraph's fact table covered all 13.
+
+## One question, side by side
+
+Question `653d8a1dc9af87b2`: "Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?"
+
+Ground truth: `Drug, Other`
+
+Baseline B saw chunks from 5 trials in 1646 tokens and answered
+`OTHER`. It found posted outcome designations for three trials and intervention types for
+only one of them, and said so:
+
+```text
+I need to find trials with "Other Pre Specified" outcome designations (posted results) and trials with "Primary" outcome designations (posted results), then find intervention types that appear in both groups.
+
+**Trials with Other Pre Specified outcome designations (posted results):**
+- NCT04198623 [3]: Has Other Pre Specified outcomes posted
+- NCT02059408 [6]: Has Other Pre Specified outcomes posted (Testing Time, Testing Cost)
+
+**Trials with Primary outcome designations (posted results):**
+- NCT02344537 [7]: Has Primary outcomes posted (Fatigue, Pain Interference, Global Health)
+- NCT02059408 [6]: Has Primary outcomes posted (Change in Blood Pressure)
+
+Now I need to find intervention types for these trials.
+
+**NCT04198623** interventions: Not provided in context.
+
+**NCT02059408** interventions [9]:
+- Screen-Educate (type: Other)
+- Screen-Educate and Intensify Treatment (type: Other)
+
+NCT02059408 appears in BOTH groups (has both Other Pre Specified and Primary outcome designations posted) [6], with intervention type: OTHER.
+
+**NCT02344537** interventions: Not provided in context.
+
+So NCT02059408 has intervention type "OTHER" and appears in both groups.
+
+For NCT04198623 (Other Pre Specified only) and NCT02344537 (Primary only), intervention types are not provided in the context, so I cannot determine if they share types.
+
+The intervention type that appears in both Other Pre Specified outcome designation trials AND Primary outcome designation trials is OTHER (from NCT02059408, which has both types of posted outcomes) [6][9].
+
+ANSWER: OTHER
+```
+
+TrialGraph used 1646 tokens, covered 13 trials, cited
+24 evidence lines, and answered `DRUG, OTHER`. Each `[n]` points to a verbatim
+line of one trial's protocol: outcome designations from its posted results, intervention types from its
+Interventions section. The graph walk behind each row is `Trial -> OutcomeMeasure -> OutcomeDesignation`
+and `Trial -> Intervention -> InterventionType`.
+
+```text
+I need to find which intervention types appear in trials that have "Other Pre Specified" outcome designations AND also appear in trials that have "Primary" outcome designations.
+
+First, let me identify trials with "Other Pre Specified" outcome designations:
+- NCT01435018: Other Pre Specified, Primary, Secondary [6] → Drug interventions [5]
+- NCT02059408: Other Pre Specified, Primary, Secondary [12] → Other interventions [11]
+- NCT04198623: Other Pre Specified, Primary, Secondary [27] → Drug interventions [26]
+
+So trials with "Other Pre Specified" have intervention types: Drug, Other
+
+Now let me identify trials with "Primary" outcome designations (all trials with posted results have Primary):
+- NCT01279954: Primary [3] → Drug [2]
+- NCT01435018: Primary [6] → Drug [5]
+- NCT01601847: Primary [9] → Drug, Dietary Supplement [8]
+- NCT02059408: Primary [12] → Other [11]
+- NCT02344537: Primary [15] → Behavioral [14]
+- NCT02403622: Primary [18] → Drug [17]
+- NCT02683993: Primary [21] → Device [20]
+- NCT02812966: Primary [24] → Device [23]
+- NCT04198623: Primary [27] → Drug [26]
+- NCT04288089: Primary [30] → Drug [29]
+- NCT04472611: Primary [33] → Drug [32]
+- NCT04671017: Primary [36] → Biological [35]
+
+Trials with Primary have: Drug, Dietary Supplement, Other, Behavioral, Device, Biological
+
+Now, the question asks which intervention types appear in BOTH "Other Pre Specified" trials AND "Primary" trials.
+
+"Other Pre Specified" trials have: Drug, Other
+"Primary" trials have: Drug, Dietary Supplement, Other, Behavioral, Device, Biological
+
+Intersection: Drug, Other
+
+ANSWER: DRUG, OTHER
+```
+
+Reference C had the whole corpus and answered `DRUG, BEHAVIORAL`. It counted NCT06127823, a trial
+with no posted results, by reading its registered protocol outcomes. The benchmark built its ground
+truth from posted results only.
+
+## Where TrialGraph loses
+
+Evidence Synthesis is the one category Reference C wins. It scores 86.5% and TrialGraph 81.2%. Our reading,
+not yet tested: the ranking templates ("which outcome designation is most common") need counts across
+every outcome of every trial, and the fact table lists each trial's designations once.
+
+On 6 questions, Baseline A or B is right and TrialGraph is wrong. Most are
+ranking questions where TrialGraph answered Primary and the ground truth is Secondary.
+
+TrialGraph is also the slowest system: p50 15912 ms against 6938 ms for Baseline B, or
+2.3x. A `check_answerable` gate and one `neighbors` read per trial run before the LLM call.
+
+| System | Cost / question | p50 | p95 | Run total |
+|---|---:|---:|---:|---:|
+| Baseline A | $0.00775 | 5140 ms | 9307 ms | $2.69 |
+| Baseline B | $0.01122 | 6938 ms | 11488 ms | $3.89 |
+| TrialGraph | $0.01172 | 15912 ms | 21390 ms | $4.07 |
+| Reference C | $0.01553 | 8977 ms | 14570 ms | $5.39 |
 
 ![p50 latency vs accuracy](../reports/charts/latency_vs_accuracy.png)
 
-<!-- WRITE AFTER FILLING: two or three sentences naming the question type with the largest gap,
-     and the type where Baseline B ties or wins. Use only the numbers in the table above. -->
+Cost is query-time LLM tokens at $3 per million input tokens and $15 per million
+output tokens. Reference C's figure includes prompt caching. Building the graph made no LLM calls,
+because its facts come from structured CT.gov fields. The vector index took 12.9 s for
+234 chunks with a local embedding model.
 
-## 3. One trace, side by side
+## What we changed during the run, and what it does to the numbers
 
-Question: "{{trace_question}}"
+### The outcome hint
 
-Ground truth: `{{trace_gold}}`
+The benchmark's outcome designations come from posted results. A protocol's registered outcomes do
+not count. We found this by checking answers against ground truth, so it is a
+benchmark-specific rule. TrialGraph applies it as a graph filter. Every system also gets it as one
+sentence in the shared prompt. The sentence changes how the baselines fail: of Baseline A's
+285 abstentions, 168 say posted results were missing from the context, and
+133 of Baseline B's 210 do. Without the sentence, those replies would answer
+from registered outcomes. We did not run the baselines without it.
 
-**Baseline B (token-matched hybrid):**
+### The grader fix
 
-> {{trace_answer_b}}
+Our first grader marked a reply as an abstention if the abstain phrase appeared
+anywhere in it, including in reasoning before a final `ANSWER:` line. The fixed grader reads the final
+answer line only. It also stopped splitting "doesn't" into two words, and it grades listed proportion
+labels against the benchmark's SQL row. We changed the grader before the final run, and all four systems
+are scored by the same version. The commits are `07473a0` and `1223101`.
 
-**TrialGraph:**
+## Limits
 
-> {{trace_answer_tg}}
+The fact table lists every trial. It averaged 1226 tokens for 13 trials,
+about 94 tokens per trial, and it grows linearly with the trial count. The graph
+does not yet select the trials a question needs. A larger corpus would need that selection, and we have
+not built or measured it.
 
-Path walked in HydraDB:
+TrialGraph picks fact-table fields with fixed word lists written
+for this ontology. A question phrased with other words falls back to intervention types and outcome
+designations.
 
-```
-{{trace_path_tg}}
-```
+CT.gov records are already structured, so ingestion
+needed no LLM extraction. That is a best case for the graph. Free-text protocol PDFs would need
+extraction and would cost more to index.
 
-Why the vectors miss it: a set question ("which intervention types appear in trials that report a
-Secondary outcome, but not in trials that report a Primary one") needs every matching trial, not the
-chunks most similar to the question. Top-k retrieval returns the closest chunks and stops. The graph
-answers by walking typed edges from every `Trial` node, so a trial that shares no words with the question
-is still counted.
+These are tier_a results. The larger tier_b split has not been run.
 
-## 4. Cost, latency, and where vectors are enough
-
-| System | Cost / question | p50 | p95 | Citation grounding | Abstentions |
-|---|---:|---:|---:|---:|---:|
-| Baseline A | {{cost_a}} | {{p50_a}} | {{p95_a}} | {{grounding_a}} | {{abstain_a}} |
-| Baseline B | {{cost_b}} | {{p50_b}} | {{p95_b}} | {{grounding_b}} | {{abstain_b}} |
-| TrialGraph | {{cost_tg}} | {{p50_tg}} | {{p95_tg}} | {{grounding_tg}} | {{abstain_tg}} |
-
-One-time indexing cost: TrialGraph {{index_cost_tg}} (the graph comes from structured CT.gov fields, so
-ingestion calls no LLM), vector index {{index_cost_vector}}.
-
-Where vectors are enough:
-
-<!-- WRITE AFTER FILLING: name the question types where Baseline B is within a few points of
-     TrialGraph, using the table in section 2. Do not round in TrialGraph's favour. -->
-
-Limits of this test:
-
-- 13 trials (tier_a). Results on the 129-trial tier_b split may differ; `SPLIT=tier_a,tier_b make eval`
-  runs it.
-- The protocols are current CT.gov records; the dataset's ground truth was built from an older AACT
-  snapshot. A trial updated since then can disagree with its ground truth.
-- The graph is built from structured fields, not LLM extraction from free text. That is a
-  best case for the graph.
-
-## 5. Reproduce it
+## Reproduce it
 
 ```bash
 git clone https://github.com/Vaibhaav-Tiwari/trial-graph && cd trial-graph
 make setup && make up && make ingest
 make eval   # writes reports/eval_results.json, reports/eval_summary.md, reports/charts/*.png
+python scripts/fill_article.py
 ```
 
-Every number in this post is in `reports/eval_results.json` from that run.
+Every number in this post comes from `reports/eval_results.json`. `scripts/fill_article.py` writes them
+in and fails if any number in the post is not in that file.

@@ -1,3 +1,4 @@
+import copy
 import importlib.util
 import json
 from pathlib import Path
@@ -9,68 +10,74 @@ _spec = importlib.util.spec_from_file_location("fill_article", ROOT / "scripts/f
 fill_article = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fill_article)
 
-
-def fake_results() -> dict:
-    """A synthetic eval_results.json with every key the mapping reads. Values are test data only."""
-    by_type = {t: 0.5 for t in fill_article.QUESTION_TYPES.values()}
-    system = {
-        "accuracy": 0.5,
-        "accuracy_by_type": by_type,
-        "avg_retrieved_tokens": 1000,
-        "citation_grounding_rate": 0.25,
-        "cost_per_question_usd": 0.001,
-        "latency_ms": {"p50": 1200.0, "p95": 3400.0},
-        "abstentions": 3,
-    }
-    return {
-        "split": "tier_a",
-        "n_questions": 347,
-        "n_by_type": {t: 1 for t in fill_article.QUESTION_TYPES.values()},
-        "llm_model": "fake-model",
-        "token_budget": 2000,
-        "indexing_cost_usd": {"trialgraph": 0.0, "vector": 0.01},
-        "systems": {k: dict(system) for k in fill_article.SYSTEMS.values()},
-        "example_trace": {
-            "question": "q",
-            "gold": "g",
-            "baseline_b": {"answer": "b"},
-            "trialgraph": {"answer": "t", "path_text": "Trial -> X"},
-        },
-    }
+RESULTS_PATH = ROOT / "reports/eval_results.json"
+needs_results = pytest.mark.skipif(not RESULTS_PATH.exists(), reason="reports/eval_results.json not present")
 
 
-def test_fills_and_formats():
-    out = fill_article.fill("{{acc_tg}} {{cost_b}} {{p95_a}} {{n_questions}} {{acc_tg_cross}}", fake_results())
-    assert out == "50.0% $0.0010 3,400 ms 347 50.0%"
+@pytest.fixture(scope="module")
+def results():
+    return json.loads(RESULTS_PATH.read_text())
+
+
+@needs_results
+def test_template_fills_completely(results):
+    out = fill_article.fill((ROOT / "docs/x_article.template.md").read_text(), results)
+    assert "{{" not in out
+    assert "89.6%" in out and "82.1%" in out
+
+
+@needs_results
+def test_committed_article_matches_a_fresh_fill(results):
+    fresh = fill_article.fill((ROOT / "docs/x_article.template.md").read_text(), results)
+    assert (ROOT / "docs/x_article.md").read_text() == fresh, "run python scripts/fill_article.py"
+
+
+@needs_results
+def test_committed_article_and_readme_numbers_trace_to_results(results):
+    article = (ROOT / "docs/x_article.md").read_text()
+    readme = fill_article.readme_results((ROOT / "README.md").read_text())
+    assert fill_article.check_numbers(article, results, "article") == []
+    assert fill_article.check_numbers(readme, results, "README") == []
+
+
+@needs_results
+def test_number_check_rejects_an_invented_number(results):
+    bad = fill_article.check_numbers("TrialGraph scored 93.4% and cost $0.00999.", results, "t")
+    assert len(bad) == 2 and "93.4%" in bad[0]
+
+
+@needs_results
+def test_number_check_ignores_ids_code_and_citations(results):
+    text = "Trial NCT01435018 [6][5], id `653d8a1dc9af87b2`, see [paper](https://arxiv.org/abs/2502.11371)."
+    assert fill_article.check_numbers(text, results, "t") == []
+
+
+@needs_results
+def test_derived_values_match_eval_summary(results):
+    d = fill_article.derived(results)
+    assert d["baseline_right_tg_wrong"] == 6
+    assert (d["posted_abstain_a"], d["posted_abstain_b"]) == (168, 133)
+    assert round(d["fact_table_tokens"]) == 1226
+    assert d["trace_answer_b"] == "OTHER" and d["trace_answer_tg"] == "DRUG, OTHER"
+
+
+@needs_results
+def test_missing_key_fails_and_names_path(results):
+    broken = copy.deepcopy(results)
+    del broken["summary"]["trialgraph"]["accuracy"]
+    with pytest.raises(ValueError, match="summary.trialgraph.accuracy"):
+        fill_article.fill("{{acc_tg}}", broken)
 
 
 def test_unknown_placeholder_fails():
     with pytest.raises(ValueError, match="no_such: no mapping"):
-        fill_article.fill("{{no_such}}", fake_results())
+        fill_article.fill("{{no_such}}", {"summary": {}, "records": []} | {"summary": _min_summary()})
 
 
-def test_missing_key_fails_and_names_path():
-    results = fake_results()
-    del results["systems"]["trialgraph"]["accuracy"]
-    with pytest.raises(ValueError, match="systems.trialgraph.accuracy"):
-        fill_article.fill("{{acc_tg}}", results)
-
-
-def test_null_value_fails():
-    results = fake_results()
-    results["systems"]["baseline_b"]["latency_ms"]["p50"] = None
-    with pytest.raises(ValueError, match="p50_b"):
-        fill_article.fill("{{p50_b}}", results)
-
-
-def test_article_template_fills_completely(tmp_path):
-    results = tmp_path / "eval_results.json"
-    results.write_text(json.dumps(fake_results()))
-    out = tmp_path / "x_article.md"
-    rc = fill_article.main(["--results", str(results), "--out", str(out)])
-    assert rc == 0
-    assert "{{" not in out.read_text()
+def _min_summary():
+    s = {"latency_p50_ms": 1.0, "avg_retrieved_tokens": 1.0}
+    return {k: dict(s) for k in ("trialgraph", "hybrid", "longctx", "dense")}
 
 
 def test_missing_results_file_exits_nonzero(tmp_path):
-    assert fill_article.main(["--results", str(tmp_path / "nope.json"), "--out", str(tmp_path / "o.md")]) == 2
+    assert fill_article.main(["--results", str(tmp_path / "nope.json")]) == 2
