@@ -27,6 +27,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
 
+from trialgraph.benchmark_api import EvalResults
+from trialgraph.benchmark_api import make_router as benchmark_router
 from trialgraph.compare import HybridBaseline, RequestGuard
 from trialgraph.compare import register as register_compare
 from trialgraph.config import REPO_ROOT, Settings, make_store
@@ -623,6 +625,13 @@ def create_app(
             raise HTTPException(404, "reports/eval_summary.md does not exist yet; run make eval")
         return path.read_text()
 
+    @app.get("/reports/eval_results.json")
+    async def eval_results_file() -> FileResponse:
+        path = settings.reports_dir / "eval_results.json"
+        if not path.is_file():
+            raise HTTPException(404, "reports/eval_results.json does not exist yet; run make eval")
+        return FileResponse(path, media_type="application/json")
+
     @app.get("/reports/charts")
     async def list_charts() -> list[str]:
         if not charts_dir.is_dir():
@@ -635,6 +644,8 @@ def create_app(
         if path.parent != charts_dir.resolve() or not path.is_file():
             raise HTTPException(404, "chart not found")
         return FileResponse(path)
+
+    app.include_router(benchmark_router(EvalResults(settings.reports_dir / "eval_results.json")))
 
     if WEB_DIR.is_dir():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

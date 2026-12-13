@@ -4,132 +4,210 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[c]));
+const COLORS = { trialgraph: "#0b5cad", longctx: "#566272", hybrid: "#8a6a1f", dense: "#9a7a2e" };
+const TOTAL_TRIALS = 13;
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      headers: { "Content-Type": "application/json" },
+      ...opts,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch {
+    throw new Error("The TrialGraph server did not respond. Check that make ui is running, then try again.");
+  }
   const text = await res.text();
   let data;
   try { data = JSON.parse(text); } catch { data = text; }
-  if (!res.ok) throw new Error((data && data.detail) || `${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    const err = new Error((data && data.detail) || `The server returned ${res.status} ${res.statusText}.`);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
-/* ---------- tabs and health ---------- */
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const ms = (x) => (x >= 1000 ? `${(x / 1000).toFixed(1)} s` : `${Math.round(x)} ms`);
+const usd = (x) => `$${Number(x || 0).toFixed(4)}`;
+const readableDate = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}, ` +
+    `${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
+};
+const REL_WORDS = {
+  USES_INTERVENTION: "uses intervention", HAS_INTERVENTION_TYPE: "has type", HAS_OUTCOME: "has outcome",
+  HAS_DESIGNATION: "designated", REQUIRES_CRITERION: "requires", HAS_MIN_AGE: "minimum age",
+  HAS_MAX_AGE: "maximum age", TARGETS_CONDITION: "targets", HAS_PHASE: "phase", HAS_STUDY_DESIGN: "design",
+  SPONSORED_BY: "sponsored by",
+};
+const relWords = (r) => REL_WORDS[r] || r.toLowerCase().replace(/_/g, " ");
 
-const loaded = {};
-document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.add("hidden"));
-  $(`#tab-${btn.dataset.tab}`).classList.remove("hidden");
-  if (btn.dataset.tab === "amend" && !loaded.amend) { loaded.amend = true; loadTrials(); }
-  if (btn.dataset.tab === "bench" && !loaded.bench) { loaded.bench = true; loadBench(); }
-}));
+/* ---------- loading state ---------- */
+
+// Step text follows the order the answer pipeline runs in; the timer is wall time since the request started.
+function startLoading(el, steps) {
+  const t0 = performance.now();
+  el.innerHTML = `<p class="loading" role="status"><span class="elapsed">0.0 s</span><span class="step">${esc(steps[0][1])}</span></p>`;
+  const elapsed = el.querySelector(".elapsed"), step = el.querySelector(".step");
+  const id = setInterval(() => {
+    const s = (performance.now() - t0) / 1000;
+    elapsed.textContent = `${s.toFixed(1)} s`;
+    const current = [...steps].reverse().find(([at]) => s >= at);
+    if (current && step.textContent !== current[1]) step.textContent = current[1];
+  }, 100);
+  return () => clearInterval(id);
+}
+const ANSWER_STEPS = [
+  [0, "Checking the graph for what the question needs"],
+  [1.2, "Reading the asked-for facts from all 13 trials"],
+  [3, "Asking the model to answer from those facts"],
+];
+
+function errorHtml(err, what) {
+  return `<div class="error" role="alert"><strong>${esc(what)}</strong>${esc(err.message)}</div>`;
+}
+
+/* ---------- header status ---------- */
 
 async function loadHealth() {
   const el = $("#health");
   try {
     const h = await api("/health");
     el.className = `health ${h.hydradb ? "ok" : "bad"}`;
-    el.textContent = h.hydradb ? `HydraDB · ${h.namespace}` : "HydraDB unreachable";
-  } catch (err) {
+    el.textContent = h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key") : "Graph offline";
+  } catch {
     el.className = "health bad";
-    el.textContent = `API error: ${err.message}`;
+    el.textContent = "Server offline";
   }
 }
 
 /* ---------- citations drawer ---------- */
 
+let lastFocus = null;
 function openDrawer(title, html) {
+  lastFocus = document.activeElement;
   $("#drawer-title").textContent = title;
   $("#drawer-body").innerHTML = html;
   $("#drawer").classList.add("open");
   $("#drawer").setAttribute("aria-hidden", "false");
+  $("#drawer-close").focus();
 }
 function closeDrawer() {
+  if (!$("#drawer").classList.contains("open")) return;
   $("#drawer").classList.remove("open");
   $("#drawer").setAttribute("aria-hidden", "true");
+  if (lastFocus) lastFocus.focus();
 }
 $("#drawer-close").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
-/* ---------- query ---------- */
+function citationHtml(c) {
+  return `<div class="kv"><b>${esc(c.nct_id)}</b>, section ${esc(c.section)}</div>
+    <blockquote class="clause">${esc(c.text)}</blockquote>
+    <div class="kv">Verbatim text of the ClinicalTrials.gov record as ingested.
+      <a href="https://clinicaltrials.gov/study/${encodeURIComponent(c.nct_id)}" target="_blank" rel="noopener">Open ${esc(c.nct_id)} on ClinicalTrials.gov</a></div>`;
+}
+function openCitation(citations, n) {
+  const c = citations.find((x) => x.n === Number(n));
+  if (c) openDrawer(`Citation [${c.n}]`, citationHtml(c));
+}
+// A graph node opens the citations that quote it (same trial and section).
+function openGraphNode(info, citations) {
+  if (info.kind === "fact") {
+    const cs = citations.filter((c) => info.cited.includes(c.n));
+    openDrawer(info.node ? info.node.label : "Fact",
+      `<div class="kv"><b>${esc(info.trial)}</b> ${esc(relWords(info.rel || ""))} ${esc(info.node ? info.node.type : "")}</div>` +
+      (cs.length ? cs.map((c) => `<h3 class="small">[${c.n}]</h3>${citationHtml(c)}`).join("")
+        : `<p class="muted">The answer does not cite this fact directly.</p>`));
+  } else if (info.kind === "value") {
+    openDrawer(info.node ? info.node.label : "Value",
+      `<div class="kv">${esc(info.node ? info.node.type : "")} reached from ${info.trials.length} trial${info.trials.length === 1 ? "" : "s"}:</div>
+       <ul>${info.trials.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+       <p class="muted small">Select a trial in the graph to see the facts and citations behind each link.</p>`);
+  }
+}
 
-let lastCitations = [];
+/* ---------- answer rendering (Ask and Compare) ---------- */
 
 function formatAnswer(text, known) {
   return esc(text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\[(\d+)\]/g, (m, n) =>
-    known.has(Number(n)) ? `<button class="cite" data-n="${n}">[${n}]</button>` : m);
+    known.has(Number(n)) ? `<button type="button" class="cite" data-n="${n}" aria-label="Citation ${n}">[${n}]</button>` : m);
 }
 
-// Say so when /query supplied the benchmark's closed answer vocabulary, as make eval does.
+// Say so when the server supplied the benchmark's closed answer vocabulary, as make eval does.
 function optionsNote(r, max = 6) {
   if (r.options_status === "loading") {
-    return `<div class="options-note muted small">Benchmark answer options were still loading; answered without them.</div>`;
+    return `<p class="options-note muted small">Answer options for benchmark questions were still loading; this one was answered without them.</p>`;
   }
   if (r.options_source !== "benchmark:tier_a" || !r.options || !r.options.length) return "";
   const shown = r.options.slice(0, max).join(", ");
-  const more = r.options.length > max ? `, … (${r.options.length} options)` : "";
-  return `<div class="options-note muted small">Answer options supplied from the benchmark (tier_a): ${esc(shown + more)}</div>`;
+  const more = r.options.length > max ? `, and ${r.options.length - max} more` : "";
+  return `<p class="options-note muted small">Answer options supplied from the 13-trial benchmark set: ${esc(shown + more)}.</p>`;
 }
+
+function answerHtml(r, { label = "Final answer" } = {}) {
+  if (r.abstained) {
+    return `<div class="final"><div class="final-label">Abstained</div><div class="final-text">${esc(
+      r.abstain_reason || "The retrieved facts do not contain the answer.")}</div></div>`;
+  }
+  const known = new Set((r.citations || []).map((c) => c.n));
+  if (!r.final_answer) return `<div class="reasoning-text">${formatAnswer(r.answer || "", known)}</div>`;
+  return `<div class="final"><div class="final-label">${esc(label)}</div>
+      <div class="final-text">${formatAnswer(r.final_answer, known)}</div></div>` + optionsNote(r) +
+    (r.reasoning ? `<details class="reasoning"><summary>Show reasoning</summary>
+      <div class="reasoning-text">${formatAnswer(r.reasoning, known)}</div></details>` : "");
+}
+
+function metricsHtml(rows) {
+  return `<dl class="metrics">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+}
+
+/* ---------- Ask ---------- */
+
+let askCitations = [];
 
 function renderAnswer(r) {
   const el = $("#answer");
   el.classList.remove("muted");
-  el.classList.toggle("abstain", r.abstained);
-  if (r.abstained) {
-    el.innerHTML = `<b>Abstained.</b> ${esc(r.abstain_reason || "No grounded path in the graph.")}`;
-  } else {
-    const known = new Set(r.citations.map((c) => c.n));
-    if (r.final_answer) {
-      el.innerHTML = `<div class="final"><div class="final-label">Final answer</div>
-        <div class="final-text">${formatAnswer(r.final_answer, known)}</div></div>` +
-        optionsNote(r) +
-        (r.reasoning ? `<details class="reasoning"><summary>Show reasoning</summary>
-          <div class="reasoning-text">${formatAnswer(r.reasoning, known)}</div></details>` : "");
-    } else {
-      el.innerHTML = `<div class="reasoning-text">${formatAnswer(r.answer, known)}</div>`;
-    }
-  }
-  lastCitations = r.citations;
+  el.classList.toggle("abstain", Boolean(r.abstained));
+  el.innerHTML = answerHtml(r);
+  askCitations = r.citations || [];
   const m = $("#metrics");
   m.innerHTML = [
-    ["Latency", `${r.latency_ms.toFixed(0)} ms`],
-    ["Retrieved tokens", r.retrieved_tokens],
-    ["Cost", `$${r.cost_usd.toFixed(4)}`],
-    ["Citations", r.citations.length],
+    ["Latency", ms(r.latency_ms)], ["Retrieved tokens", r.retrieved_tokens],
+    ["Cost", usd(r.cost_usd)], ["Citations", (r.citations || []).length],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   m.classList.remove("hidden");
 }
 
 $("#answer").addEventListener("click", (e) => {
   const btn = e.target.closest(".cite");
-  if (!btn) return;
-  const c = lastCitations.find((x) => x.n === Number(btn.dataset.n));
-  if (!c) return;
-  openDrawer(`Citation [${c.n}]`, `
-    <div class="kv"><b>${esc(c.nct_id)}</b> · section: ${esc(c.section)}</div>
-    <blockquote class="clause">${esc(c.text)}</blockquote>
-    <div class="kv">Verbatim text of the ClinicalTrials.gov record as ingested.
-      <a href="https://clinicaltrials.gov/study/${encodeURIComponent(c.nct_id)}" target="_blank" rel="noopener">Open on ClinicalTrials.gov</a></div>`);
+  if (btn) openCitation(askCitations, btn.dataset.n);
 });
 
 async function runQuery(question) {
   $("#question").value = question;
-  $("#answer").className = "answer muted";
-  $("#answer").textContent = "Reading the graph…";
-  $("#path").innerHTML = "";
+  const el = $("#answer");
+  el.className = "answer";
   $("#metrics").classList.add("hidden");
+  $("#path").innerHTML = "";
+  $("#ask-graph").innerHTML = "";
+  const stop = startLoading(el, ANSWER_STEPS);
   try {
     const asOf = $("#query-asof").value || null;
     const r = await api("/query", { method: "POST", body: { question, as_of: asOf } });
+    stop();
     renderAnswer(r);
+    TG.evidenceGraph($("#ask-graph"), { path: r.path, meta: r.path_meta,
+      onSelect: (info) => openGraphNode(info, r.citations || []) });
     renderPath($("#path"), r.path, r.path_meta);
   } catch (err) {
-    $("#answer").textContent = `Error: ${err.message}`;
+    stop();
+    el.innerHTML = errorHtml(err, "No answer.");
   }
 }
 
@@ -140,13 +218,13 @@ $("#query-form").addEventListener("submit", (e) => {
 });
 document.querySelectorAll(".preset").forEach((b) => b.addEventListener("click", () => runQuery(b.dataset.q)));
 
-/* ---------- path viewer + certify ---------- */
+/* ---------- edge list with sign-off (accessible alternative to the graph) ---------- */
 
 const certified = new Map(); // edge key -> {certified_by, certified_at}
 const edgeKey = (e) => e.relation_id || `${e.src_id}|${e.rel_type}|${e.dst_id}`;
 
 function badgeHtml(c) {
-  return `<span class="badge" title="${esc(c.certified_by)} · ${esc(c.certified_at)}">[certified]</span>`;
+  return `<span class="badge" title="Signed by ${esc(c.certified_by)} at ${esc(c.certified_at)}">[certified]</span>`;
 }
 
 async function loadCertified(el, edges) {
@@ -167,9 +245,9 @@ function edgeRow(e, i) {
   const c = certified.get(edgeKey(e));
   return `<div class="edge" data-i="${i}">
       <span class="node"><span class="type">${esc(e.src_type)}</span><span class="label" title="${esc(e.src_label)}">${esc(e.src_label)}</span></span>
-      <span class="rel">${esc(e.rel_type)}</span>
+      <span class="rel">${esc(relWords(e.rel_type))}</span>
       <span class="node"><span class="type">${esc(e.dst_type)}</span><span class="label" title="${esc(e.dst_label)}">${esc(e.dst_label)}</span></span>
-      <span class="sign">${c ? badgeHtml(c) : `<button class="certify">Certify</button>`}</span>
+      <span class="sign">${c ? badgeHtml(c) : `<button type="button" class="certify">Certify</button>`}</span>
     </div>`;
 }
 
@@ -177,7 +255,7 @@ function edgeRow(e, i) {
 function renderPath(el, edges, meta, showAll = false) {
   if (!edges || !edges.length) {
     el.className = "path muted";
-    el.textContent = "No traversal path for this answer.";
+    el.textContent = "No graph evidence for this answer.";
     return;
   }
   meta = meta && meta.length === edges.length ? meta
@@ -193,21 +271,16 @@ function renderPath(el, edges, meta, showAll = false) {
   });
   const shown = [...groups.values()].reduce((n, g) => n + g.length, 0);
   const open = groups.size <= 3;
-  const summary = (idx) => {
-    const counts = {};
-    idx.forEach((i) => { counts[edges[i].rel_type] = (counts[edges[i].rel_type] || 0) + 1; });
-    return Object.entries(counts).map(([t, n]) => `${t} ×${n}`).join(", ");
-  };
   const cites = (idx) => [...new Set(idx.flatMap((i) => meta[i].cited_by))].sort((a, b) => a - b)
     .filter((n) => n > 0).map((n) => `[${n}]`).join(" ");
   el.className = "path";
   el.innerHTML = `<div class="path-tools"><span class="muted small">${
-    all ? `All ${edges.length} edges` : `${shown} of ${edges.length} edges, behind cited items`}, ${groups.size} trial${groups.size === 1 ? "" : "s"}</span>${
-    citedCount && citedCount < edges.length ? `<button class="toggle-all">${
+    all ? `All ${edges.length} edges` : `${shown} of ${edges.length} edges behind cited items`}, ${groups.size} trial${groups.size === 1 ? "" : "s"}</span>${
+    citedCount && citedCount < edges.length ? `<button type="button" class="toggle-all">${
       all ? "Show cited edges only" : `Show all ${edges.length} edges`}</button>` : ""}</div>` +
     [...groups.entries()].map(([trial, idx]) => `<details class="trial-group"${open ? " open" : ""}>
-      <summary><b>${esc(trial)}</b> · ${idx.length} edge${idx.length === 1 ? "" : "s"}
-        <span class="muted small">${esc(summary(idx))} ${esc(cites(idx))}</span></summary>
+      <summary><b>${esc(trial)}</b>, ${idx.length} edge${idx.length === 1 ? "" : "s"}
+        <span class="muted small">${esc(cites(idx))}</span></summary>
       ${idx.map((i) => edgeRow(edges[i], i)).join("")}</details>`).join("");
   const toggle = el.querySelector(".toggle-all");
   if (toggle) toggle.addEventListener("click", () => renderPath(el, edges, meta, !all));
@@ -215,7 +288,7 @@ function renderPath(el, edges, meta, showAll = false) {
   el.querySelectorAll(".certify").forEach((btn) => btn.addEventListener("click", async () => {
     const e = edges[Number(btn.closest(".edge").dataset.i)];
     btn.disabled = true;
-    btn.textContent = "Signing…";
+    btn.textContent = "Signing";
     try {
       const body = e.relation_id ? { relation_id: e.relation_id }
         : { src_id: e.src_id, rel_type: e.rel_type, dst_id: e.dst_id };
@@ -226,13 +299,161 @@ function renderPath(el, edges, meta, showAll = false) {
     } catch (err) {
       btn.disabled = false;
       btn.textContent = "Certify";
-      btn.title = err.message;
-      alert(`Certify failed: ${err.message}`);
+      btn.parentElement.insertAdjacentHTML("beforeend", `<span class="error small" role="alert">Not signed: ${esc(err.message)}</span>`);
     }
   }));
 }
 
-/* ---------- amendments ---------- */
+/* ---------- benchmark data shared by Overview, Compare and Benchmark ---------- */
+
+let summaryP = null;
+const getSummary = () => (summaryP ||= api("/benchmark/summary").catch((err) => { summaryP = null; throw err; }));
+
+const meanText = (x) => (Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : x.toFixed(1));
+
+function resultRowsHtml(summary) {
+  return `<div class="result-row result-head" aria-hidden="true"><span>System</span><span>Accuracy</span><span>Correct</span>` +
+    `<span>Trials in the model's context, mean</span></div>` + summary.systems.map((s) => `<div class="result-row${s.key === "trialgraph" ? " is-graph" : ""}">
+      <div class="system">${esc(s.label)}<small>${esc(s.note)}</small></div>
+      <div class="accuracy">${pct(s.accuracy)}</div>
+      <div class="fraction">${s.correct} of ${s.n} correct</div>
+      ${TG.coverageStrip({ mean: s.mean_trials_in_context, color: COLORS[s.key],
+        label: `${meanText(s.mean_trials_in_context)} of ${summary.corpus_trials}` })}
+    </div>`).join("");
+}
+
+/* ---------- Overview ---------- */
+
+async function loadOverview() {
+  const rows = $("#overview-results");
+  try {
+    const s = await getSummary();
+    rows.innerHTML = resultRowsHtml(s);
+    rows.setAttribute("aria-busy", "false");
+    $("#overview-caption").textContent = `${s.questions} questions about the ${s.corpus_trials} protocols in the ` +
+      `benchmark set, answered by every system with the same model (${s.llm_model}, temperature ${s.llm_temperature}) ` +
+      `and the same prompt. Run of ${readableDate(s.generated_at)}. A system that abstains is scored wrong.`;
+    const hybrid = s.systems.find((x) => x.key === "hybrid");
+    const graph = s.systems.find((x) => x.key === "trialgraph");
+    $("#overview-loses").innerHTML = `<strong>Where it loses.</strong> TrialGraph is slower: its median answer takes ` +
+      `${ms(graph.latency_p50_ms)}, ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's ${ms(hybrid.latency_p50_ms)}. ` +
+      `It is wrong on ${s.losses.length} question${s.losses.length === 1 ? "" : "s"} that a vector baseline gets right, ` +
+      `mostly rankings of how often each outcome designation occurs. <a href="#/benchmark">See them in the benchmark</a>.`;
+  } catch (err) {
+    rows.innerHTML = errorHtml(err, "Benchmark results are not available.");
+  }
+}
+
+/* ---------- Compare ---------- */
+
+let compareCitations = [];
+let hybridCitations = [];
+
+function compareColumn(el, side, data, gold) {
+  const body = el.querySelector(".column-body");
+  if (!data) {
+    body.innerHTML = `<p class="muted">No answer from this system.</p>`;
+    return;
+  }
+  const verdict = gold == null || side.correct == null ? ""
+    : `<span class="verdict ${side.correct ? "correct" : "incorrect"}">${side.correct ? "Correct" : "Incorrect"}</span>`;
+  const trials = side.trials || [];
+  const strip = TG.coverageStrip({ trials, total: side.total, color: side.color,
+    label: `${trials.length} of ${side.total} trials reached the model` });
+  body.innerHTML = verdict + answerHtml(data) + strip + metricsHtml([
+    ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)],
+    ["Cost", usd(data.cost_usd)], ["Citations", (data.citations || []).length],
+  ]);
+}
+
+async function runCompare({ id = null, question = null } = {}) {
+  const form = $("#compare-form");
+  const btn = form.querySelector("button[type=submit]");
+  if (id && !question) {
+    try {
+      question = (await api(`/benchmark/questions/${encodeURIComponent(id)}`)).question;
+    } catch (err) {
+      $("#compare-columns").hidden = false;
+      $("#col-graph .column-body").innerHTML = errorHtml(err, "That example is not in the benchmark results.");
+      return;
+    }
+  }
+  if (!question) return;
+  $("#compare-question").value = question;
+  $("#compare-gold").hidden = true;
+  $("#compare-columns").hidden = false;
+  $("#compare-evidence").hidden = true;
+  const stops = ["#col-hybrid", "#col-graph"].map((c) => startLoading($(`${c} .column-body`), ANSWER_STEPS));
+  btn.disabled = true;
+  try {
+    // The hybrid index builds for about 15 s after the server starts; /compare answers 503 until then.
+    let r;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        [r] = await Promise.all([api("/compare", { method: "POST", body: { question, as_of: null } }), trialsReady]);
+        break;
+      } catch (err) {
+        if (err.status !== 503 || !/still building/.test(err.message) || attempt >= 6) throw err;
+        await new Promise((ok) => setTimeout(ok, 5000));
+      }
+    }
+    let verdict = { graph: null, hybrid: null };
+    if (r.gold != null) {
+      try {
+        verdict = (await api("/benchmark/grade", { method: "POST", body: { question,
+          replies: { graph: r.graph.answer || "", hybrid: (r.hybrid && r.hybrid.answer) || "" } } })).correct;
+      } catch { /* grading is optional; the answers still show */ }
+    }
+    stops.forEach((s) => s());
+    if (r.gold != null) {
+      $("#compare-gold").innerHTML = `<strong>Benchmark answer:</strong> ${esc(r.gold)}. ` +
+        `<span class="muted">Correct and incorrect are graded with the same rules as the benchmark run.</span>`;
+      $("#compare-gold").hidden = false;
+    }
+    const total = r.corpus_trials || TOTAL_TRIALS;
+    compareColumn($("#col-hybrid"), {
+      correct: verdict.hybrid, trials: r.hybrid ? r.hybrid.trials_covered : [], color: COLORS.hybrid, total,
+    }, r.hybrid, r.gold);
+    compareColumn($("#col-graph"), {
+      correct: verdict.graph, trials: r.graph_trials_covered, color: COLORS.trialgraph, total,
+    }, r.graph, r.gold);
+    compareCitations = r.graph.citations || [];
+    hybridCitations = (r.hybrid && r.hybrid.citations) || [];
+    if (r.graph.path && r.graph.path.length) {
+      $("#compare-evidence").hidden = false;
+      TG.evidenceGraph($("#compare-evidence .evidence-graph"), { path: r.graph.path, meta: r.graph.path_meta,
+        onSelect: (info) => openGraphNode(info, compareCitations) });
+    }
+  } catch (err) {
+    stops.forEach((s) => s());
+    $("#col-hybrid .column-body").innerHTML = "";
+    $("#col-graph .column-body").innerHTML = errorHtml(err, "The comparison did not finish.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("#col-graph").addEventListener("click", (e) => {
+  const btn = e.target.closest(".cite");
+  if (btn) openCitation(compareCitations, btn.dataset.n);
+});
+$("#col-hybrid").addEventListener("click", (e) => {
+  const btn = e.target.closest(".cite");
+  if (btn) openCitation(hybridCitations, btn.dataset.n);
+});
+$("#compare-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("#compare-question").value.trim();
+  if (q) location.hash = `#/compare?q=${encodeURIComponent(q)}`;
+});
+document.querySelectorAll("[data-compare-id]").forEach((b) => b.addEventListener("click", () => {
+  location.hash = `#/compare?id=${b.dataset.compareId}`;
+}));
+document.querySelectorAll("[data-compare-q]").forEach((b) => b.addEventListener("click", () => {
+  location.hash = `#/compare?q=${encodeURIComponent(b.dataset.compareQ)}`;
+}));
+
+/* ---------- Amendments ---------- */
 
 let trials = [];
 
@@ -240,8 +461,8 @@ async function loadTrials() {
   trials = await api("/trials");
   const sel = $("#trial-select");
   const ordered = [...trials.filter((t) => t.has_history), ...trials.filter((t) => !t.has_history)];
-  sel.innerHTML = ordered.map((t) => `<option value="${esc(t.nct_id)}">${esc(t.nct_id)} · ${
-    t.has_history ? `${t.versions} versions` : "current record only"} · ${esc(t.title.slice(0, 60))}</option>`).join("");
+  sel.innerHTML = ordered.map((t) => `<option value="${esc(t.nct_id)}">${esc(t.nct_id)}, ${
+    t.has_history ? `${t.versions} versions` : "current record only"}: ${esc(t.title.slice(0, 60))}</option>`).join("");
   sel.addEventListener("change", selectTrial);
   selectTrial();
 }
@@ -254,8 +475,8 @@ function selectTrial() {
   $("#asof").value = dates.length ? dates[dates.length - 1] : today;
   $("#versions").innerHTML = dates.length
     ? `<span class="muted small">Amendment dates:</span>` + dates.map((d) =>
-      `<button class="version" data-d="${d}">${d}</button>`).join("")
-    : `<span class="muted small">No version history ingested for this trial; only the current record.</span>`;
+      `<button type="button" class="version" data-d="${d}">${d}</button>`).join("")
+    : `<span class="muted small">This trial has only its current record; no amendment history was ingested.</span>`;
   $("#versions").querySelectorAll(".version").forEach((b) => b.addEventListener("click", () => {
     $("#asof").value = b.dataset.d;
     markVersions();
@@ -266,8 +487,11 @@ function selectTrial() {
 }
 
 function markVersions() {
-  document.querySelectorAll(".version").forEach((b) =>
-    b.classList.toggle("on", b.dataset.d === $("#asof").value || b.dataset.d === $("#since").value));
+  document.querySelectorAll(".version").forEach((b) => {
+    const on = b.dataset.d === $("#asof").value || b.dataset.d === $("#since").value;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
 }
 
 function wordDiff(a, b) {
@@ -292,95 +516,155 @@ async function runDiff() {
   if (!nct) return; // trial list not loaded yet
   const since = $("#since").value, until = $("#asof").value;
   const rl = $("#redline"), snap = $("#snapshot");
-  rl.classList.remove("hidden");
-  snap.classList.remove("hidden");
+  rl.hidden = false;
+  snap.hidden = false;
   markVersions();
   const snapP = api(`/trials/${encodeURIComponent(nct)}/snapshot?as_of=${until}`);
   if (since >= until) {
-    rl.innerHTML = `<h2>Redline</h2><p class="muted">Pick a comparison date earlier than the as-of date.</p>`;
+    rl.innerHTML = `<h2>Redline</h2><p class="muted">Pick an earlier date before the as-of date.</p>`;
   } else {
-    rl.innerHTML = `<h2>Redline</h2><p class="muted">Reading…</p>`;
+    rl.innerHTML = `<h2>Redline</h2><p class="muted">Reading both dates</p>`;
     try {
       const d = await api(`/diff?nct_id=${encodeURIComponent(nct)}&since=${since}&until=${until}`);
-      const tagOf = (verb, r) => `${verb} ${r.rel_type}${r.kind ? ` (${r.kind})` : ""}`;
+      const tagOf = (verb, r) => `${verb}: ${relWords(r.rel_type)}${r.kind ? ` (${r.kind})` : ""}`;
       const row = (cls, tag, inner) =>
         `<div class="rl-row ${cls}"><span class="tag">${esc(tag)}</span><span class="text">${inner}</span></div>`;
       const total = d.added.length + d.revised.length + d.retired.length;
-      rl.innerHTML = `<h2>Redline ${esc(nct)}: ${esc(since)} → ${esc(until)}</h2>
-        <p class="small muted">${d.counts.before} relations on ${esc(since)}, ${d.counts.after} on ${esc(until)}.
+      rl.innerHTML = `<h2>Redline for ${esc(nct)}, ${esc(since)} to ${esc(until)}</h2>
+        <p class="small muted">${d.counts.before} relations on ${esc(since)}, ${d.counts.after} on ${esc(until)}:
           ${d.added.length} added, ${d.revised.length} revised, ${d.retired.length} retired.</p>
         ${total ? "" : `<p class="muted">No clause changed between these dates.</p>`}
-        ${d.revised.map((r) => row("rl-rev", tagOf("revised", r.after), wordDiff(r.before.text, r.after.text))).join("")}
-        ${d.added.map((r) => row("rl-add", tagOf("added", r), esc(r.text))).join("")}
-        ${d.retired.map((r) => row("rl-del", tagOf("retired", r), esc(r.text))).join("")}`;
+        ${d.revised.map((r) => row("rl-rev", tagOf("Revised", r.after), wordDiff(r.before.text, r.after.text))).join("")}
+        ${d.added.map((r) => row("rl-add", tagOf("Added", r), esc(r.text))).join("")}
+        ${d.retired.map((r) => row("rl-del", tagOf("Retired", r), esc(r.text))).join("")}`;
     } catch (err) {
-      rl.innerHTML = `<h2>Redline</h2><p>Error: ${esc(err.message)}</p>`;
+      rl.innerHTML = `<h2>Redline</h2>${errorHtml(err, "The redline could not be read.")}`;
     }
   }
   try {
     const s = await snapP;
     const bySection = {};
     s.relations.forEach((r) => (bySection[r.section || r.rel_type] ||= []).push(r));
-    snap.innerHTML = `<h2>${esc(nct)} as of ${esc(until)} (${s.relations.length} relations)</h2>` +
+    snap.innerHTML = `<h2>${esc(nct)} as of ${esc(until)}, ${s.relations.length} relations</h2>` +
       Object.entries(bySection).map(([sec, rows]) => `<h3>${esc(sec)}</h3>` + rows.map((r) =>
-        `<div class="rl-row"><span class="tag">${esc(r.rel_type)}${r.kind ? ` (${esc(r.kind)})` : ""}</span><span class="text">${esc(r.text)}</span></div>`).join("")).join("");
+        `<div class="rl-row"><span class="tag">${esc(relWords(r.rel_type))}${r.kind ? ` (${esc(r.kind)})` : ""}</span><span class="text">${esc(r.text)}</span></div>`).join("")).join("");
   } catch (err) {
-    snap.innerHTML = `<h2>Snapshot</h2><p>Error: ${esc(err.message)}</p>`;
+    snap.innerHTML = `<h2>Protocol as of ${esc(until)}</h2>${errorHtml(err, "The snapshot could not be read.")}`;
   }
 }
 
 $("#run-diff").addEventListener("click", runDiff);
 
-/* ---------- benchmark ---------- */
-
-function renderMarkdown(md) {
-  const lines = md.split("\n");
-  let html = "", i = 0;
-  const inline = (s) => esc(s)
-    .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (m, alt, src) =>
-      `<img alt="${alt}" src="/reports/charts/${src.split("/").pop()}">`)
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-  while (i < lines.length) {
-    const l = lines[i];
-    if (/^#{1,6}\s/.test(l)) {
-      const n = l.match(/^#+/)[0].length;
-      html += `<h${Math.min(n + 1, 4)}>${inline(l.replace(/^#+\s/, ""))}</h${Math.min(n + 1, 4)}>`;
-      i++;
-    } else if (l.trim().startsWith("|") && (lines[i + 1] || "").match(/^\s*\|?\s*:?-{3,}/)) {
-      const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-      html += "<table><thead><tr>" + cells(l).map((c) => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>";
-      i += 2;
-      while (i < lines.length && lines[i].trim().startsWith("|")) {
-        html += "<tr>" + cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>";
-        i++;
-      }
-      html += "</tbody></table>";
-    } else if (/^\s*[-*]\s/.test(l)) {
-      html += "<ul>";
-      while (i < lines.length && /^\s*[-*]\s/.test(lines[i])) html += `<li>${inline(lines[i++].replace(/^\s*[-*]\s/, ""))}</li>`;
-      html += "</ul>";
-    } else if (l.trim()) {
-      html += `<p>${inline(l)}</p>`;
-      i++;
-    } else i++;
-  }
-  return html;
-}
+/* ---------- Benchmark ---------- */
 
 async function loadBench() {
   const el = $("#bench");
   try {
-    const md = await api("/reports/eval_summary.md");
-    const charts = await api("/reports/charts");
-    const referenced = new Set([...md.matchAll(/\(([^)]+\.(?:png|svg))\)/g)].map((m) => m[1].split("/").pop()));
-    const extra = charts.filter((c) => !referenced.has(c));
-    el.innerHTML = renderMarkdown(md) + extra.map((c) =>
-      `<img alt="${esc(c)}" src="/reports/charts/${encodeURIComponent(c)}">`).join("");
+    const s = await getSummary();
+    let charts = [];
+    try { charts = await api("/reports/charts"); } catch { /* charts are optional */ }
+    const types = Object.keys(s.systems[0].by_question_type);
+    const sys = s.systems;
+    const typeRows = types.map((t) => `<tr><td>${esc(t)}</td><td class="num">${sys[0].by_question_type[t].n}</td>${
+      sys.map((x) => { const b = x.by_question_type[t]; return `<td class="num">${pct(b.accuracy)}</td><td class="num">${b.mean_trials_in_context.toFixed(1)}</td>`; }).join("")}</tr>`).join("");
+    el.innerHTML = `
+      <p class="bench-meta">${s.questions} questions about ${s.corpus_trials} protocols, run on ${esc(readableDate(s.generated_at))}
+        with ${esc(s.llm_model)} at temperature ${s.llm_temperature} for every system. Every number on this page is read from
+        <a href="/reports/eval_results.json">reports/eval_results.json</a>, which <code>make eval</code> writes.</p>
+      <div class="result-rows">${resultRowsHtml(s)}</div>
+
+      <section class="bench-section" aria-labelledby="b-sys">
+        <h2 id="b-sys">Accuracy, cost and speed</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Accuracy, cost and speed table"><table>
+          <thead><tr><th>System</th><th class="num">Accuracy</th><th class="num">Correct</th><th class="num">Abstained</th>
+            <th class="num">Tokens read</th><th class="num">Grounded citations</th><th class="num">Cost per question</th>
+            <th class="num">Median latency</th><th class="num">95th percentile</th></tr></thead>
+          <tbody>${sys.map((x) => `<tr class="${x.key === "trialgraph" ? "is-graph" : ""}"><td>${esc(x.label)}</td>
+            <td class="num">${pct(x.accuracy)}</td><td class="num">${x.correct}/${x.n}</td><td class="num">${x.abstained}</td>
+            <td class="num">${Math.round(x.avg_retrieved_tokens).toLocaleString("en")}</td>
+            <td class="num">${x.citation_grounding_rate == null ? "" : pct(x.citation_grounding_rate)}</td>
+            <td class="num">${usd(x.cost_per_question_usd)}</td><td class="num">${ms(x.latency_p50_ms)}</td>
+            <td class="num">${ms(x.latency_p95_ms)}</td></tr>`).join("")}</tbody>
+        </table></div>
+        <p class="muted small">Hybrid RAG reads about as many tokens as TrialGraph by design (target ${s.hybrid_target_tokens}).
+          Full corpus in context puts all ${s.corpus_context_tokens.toLocaleString("en")} tokens of the ${s.corpus_trials} protocols in every prompt.</p>
+      </section>
+
+      <section class="bench-section" aria-labelledby="b-type">
+        <h2 id="b-type">By question type</h2>
+        <p>Accuracy, and how many of the ${s.corpus_trials} trials reached each system's context on average. A set question needs every trial in its set.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Accuracy by question type table"><table>
+          <thead><tr><th rowspan="2">Question type</th><th class="num" rowspan="2">Questions</th>${sys.map((x) => `<th class="num" colspan="2">${esc(x.label)}</th>`).join("")}</tr>
+            <tr>${sys.map(() => `<th class="num">Accuracy</th><th class="num">Trials</th>`).join("")}</tr></thead>
+          <tbody>${typeRows}</tbody>
+        </table></div>
+      </section>
+
+      ${charts.length ? `<section class="bench-section" aria-labelledby="b-charts">
+        <h2 id="b-charts">Charts</h2>
+        <div class="charts">${charts.map((c) => `<figure><img src="/reports/charts/${encodeURIComponent(c)}" alt="${esc(c.includes("latency")
+          ? "Median latency against accuracy for each system, labelled with cost per question" : "Accuracy by question type for each system")}" loading="lazy">
+          <figcaption>${esc(c.includes("latency") ? "Median latency against accuracy; labels give the cost per question."
+            : "Accuracy by question type.")}</figcaption></figure>`).join("")}</div>
+      </section>` : ""}
+
+      <section class="bench-section" aria-labelledby="b-loss">
+        <h2 id="b-loss">Where TrialGraph loses</h2>
+        <p>${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph is wrong.
+          TrialGraph's median latency is ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Questions TrialGraph gets wrong table"><table>
+          <thead><tr><th>Question</th><th>Right</th><th>Benchmark answer</th><th>TrialGraph answered</th><th><span class="visually-hidden">Compare</span></th></tr></thead>
+          <tbody>${s.losses.map((l) => `<tr><td>${esc(l.question)}</td><td>${esc(l.right.join(", "))}</td>
+            <td>${esc(l.gold)}</td><td>${esc(l.trialgraph.slice(0, 120))}</td>
+            <td><a href="#/compare?id=${esc(l.id)}">Compare</a></td></tr>`).join("")}</tbody>
+        </table></div>
+      </section>
+
+      <section class="bench-section reproduce" aria-labelledby="b-repro">
+        <h2 id="b-repro">Reproduce</h2>
+        <p>From a checkout with HydraDB running and an LLM key in <code>.env</code>:</p>
+        <pre><code>make up
+make ingest
+make eval</code></pre>
+        <p>The method, grading rules and limits are in <a href="/reports/eval_summary.md">reports/eval_summary.md</a>.</p>
+      </section>`;
+    el.setAttribute("aria-busy", "false");
   } catch (err) {
-    el.innerHTML = `<h2>Benchmark</h2><p class="muted">No benchmark report yet: ${esc(err.message)}.</p>`;
+    el.innerHTML = errorHtml(err, "Benchmark results are not available.");
   }
 }
 
+/* ---------- router ---------- */
+
+const VIEWS = ["overview", "compare", "ask", "amendments", "benchmark"];
+const loaded = {};
+
+function route() {
+  const [path, query] = (location.hash.replace(/^#\/?/, "") || "").split("?");
+  const name = VIEWS.includes(path) ? path : "overview";
+  VIEWS.forEach((v) => { $(`#view-${v}`).hidden = v !== name; });
+  document.querySelectorAll(".site-nav a").forEach((a) => {
+    if (a.dataset.route === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  const titles = { overview: "TrialGraph", compare: "Compare", ask: "Ask the graph", amendments: "Protocol amendments", benchmark: "Benchmark" };
+  document.title = name === "overview" ? "TrialGraph: protocol questions answered from a graph, with citations" : `${titles[name]}: TrialGraph`;
+  if (name === "overview" && !loaded.overview) { loaded.overview = true; loadOverview(); }
+  if (name === "amendments" && !loaded.amend) { loaded.amend = true; loadTrials().catch((err) => { $("#redline").hidden = false; $("#redline").innerHTML = errorHtml(err, "The trial list could not be read."); }); }
+  if (name === "benchmark" && !loaded.bench) { loaded.bench = true; loadBench(); }
+  if (name === "compare") {
+    const params = new URLSearchParams(query || "");
+    const id = params.get("id"), q = params.get("q");
+    const key = id || q || "";
+    if (key && loaded.compareKey !== key) { loaded.compareKey = key; runCompare({ id, question: q }); }
+  }
+  closeDrawer();
+  if (loaded.routed) $("#main").focus({ preventScroll: true });
+  loaded.routed = true;
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", route);
+// Route at once; only Compare's per-trial dots wait for the trial order.
+const trialsReady = api("/trials").then((ts) => TG.setTrials(ts.map((t) => t.nct_id).sort())).catch(() => {});
+route();
 loadHealth();
