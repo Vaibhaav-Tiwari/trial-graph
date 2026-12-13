@@ -376,6 +376,8 @@ def create_app(
     async def diff(nct_id: str, since: str, until: str) -> dict[str, Any]:
         """Dated redline from two `as_of` reads (graph.diff reads by write time, not effective date)."""
         a, b = _parse_as_of(since), _parse_as_of(until)
+        if a is None or b is None:
+            raise HTTPException(422, "since and until are required")
         if a >= b:
             raise HTTPException(422, "since must be before until")
         trial_id = f"trial:{nct_id.lower()}"

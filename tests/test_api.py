@@ -218,6 +218,8 @@ def test_diff_is_dated_redline_from_two_as_of_reads(env):
     assert [r["relation_id"] for r in d["retired"]] == ["relation:3"]
     bad = env.client.get("/diff", params={"nct_id": "NCT00000001", "since": "2016-01-01", "until": "2013-01-01"})
     assert bad.status_code == 422
+    for params in ({"since": "", "until": "2016-01-01"}, {"since": "2013-01-01", "until": ""}):
+        assert env.client.get("/diff", params={"nct_id": "NCT00000001", **params}).status_code == 422
 
 
 def test_snapshot_as_of(env):
