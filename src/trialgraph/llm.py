@@ -112,7 +112,7 @@ class LiteLLM:
     Cost comes from litellm's price table for the model.
     """
 
-    def __init__(self, settings: Settings | None = None, *, max_tokens: int = 600) -> None:
+    def __init__(self, settings: Settings | None = None, *, max_tokens: int = 2000) -> None:
         self.settings = settings or Settings.from_env()
         self.api_key = self.settings.require_llm_key()
         provider = self.settings.llm_provider

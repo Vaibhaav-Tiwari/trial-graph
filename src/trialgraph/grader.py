@@ -10,7 +10,7 @@ graded. Each question gets one answer kind from its gold answer, ``possible_answ
 | ``tf_set`` | two-trial t/f comparison; the gold lists distinct values (``t`` = both true), so the set of yes/no values named must equal it |
 | ``yesno`` | Yes/No; ``INCREASED`` counts as Yes, ``DECREASED``/``STABLE`` as No (the trend options these questions list) |
 | ``count`` | integer equality |
-| ``percentage`` | a stated percentage within 0.5 points of the gold value |
+| ``percentage`` | a stated percentage within 0.5 points of the gold value; with no percentage stated, the one option named from ``possible_answers`` (NONE ... ALL) equals the SQL row's ``proportion_label`` |
 | ``prevalence`` | a stated percentage within 0.5 points of the SQL row's ``percentage``, or the gold label |
 | ``title`` | the named trial title matches the gold title (normalized; difflib ratio >= 0.9 or containment) |
 | ``free_text`` | fixed-rubric LLM judge; no tier_a question falls here |
@@ -121,7 +121,12 @@ def grade_deterministic(item: QAItem, reply: str) -> Grade:
         return Grade(kind, bool(nums) and int(nums[0]) == int(gold), pred)
     if kind == "percentage":
         pcts = _percentages(pred)
-        return Grade(kind, bool(pcts) and abs(pcts[0] - float(gold.rstrip("%"))) <= 0.5, pred)
+        by_pct = bool(pcts) and abs(pcts[0] - float(gold.rstrip("%"))) <= 0.5
+        # possible_answers offers proportion labels; the SQL row names the right one.
+        row_label = next((r["proportion_label"] for r in item.sql_response if "proportion_label" in r), None)
+        by_label = not pcts and row_label is not None and \
+            options_named(pred, list(item.possible_answers or [])) == {_enum(row_label)}
+        return Grade(kind, by_pct or by_label, pred, f"proportion_label={row_label}")
     if kind == "prevalence":
         row_pct = next((r.get("percentage") for r in item.sql_response if "percentage" in r), None)
         pcts = _percentages(pred)
