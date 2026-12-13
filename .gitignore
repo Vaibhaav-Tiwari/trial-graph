@@ -1,0 +1,9 @@
+.env
+.hydradb/
+data/raw/
+data/cache/
+__pycache__/
+.pytest_cache/
+node_modules/
+.venv/
+*.egg-info/
