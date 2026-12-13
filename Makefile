@@ -51,5 +51,9 @@ test:
 eval: up
 	$(PY) -m trialgraph.eval_runner --split $(SPLIT)
 
-ui:
-	@echo "make ui is implemented in Phase 2 (api.py + web/)." >&2; exit 1
+# FastAPI serves the API and the static web/ app from one process.
+UI_HOST ?= 127.0.0.1
+UI_PORT ?= 8000
+ui: up
+	@echo "TrialGraph UI: http://$(UI_HOST):$(UI_PORT)/"
+	$(PY) -m uvicorn trialgraph.api:app_factory --factory --host $(UI_HOST) --port $(UI_PORT)
