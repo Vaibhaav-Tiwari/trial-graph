@@ -53,10 +53,11 @@ VERSION_URL = CTGOV_API.rsplit("/studies", 1)[0] + "/version"
 def precedent_filter(first_posted_from: int) -> str:
     """Shape A precedent set: interventional, Phase 2, 2/3 or 3, first posted on or after Jan 1 of the year.
 
-    Phase 2/3 records list both PHASE2 and PHASE3, so the OR includes them. No status filter: terminated,
-    withdrawn and suspended trials are precedents too.
+    Phase 2/3 records list both PHASE2 and PHASE3, so the OR includes them. Phase 1/2 records list PHASE1 and
+    PHASE2, so the OR would include them too; `NOT AREA[Phase]PHASE1` excludes them. No status filter:
+    terminated, withdrawn and suspended trials are precedents too.
     """
-    return ("AREA[StudyType]INTERVENTIONAL AND (AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) "
+    return ("AREA[StudyType]INTERVENTIONAL AND (AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) AND NOT AREA[Phase]PHASE1 "
             f"AND AREA[StudyFirstPostDate]RANGE[{first_posted_from}-01-01,MAX]")
 
 
@@ -74,9 +75,9 @@ class Watch:
 
 # First posted 2010+, or 2015+ where 2010+ exceeds ~1,500 trials (counts in amendment-history-plan.md).
 WATCH_SET: dict[str, Watch] = {w.key: w for w in (
-    Watch("t2d", "Type 2 Diabetes", 2015),  # 1,888 from 2010; 1,167 from 2015
-    Watch("ckd", "Chronic Kidney Disease"),
-    Watch("nsclc", "Non-small cell lung cancer", 2015),  # 3,631 from 2010; 2,993 from 2015, still over the guide
+    Watch("t2d", "Type 2 Diabetes", 2015),  # 1,750 from 2010; 1,077 from 2015
+    Watch("ckd", "Chronic Kidney Disease"),  # 876 from 2010
+    Watch("nsclc", "Non-small cell lung cancer", 2015),  # 2,902 from 2010; 2,348 from 2015, still over the guide
     Watch("alzheimer", "Alzheimer Disease"),
     Watch("myeloma", "Multiple Myeloma"),
     Watch("heart_failure", "Heart Failure"),

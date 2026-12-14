@@ -124,6 +124,9 @@ def test_default_watch_includes_every_status_and_first_post_cutoff():
     t2d = WATCH_SET["t2d"]
     assert t2d.statuses == () and "RANGE[2015-01-01,MAX]" in t2d.advanced
     assert "RANGE[2010-01-01,MAX]" in WATCH_SET["ckd"].advanced and "PHASE3" in t2d.advanced
+    # Phase 1/2 records list PHASE1 and PHASE2; the definition is Phase 2, 2/3 or 3 only.
+    assert t2d.advanced == ("AREA[StudyType]INTERVENTIONAL AND (AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) "
+                            "AND NOT AREA[Phase]PHASE1 AND AREA[StudyFirstPostDate]RANGE[2015-01-01,MAX]")
     api = FakeAPI({"Cond A": [study("NCT1")], "Cond B": []})
     list(client(api).studies(Watch("a", "Cond A")))
     assert "filter.overallStatus" not in api.calls[0].url.params
