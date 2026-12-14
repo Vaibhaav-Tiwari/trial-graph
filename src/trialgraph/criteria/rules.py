@@ -75,6 +75,7 @@ _QUALIFIERS = [
     (r"\(?(?:calculated |estimated |determined )?(?:according to|by|using|per|with) (?:the )?(?:bedside |modified )?"
      r"schwartz(?: formula| equation)?\)?"),
     r"\(?inclusive\)?",
+    r",?\s*(?:gender is not limited|no gender limit\w*|there will be no upper age limit|no upper age limit)",
     r"within (?:the )?(?:past|last|prior|previous) \d+ (?:days|weeks|months)",
     r"\(?(?:per |by |at )?(?:the )?(?:local or central|central or local|central|local) laborator(?:y|ies)(?: values?)?\)?",
     r"at screening and baseline",

@@ -8,7 +8,7 @@
 {"nct_id": "NCT03708237", "kind": "inclusion", "text": "At least 18 years of age", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}]}
 {"nct_id": "NCT07922889", "kind": "inclusion", "text": "Men and women aged 18-65 years", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}, {"variable": "age", "operator": "<=", "value": 65, "unit": "years"}]}
 {"nct_id": "NCT04027517", "kind": "inclusion", "text": "Korean patients aged ≥ 19 years at the time of consent", "expected": "unparsed"}
-{"nct_id": "NCT03950687", "kind": "inclusion", "text": "18 years old ≤ age ≤ 75 years old, gender is not limited;", "expected": "unparsed"}
+{"nct_id": "NCT03950687", "kind": "inclusion", "text": "18 years old ≤ age ≤ 75 years old, gender is not limited;", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}, {"variable": "age", "operator": "<=", "value": 75, "unit": "years"}]}
 {"nct_id": "NCT01473914", "kind": "inclusion", "text": "Age greater or equal to 18 years", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}]}
 {"nct_id": "NCT03082625", "kind": "inclusion", "text": "Men or women aged 18 years and older", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}]}
 {"nct_id": "NCT01110629", "kind": "inclusion", "text": "Male and female patients aged 20 years or above at the time of informed consent", "expected": [{"variable": "age", "operator": ">=", "value": 20, "unit": "years"}]}
