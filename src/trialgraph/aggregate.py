@@ -63,6 +63,20 @@ _SCOPED: dict[str, tuple[tuple[str, str], str]] = {
     "distribution.count": (_DIST, " RETURN c.name AS k, count(*) AS n"),
     "distribution.members": (_DIST, " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid"),
     "unparsed.count": (_UNPARSED, " RETURN count(*) AS n"),
+    # Grouped forms: one query for every variable a draft names. HydraDB 0.5.0 runs concurrent queries one at a time,
+    # so fewer, wider queries are what keeps a draft check fast.
+    "shares.count": (("-[r:RELATES]->(v:Variable)", " AND r.is_current = true AND v.sid IN $variable_ids"),
+                     " RETURN v.sid AS v, r.etype AS e, count(*) AS n"),
+    "shares.members": (("-[r:RELATES]->(v:Variable)", " AND r.is_current = true AND v.sid IN $variable_ids"),
+                       " RETURN DISTINCT v.sid AS v, r.etype AS e, t.sid AS t, r.sid AS rid"),
+    "thresholds.count": (("-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable)",
+                          (" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
+                           "AND o.is_current = true AND v.sid IN $variable_ids")),
+                         " RETURN v.sid AS v, c.name AS k, count(*) AS n"),
+    "thresholds.members": (("-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable)",
+                            (" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
+                             "AND o.is_current = true AND v.sid IN $variable_ids")),
+                           " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid"),
 }
 
 TEMPLATES: dict[str, str] = {
@@ -170,6 +184,51 @@ async def threshold_distribution(graph, variable: str, kind: Kind, operator_fami
     return every.model_copy(update={
         "params": {"variable": variable, "kind": kind, "operator_family": operator_family, "unit": unit},
         "rows": select_distribution(every.rows, kind, operator_family, unit)})
+
+
+async def variable_shares(graph, keys: list[tuple[str, Kind]], *, before: date | None,
+                          total: int) -> dict[tuple[str, Kind], AggResult]:
+    """variable_share for many (variable, kind) keys in two queries (counts, members), run one after the other."""
+    params = {"before": _before(before), "variable_ids": sorted({variable_id(v) for v, _ in keys})}
+    counts = {(r["v"], r["e"]): int(r["n"]) for r in await _run(graph, "shares.count", params)}
+    members: dict[tuple[str, str], set[str]] = {}
+    evidence: dict[tuple[str, str], set[str]] = {}
+    for r in await _run(graph, "shares.members", params):
+        members.setdefault((r["v"], r["e"]), set()).add(_nct(r["t"]))
+        evidence.setdefault((r["v"], r["e"]), set()).add(r["rid"])
+    out = {}
+    for variable, kind in keys:
+        key = (variable_id(variable), KIND_VARIABLE_RELATION[kind])
+        n, m = counts.get(key, 0), sorted(members.get(key, ()))
+        if len(m) != n:
+            raise RuntimeError(f"shares.count {n} != {len(m)} distinct members for {variable}/{kind}")
+        out[(variable, kind)] = AggResult(
+            query_id="share", params={"variable": variable, "kind": kind}, before=before, total_trials=total,
+            rows=[AggRow(key="uses", value=n, members=m, evidence=sorted(evidence.get(key, ())))])
+    return out
+
+
+async def thresholds_for(graph, variables: list[str], *, before: date | None, total: int) -> dict[str, AggResult]:
+    """all_thresholds for many variables in two queries (counts, members), run one after the other."""
+    params = {"before": _before(before), "variable_ids": sorted({variable_id(v) for v in variables})}
+    counts: dict[str, dict[str, int]] = {}
+    for r in await _run(graph, "thresholds.count", params):
+        counts.setdefault(r["v"], {})[r["k"]] = int(r["n"])
+    members: dict[str, set[str]] = {}
+    evidence: dict[str, set[str]] = {}
+    for r in await _run(graph, "thresholds.members", params):
+        members.setdefault(r["k"], set()).add(_nct(r["t"]))
+        evidence.setdefault(r["k"], set()).add(r["rid"])
+    out = {}
+    for variable in variables:
+        rows = []
+        for key, n in counts.get(variable_id(variable), {}).items():
+            if len(members.get(key, ())) != n:
+                raise RuntimeError(f"thresholds.count {n} != {len(members.get(key, ()))} members for {key}")
+            rows.append(AggRow(key=key, value=n, members=sorted(members[key]), evidence=sorted(evidence[key])))
+        out[variable] = AggResult(query_id="distribution", params={"variable": variable}, before=before,
+                                  total_trials=total, rows=sorted(rows, key=lambda r: r.key))
+    return out
 
 
 async def unparsed_clauses(graph, *, before: date | None) -> int:
