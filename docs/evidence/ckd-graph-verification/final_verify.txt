@@ -1,15 +1,13 @@
-ENTITY COUNT 39092
-== extras
-trials with extra current relations: 0 | relations: 0 | by type: {}
-== completeness
-{'trials': 876, 'expected_relations': 94596, 'missing_relations': 0, 'failing_trials': 0} []
-== consistency
-Traceback (most recent call last):
-  File "<string>", line 1, in <module>
-  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/__init__.py", line 346, in loads
-    return _default_decoder.decode(s)
-  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/decoder.py", line 337, in decode
-    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
-  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/json/decoder.py", line 353, in raw_decode
-    obj, end = self.scan_once(s, idx)
-json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+Full completeness of trialgraph_ckd against the final criteria file, after the v4/v4.1 rewrite.
+Criteria: ckd_criteria_v4_1.json, sha256 229d6f01392e1a918054f45a69a43c6dba762cec5155e22f21f45abbf04e7924 (normalizer commit 0f222c0).
+Method: every expected relation id (current documents + v4.1 criteria) looked up by id seek on the indication node. Run by trial-graph-2, 2026-12-15.
+Result (completeness_v41-20261215.json):
+{
+ "trials": 876,
+ "expected_relations": 93834,
+ "missing_relations": 0,
+ "failing_trials": 0,
+ "failing": {}
+}
+
+The v3-era version of this file (39,092 entities; 94,596 expected relations, 0 missing) is in git history at commit 4498cab.
