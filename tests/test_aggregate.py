@@ -98,6 +98,10 @@ def _fixture():
             ent(crit, "EligibilityCriterion", f"{t} unparsed {j}")
             rel(tid, "REQUIRES_CRITERION", crit, f"{t} unparsed {j}")
             rel(crit, "HAS_PARSE_STATUS", parse_status_id("unparsed"), f"{t} unparsed {j}")
+    # D: a bare Trial left by an interrupted criteria run (like NCT05687890 in trialgraph_ckd): a current
+    # HAS_CONSTRAINT edge, but no INCLUDES_VARIABLE, no FIRST_POSTED and no document. Every query must ignore it.
+    ent("trial:nct00000004", "Trial", "NCT00000004")
+    rel("trial:nct00000004", "HAS_CONSTRAINT", constraint_id(cons["ge30"]), "D leftover")
     return ents, rels
 
 
@@ -130,6 +134,9 @@ def test_every_row_lists_members(scratch):
     share = loop.run_until_complete(agg.variable_share(graph, "egfr", "inclusion", before=None))
     assert share.rows[0].value == 2 and share.rows[0].members == ["NCT00000001", "NCT00000002"]
     assert share.rows[0].evidence and share.total_trials == 3
+    # The bare trial D is in scope for no query, so thresholds never name a trial the share leaves out.
+    assert loop.run_until_complete(agg.trials_in_scope(graph, before=None)) == [
+        "NCT00000001", "NCT00000002", "NCT00000003"]
     dist = loop.run_until_complete(
         agg.threshold_distribution(graph, "egfr", "inclusion", "lower", "mL/min/1.73m2", before=None))
     assert [(r.key.split("|")[3], r.value, r.members) for r in dist.rows] == [
