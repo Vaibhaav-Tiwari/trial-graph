@@ -499,6 +499,10 @@ clause or a sufficient condition of an exclusion clause. For each, give:
 - c: the bounds, each with o (one of < <= > >=), x (the number exactly as written in the span), u (the unit
   exactly as written in the span) and p (your confidence 0-1).
 
+Example: "Diagnosis of CKD stage 3 or 4 and eGFR 15-59 mL/min/1.73 m2 and UACR > 30 mg/g" (inclusion) has an
+eGFR requirement that holds on its own: s = "eGFR 15-59 mL/min/1.73 m2", c = [>= 15, <= 59]. Return it even
+when the clause also states other conditions joined by "and" or "with".
+
 Leave a clause out when the eGFR requirement is one of several alternatives ("eGFR < 60 or UACR >= 30"),
 depends on a condition, cohort, age or time trend, is a decline or change, or has no unit written. Never
 convert units or compute values. Do not guess."""
@@ -533,18 +537,27 @@ def _check_egfr(clause: EgfrClause | None, text: str, kind: Kind) -> list[dict[s
 
     if clause is None or not clause.bounds:
         return None
-    norm = " ".join(text.split())
-    span = " ".join(clause.span.split())
+    # CT.gov escapes markdown characters ("m\\^2", "min\\*1.73"); the model copies them without the backslash.
+    norm = " ".join(text.replace("\\", "").split())
+    span = " ".join(clause.span.replace("\\", "").split())
     if not span or span not in norm or (kind == "exclusion" and len(clause.bounds) > 1):
         return None
     outside = rules._clean(norm.replace(span, " ", 1))
     whole = rules._clean(norm)
     if rules._COMPONENT_REFUSE.search(whole) or rules._TRAILING_CONNECTOR.search(whole):
         return None
-    if any(v == "egfr" for _s, _e, v in rules._mentions(outside)) or re.search(r"1[.,]73", outside):
+    # Another eGFR value outside the span (the name alone may sit outside it: "eGFR of <span>").
+    if re.search(r"1[.,]73", outside) or re.search(
+            r"egfr[^.;]{0,25}?(?:[<>≤≥=]|less|greater|more|above|below|between|from|of)\s*\d", outside, re.IGNORECASE):
         return None
     blocked = {"or", "and/or"} if kind == "inclusion" else {"and", "with", "plus", "and/or"}
-    if rules._outside_words(outside) & blocked:
+    # The span too: "eGFR >= 30 and < 60 or eGFR < 30" is an alternative even inside one span.
+    span_words = set(re.findall(r"[a-z]+(?:/[a-z]+)?", span.lower()))
+    if rules._outside_words(outside) & blocked or span_words & (blocked - {"and"} if kind == "inclusion" else blocked):
+        return None
+    # GFR is eGFR only when the clause says so or names an estimating equation (as in rules._clean).
+    if "egfr" not in norm.lower() and not (rules._ESTIMATED_GFR.search(norm)
+                                           and not re.search(r"measured|cockcroft", norm, re.IGNORECASE)):
         return None
     squash = re.sub(r"\s+", "", span)
     without_units = span
@@ -558,8 +571,12 @@ def _check_egfr(clause: EgfrClause | None, text: str, kind: Kind) -> list[dict[s
         without_units = without_units.replace(b.unit, " ")
         out.append({"variable": "egfr", "operator": b.operator, "value": b.value, "unit": b.unit,
                     "category": "lab", "confidence": b.confidence})
-    values = {o["value"] for o in out}
-    if values - _numbers_in(span) or _numbers_in(without_units) - values:
+    # The body-surface-area term of an eGFR unit ("1.73 m2", "1.73 square meters", "1.73 m^2") is not a value.
+    without_units = re.sub(r"1[.,]73\s*(?:square\s*)?(?:m(?:eters?)?)?\s*(?:\^?\s*2|²|squared)?", " ", without_units,
+                           flags=re.IGNORECASE)
+    # Every number occurrence in the span (outside its unit) is one bound, and every bound is one occurrence.
+    occurrences = sorted(float(m.group().replace(",", "")) for m in _NUM.finditer(without_units))
+    if occurrences != sorted(o["value"] for o in out):
         return None
     return out
 

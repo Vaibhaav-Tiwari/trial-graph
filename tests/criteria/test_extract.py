@@ -423,6 +423,20 @@ STAGE34 = "Meet the diagnostic criteria for CKD stage 3-4 (15 ≤eGFR<60 ml/(min
     [
         (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 60, "ml/(min*1.73m2)")]),
          [(">=", 15.0), ("<", 60.0)]),
+        # CT.gov escapes; restated unit with its 1.73 m^2 term
+        (("Diagnosis of CKD with an estimated glomerular filtration rate ≤60 milliliters per minute per 1.73 square meter "
+         "(mL/min/1.73 m\\^2) at Screening"), "inclusion",
+         ("≤60 milliliters per minute per 1.73 square meter (mL/min/1.73 m^2)", [_b("<=", 60, "mL/min/1.73 m^2")]),
+         [("<=", 60.0)]),
+        # a second eGFR value outside the span
+        ("eGFR ≥ 15 mL/min/1.73m2 at screening and eGFR of 20 at baseline", "inclusion",
+         ("eGFR ≥ 15 mL/min/1.73m2", [_b(">=", 15)]), None),
+        # an alternative inside the span: 30 occurs twice but maps to one bound
+        ("CKD stage III-V (eGFR ≥30 and <60 mL/min/1.73 m2 or eGFR <30 mL/min/1.73 m2)", "inclusion",
+         ("eGFR ≥30 and <60 mL/min/1.73 m2 or eGFR <30 mL/min/1.73 m2", [_b(">=", 30), _b("<", 60)]), None),
+        # GFR without "estimated", "eGFR" or an equation
+        ("CKD stages 3 or 4 (GFR:15-59 ml/min/1.73 m2)", "inclusion",
+         ("15-59 ml/min/1.73 m2", [_b(">=", 15, "ml/min/1.73 m2"), _b("<=", 59, "ml/min/1.73 m2")]), None),
         # span not verbatim
         (STAGE34, "inclusion", ("15 <= eGFR < 60", [_b(">=", 15), _b("<", 60)]), None),
         # a number in the span unused (the bound 60 dropped)
@@ -448,7 +462,7 @@ def test_egfr_component_extraction_guards(tmp_path, text, kind, answer, expected
     got = None if out is None else [(p.operator, p.value) for p in out]
     assert got == expected
     if out is not None:
-        assert all(p.variable == "egfr" and p.unit == "ml/(min*1.73m2)" and p.parser == "selfgraph" for p in out)
+        assert all(p.variable == "egfr" and p.parser == "selfgraph" and p.unit in answer[0] for p in out)
 
 
 def test_egfr_component_extraction_is_cached_and_budgeted(tmp_path):
