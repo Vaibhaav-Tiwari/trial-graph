@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -214,10 +215,12 @@ class VectorIndex:
                                          "texts": texts}).encode()).hexdigest()[:20]
         path = Path(cache_dir) / f"{key}.json"
         loaded: list = []
+        lock = threading.Lock()  # concurrent first queries load the model once
 
         def load():
-            if not loaded:
-                loaded.append((embedder or (lambda: fastembed_embedder(model)))())
+            with lock:
+                if not loaded:
+                    loaded.append((embedder or (lambda: fastembed_embedder(model)))())
             return loaded[0]
 
         if path.is_file():

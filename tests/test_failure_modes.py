@@ -381,3 +381,35 @@ def test_hybrid_index_cache_skips_embedding_and_ranks_the_same(tmp_path):
     docs["NCT00000002"] += " Changed."
     VectorIndex.cached(docs, tmp_path, embedder=fake_embedder)
     assert calls["docs"] == 2  # a changed corpus is a different key
+
+
+# Review (compare.py:203): a busy Compare is refused before either side runs, so retries never re-bill hybrid RAG.
+def test_busy_compare_makes_no_model_calls():
+    hybrid = ready_hybrid()
+    calls = {"hybrid": 0, "graph": 0}
+    real = hybrid.answer
+
+    async def counted(question, options):
+        calls["hybrid"] += 1
+        return await real(question, options)
+
+    async def graph(question, **kw):
+        calls["graph"] += 1
+        return await slow_graph(question)
+
+    hybrid.answer = counted
+    slots = QuerySlots(1, 0.2)
+    guard = RequestGuard(0, 0)
+
+    async def scenario():
+        from httpx import ASGITransport, AsyncClient
+
+        app = create_app(settings=Settings(), graphs=NS(eval=FakeEval(), review=None), answer_fn=graph,
+                         hybrid=hybrid, guard=guard, slots=slots)
+        # the only slot is taken (e.g. an Ask answer running)
+        async with slots.slot(), AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+            return [await client.post("/compare", json={"question": QUESTION}) for _ in range(3)]
+
+    rs = asyncio.run(scenario())
+    assert all(r.status_code == 503 and r.headers["X-Busy"] == "1" for r in rs)
+    assert calls == {"hybrid": 0, "graph": 0} and guard.spent_usd == 0

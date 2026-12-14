@@ -194,15 +194,14 @@ def register(
         options_source = "benchmark:tier_a" if options else None
         guard.check()
 
-        async def graph_side():
-            async with (slots.slot() if slots is not None else contextlib.nullcontext()):
-                return await asyncio.wait_for(answer_fn(body.question, as_of=as_of, options=options),
-                                              answer_timeout_s())
-
-        graph_res, hyb = await asyncio.gather(
-            graph_side(), asyncio.wait_for(hybrid.answer(body.question, options), answer_timeout_s()),
-            return_exceptions=True,
-        )
+        # The answer slot is taken before either side starts: a busy server answers 503 (X-Busy) before any model
+        # call, so the UI's retry never re-runs or re-bills the hybrid side.
+        async with (slots.slot() if slots is not None else contextlib.nullcontext()):
+            graph_res, hyb = await asyncio.gather(
+                asyncio.wait_for(answer_fn(body.question, as_of=as_of, options=options), answer_timeout_s()),
+                asyncio.wait_for(hybrid.answer(body.question, options), answer_timeout_s()),
+                return_exceptions=True,
+            )
         guard.add(*(r.cost_usd if isinstance(r, GraphAnswer) else r.get("cost_usd") if isinstance(r, dict)
                     else None for r in (graph_res, hyb)))
 

@@ -587,7 +587,9 @@ function compareStatus(html, kind = "info") {
 }
 
 // Waits until /health reports the comparison index ready. Throws on a build failure or after `limitMs`.
-// Resolves when /health reports the graph reachable; shows the real cause meanwhile. Throws after `limitMs`.
+// Resolves when /health reports the graph reachable. If it is not, calls `onWait` (the caller frees its button),
+// shows the real cause and polls; returns early when `run()` says this comparison was superseded. Throws after
+// `limitMs`.
 async function waitForGraph(run, onWait = () => {}, limitMs = 300000) {
   const t0 = performance.now();
   for (let first = true; ; first = false) {
@@ -683,6 +685,17 @@ async function runCompare({ id = null, question = null } = {}) {
         break;
       } catch (err) {
         stops.forEach((s) => s());
+        if (err.busy && busy++ < 10) {  // no free answer slot: nothing ran or was billed; wait and ask again
+          $("#compare-columns").hidden = true;
+          compareStatus(`<p class="loading" role="status"><span class="step">The server is busy answering other
+            questions. Retrying in a few seconds.</span></p>`);
+          lock(false);
+          await new Promise((ok) => setTimeout(ok, 3000));
+          if (stale()) return;
+          lock(true);
+          compareStatus("");
+          continue;
+        }
         if (!err.indexWarming) throw err;
         // The hybrid RAG index is built once after the server starts. Wait for it, then ask again.
         $("#compare-columns").hidden = true;
