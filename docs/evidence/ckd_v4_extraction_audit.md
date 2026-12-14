@@ -85,3 +85,17 @@ The rest are correctly left unparsed: consent and administrative text, lead-in l
 - **Amendments v2: 15 seeded counted changes, 13/15 = 86.7%, Wilson 95% [62.1, 96.3].** Values, units and direction are right on all 13 real changes. The 2 errors repeat the v1 classes:
   - **NCT01222884 v6→v11, ferritin "added" (inclusion < 800).** v6 already had exclusion "Serum ferritin > 800 ng/ml". This is a section move with flipped polarity, not an addition.
   - **NCT07645300 v0→v1, eGFR < 45 "removed".** v1 still has "GFR … CKD-EPI formula < 45 ml/min/1.73 m2 but 15 mL/min/1.73m2". The clause was reworded and expanded, not removed.
+
+# Final-file re-audit: ckd_criteria_v4_1.json
+**File:** `/Users/vaibhaav/.ao/data/artifacts/trial-graph-6/ckd_criteria_v4_1.json`
+**sha256:** `229d6f01392e1a918054f45a69a43c6dba762cec5155e22f21f45abbf04e7924`
+**normalizer.git_commit:** `0f222c0`. 4,112 parsed clauses. Offline, $0, judged by me against the snapshot eligibility text.
+
+- **Known errors: PASS.** NCT02044653 (ALT/AST "three times Upper Normal Limit"), NCT03358030 (aPTT "> upper limit of normal") and NCT04132648 ("Autonomic disorders?") are all unparsed.
+- **NSAIDs / non-MASH: PASS.** NCT06794593 "Use of NSAIDs (Non-Steroidal Anti-Inflammatory Drugs)" and NCT06939816 "Known non-MASH liver disease." are unparsed. NCT06794593's separate clause "Treatment with NSAIDs." is parsed as exclusion `nsaids present`, which is correct and not inverted. No `absent` remains on either trial.
+- **Fresh seeded sample (`random.Random(20261218)`, 30 parsed criteria): 30/30 correct, Wilson 95% [88.6, 100].**
+  - Variable, kind (checked against the source section), operator, value and unit are right on all 30.
+  - Checked conversions: Hb 12.5 g/dL → 125 g/L. Unit-native values: bilirubin ≥ 2 × ULN → 2 xULN; weight ≥ 50 kg; BMI > 40.
+  - Absence reading: "Tolvaptan naïve" → `prior_tolvaptan absent` (inclusion), correct.
+  - Sample: `ckd_v4_1_final_sample.json`.
+- **Verdict: PASS.** Combined with the earlier fresh samples (30/30 on the 4140791 build), every parsed criterion I sampled after the guards is correct. Still true and worth stating in the blog: recall is the weaker side (see the unparsed analysis above), and amendment counts include about 13–15% false changes.
