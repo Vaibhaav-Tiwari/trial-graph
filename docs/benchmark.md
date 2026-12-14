@@ -1,6 +1,6 @@
 # Benchmark
 
-How TrialGraph was measured, how to check every number offline, and how to rerun it. The short version is in the [README](../../README.md#results).
+How TrialGraph was measured, how to check every number offline, and how to rerun it. The short version is in the [README](../README.md#results).
 
 ## Check the numbers
 
