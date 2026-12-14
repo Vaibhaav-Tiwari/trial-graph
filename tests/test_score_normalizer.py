@@ -58,3 +58,24 @@ def test_report_has_strata_variables_and_pooled_numeric():
     assert rep["pooled_numeric"]["precision"]["n"] == 2 and rep["pooled_numeric"]["precision"]["k"] == 2
     assert set(rep["by_variable"]) == {"egfr", "age"}
     assert "lo" in rep["pooled_numeric"]["precision"]
+
+
+def test_remap_by_text_follows_shifted_indices_and_drops_changed_kind():
+    E = "mL/min/1.73m2"
+    crit = [_pred("egfr", ">=", 30.0, E)]
+    criteria = [  # v3: the clause moved from index 3 to index 4; another clause changed kind
+        {"nct_id": "NCT1", "index": 4, "kind": "inclusion", "text": "eGFR >= 30", "parse_status": "parsed", "criteria": crit},
+        {"nct_id": "NCT2", "index": 0, "kind": "exclusion", "text": "Endocrinopathy", "parse_status": "unparsed",
+         "criteria": []},
+    ]
+    labels = [
+        {"sample_id": "s1", "nct_id": "NCT1", "index": 3, "kind": "inclusion", "text": "eGFR >= 30", "stratum": "main",
+         "label": {"parse_status": "parsed", "criteria": [_pred("egfr", ">=", 30, E)], "notes": ""}},
+        {"sample_id": "s2", "nct_id": "NCT2", "index": 0, "kind": "inclusion", "text": "Endocrinopathy",
+         "stratum": "main", "label": {"parse_status": "unparsed", "criteria": [], "notes": ""}},
+    ]
+    preds, dropped = sn.remap_by_text(labels, criteria)
+    assert preds[("NCT1", 3)]["criteria"] == crit
+    assert dropped == [{"sample_id": "s2", "reason": "kind changed (inclusion -> exclusion)"}]
+    kept = [r for r in labels if r["sample_id"] not in {d["sample_id"] for d in dropped}]
+    assert sn.score(kept, preds)["precision_numeric_parsed"] == 1.0

@@ -140,11 +140,42 @@ def report(labels: list[dict[str, Any]], preds: dict[tuple[str, int], dict[str, 
     }
 
 
+def remap_by_text(labels: list[dict[str, Any]], clauses: list[dict[str, Any]]):
+    """Predictions keyed by each label row's ``(nct_id, index)``, found by ``(nct_id, kind, text)`` when the
+    criteria file's index for that text moved (a later splitter). A row whose clause now has another kind, or is
+    gone, can't be scored against its label and is returned in ``dropped``."""
+    by_index = {(c["nct_id"], int(c["index"])): c for c in clauses}
+    by_text: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    by_text_any: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for c in clauses:
+        by_text[(c["nct_id"], c["kind"], c["text"])].append(c)
+        by_text_any[(c["nct_id"], c["text"])].append(c)
+    preds: dict[tuple[str, int], dict[str, Any]] = {}
+    dropped: list[dict[str, str]] = []
+    for r in labels:
+        key = (r["nct_id"], int(r["index"]))
+        c = by_index.get(key)
+        if c is not None and c["text"] == r["text"] and c["kind"] == r["kind"]:
+            preds[key] = c
+            continue
+        same = by_text.get((r["nct_id"], r["kind"], r["text"]))
+        if same and len(same) == 1:
+            preds[key] = same[0]
+            continue
+        other = by_text_any.get((r["nct_id"], r["text"]))
+        reason = (f"kind changed ({r['kind']} -> {other[0]['kind']})" if other and len(other) == 1
+                  else "clause not found by text")
+        dropped.append({"sample_id": r["sample_id"], "reason": reason})
+    return preds, dropped
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("criteria", type=Path)
     ap.add_argument("--sheet", action="append", required=True, help="stratum=path.jsonl")
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "normalizer_quality.json")
+    ap.add_argument("--remap-by-text", action="store_true",
+                    help="join by (nct_id, kind, text) where the criteria file's indices moved; drop kind changes")
     args = ap.parse_args(argv)
     doc = json.loads(args.criteria.read_text(encoding="utf-8"))
     preds = {(c["nct_id"], int(c["index"])): c for c in doc["clauses"]}
@@ -154,7 +185,12 @@ def main(argv: list[str] | None = None) -> None:
         for line in Path(path).read_text(encoding="utf-8").splitlines():
             if line.strip():
                 labels.append({**json.loads(line), "stratum": name})
+    dropped: list[dict[str, str]] = []
+    if args.remap_by_text:
+        preds, dropped = remap_by_text(labels, doc["clauses"])
+        labels = [r for r in labels if r["sample_id"] not in {d["sample_id"] for d in dropped}]
     rep = report(labels, preds)
+    rep["dropped_rows"] = dropped
     rep["source"] = {"criteria": doc.get("version"), "normalizer": doc.get("normalizer", {}), "sheets": args.sheet,
                      "unlabelled_rows": sum(1 for r in labels if (r.get("label") or {}).get("parse_status") is None)}
     args.out.parent.mkdir(parents=True, exist_ok=True)
