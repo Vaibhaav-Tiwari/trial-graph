@@ -65,6 +65,7 @@ def page(site, request):
         pg.on("pageerror", lambda e: pg.errors.append(str(e)))
         pg.on("console", lambda m: m.type == "error" and pg.errors.append(m.text))
         pg.on("response", lambda r: r.status >= 500 and pg.bad.append(f"{r.status} {r.url}"))
+        pg.on("requestfailed", lambda r: pg.errors.append(f"request failed: {r.url} ({r.failure})"))
         pg.site = site
         yield pg
         assert not pg.errors, pg.errors
@@ -186,11 +187,14 @@ def test_overview_landing_judges_and_pickers(page):
     assert nav == ["Overview", "Protocol check", "Amendments", "Ask", "Compare", "Benchmark"]
     check_page(page)
     page.goto(page.site + "/#/compare")
+    big = []  # the picker must not download the 4.7 MB results file
+    page.on("request", lambda r: r.url.split("?")[0].endswith("/reports/eval_results.json") and big.append(r.url))
     page.click("#view-compare .picker summary")
     page.wait_for_selector("#view-compare .picker-item")
     note = page.inner_text("#view-compare .picker-note")
     items = page.locator("#view-compare .picker-item").count()
     assert "have recorded comparisons" in note and 0 < items < 347, note
+    assert not big, big
     page.locator("#view-compare .picker-item").first.click()  # a listed question really answers
     page.wait_for_selector("#col-graph .final, #col-graph .reasoning-text")
     check_page(page)
