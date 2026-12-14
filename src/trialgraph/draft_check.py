@@ -93,9 +93,9 @@ def position(draft_value: float, operator_family: str, rows: list[AggRow], kind:
 
 
 def _summarize(labels: list[str]) -> Coverage:
-    return Coverage(full_history=sum(lbl == "full history" for lbl in labels),
-                    snapshots_since=sum(lbl.startswith("snapshots since") for lbl in labels),
-                    current_only=sum(lbl == "current only" for lbl in labels), total=len(labels))
+    from trialgraph.coverage import summarize
+
+    return summarize(labels)
 
 
 async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, normalize: Normalize,
@@ -178,24 +178,10 @@ def _load_indication(key: str) -> Indication:
 
 
 def default_coverage_of(nct: str) -> tuple[str, date | None]:
-    """W5.1's labels until coverage.py lands: 'full history' when every version in changes.json is on disk,
-    'snapshots since <date>' when the snapshot store has the trial, else 'current only'."""
-    import json
-    import os
-    from pathlib import Path
+    """W5.1's coverage label for a precedent (trialgraph.coverage, from the history and snapshot stores on disk)."""
+    from trialgraph.coverage import coverage_of
 
-    history = Path(os.environ.get("TRIALGRAPH_HISTORY_DIR", "/Users/vaibhaav/trialgraph-data/ctgov-history"))
-    snapshots = Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT", "/Users/vaibhaav/trialgraph-data/ctgov-snapshots"))
-    changes = history / nct / "changes.json"
-    if changes.is_file():
-        versions = [c["version"] for c in json.loads(changes.read_text()).get("changes", [])]
-        if versions and all((history / nct / f"v{v}.json").is_file() for v in versions):
-            return "full history", None
-    firsts = sorted(p.parent.name for p in snapshots.glob(f"20*/{nct}.json"))
-    if firsts:
-        first = date.fromisoformat(firsts[0])
-        return f"snapshots since {first.isoformat()}", first
-    return "current only", None
+    return coverage_of(nct)
 
 
 async def _graph_for(ind: Indication):
