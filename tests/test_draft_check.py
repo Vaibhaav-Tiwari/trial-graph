@@ -116,3 +116,36 @@ def test_every_number_has_query_id_and_members():
 def test_split_draft_keeps_kind():
     text = "Inclusion Criteria:\n* Age >= 18\nExclusion Criteria:\n* eGFR < 15"
     assert split_draft(text) == [("Age >= 18", "inclusion"), ("eGFR < 15", "exclusion")]
+
+
+def test_entry_point_rejects_empty_text_and_unknown_indication():
+    import pytest
+
+    from trialgraph.draft_check import draft_check
+
+    with pytest.raises(ValueError):
+        asyncio.run(draft_check("   "))
+    with pytest.raises(KeyError):
+        asyncio.run(draft_check("Age >= 18", indication="no-such-indication"))
+
+
+def test_default_coverage_labels(tmp_path, monkeypatch):
+    import json
+
+    from trialgraph.draft_check import default_coverage_of
+
+    hist, snaps = tmp_path / "h", tmp_path / "s"
+    (hist / "NCT1").mkdir(parents=True)
+    (hist / "NCT1" / "changes.json").write_text(json.dumps({"changes": [{"version": 0}, {"version": 1}]}))
+    (hist / "NCT1" / "v0.json").write_text("{}")
+    (hist / "NCT1" / "v1.json").write_text("{}")
+    (hist / "NCT2").mkdir()
+    (hist / "NCT2" / "changes.json").write_text(json.dumps({"changes": [{"version": 0}, {"version": 1}]}))
+    (hist / "NCT2" / "v0.json").write_text("{}")  # partial history is not full
+    (snaps / "2026-12-14").mkdir(parents=True)
+    (snaps / "2026-12-14" / "NCT2.json").write_text("{}")
+    monkeypatch.setenv("TRIALGRAPH_HISTORY_DIR", str(hist))
+    monkeypatch.setenv("TRIALGRAPH_SNAPSHOT_ROOT", str(snaps))
+    assert default_coverage_of("NCT1") == ("full history", None)
+    assert default_coverage_of("NCT2") == ("snapshots since 2026-12-14", date(2026, 12, 14))
+    assert default_coverage_of("NCT3") == ("current only", None)

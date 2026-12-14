@@ -137,3 +137,76 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
                                             query_ids=query_ids, note=note))
     return DraftCheckResponse(indication=ind.key, before=before, coverage=coverage, criteria=criteria,
                               unparsed=unparsed, elapsed_ms=(time.perf_counter() - start) * 1000)
+
+
+# Entry point for the API (POST /draft-check) and scripts.
+
+_BUILTIN_INDICATIONS = {"ckd": Indication(key="ckd", label="Chronic Kidney Disease",
+                                          conditions=["Chronic Kidney Disease"])}
+_graphs: dict[str, Any] = {}
+_graphs_lock: Any = None
+
+
+def _load_indication(key: str) -> Indication:
+    try:
+        from trialgraph.indications import load_indication  # W1.1, when merged
+
+        return load_indication(key)
+    except ImportError:
+        if key not in _BUILTIN_INDICATIONS:
+            raise KeyError(f"unknown indication {key!r}; available: {sorted(_BUILTIN_INDICATIONS)}") from None
+        return _BUILTIN_INDICATIONS[key]
+
+
+def default_coverage_of(nct: str) -> tuple[str, date | None]:
+    """W5.1's labels until coverage.py lands: 'full history' when every version in changes.json is on disk,
+    'snapshots since <date>' when the snapshot store has the trial, else 'current only'."""
+    import json
+    import os
+    from pathlib import Path
+
+    history = Path(os.environ.get("TRIALGRAPH_HISTORY_DIR", "/Users/vaibhaav/trialgraph-data/ctgov-history"))
+    snapshots = Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT", "/Users/vaibhaav/trialgraph-data/ctgov-snapshots"))
+    changes = history / nct / "changes.json"
+    if changes.is_file():
+        versions = [c["version"] for c in json.loads(changes.read_text()).get("changes", [])]
+        if versions and all((history / nct / f"v{v}.json").is_file() for v in versions):
+            return "full history", None
+    firsts = sorted(p.parent.name for p in snapshots.glob(f"20*/{nct}.json"))
+    if firsts:
+        first = date.fromisoformat(firsts[0])
+        return f"snapshots since {first.isoformat()}", first
+    return "current only", None
+
+
+async def _graph_for(ind: Indication):
+    import asyncio
+
+    from selfgraph import SelfGraph
+
+    from trialgraph.config import Settings, make_store
+
+    global _graphs_lock
+    if _graphs_lock is None:
+        _graphs_lock = asyncio.Lock()
+    async with _graphs_lock:
+        if ind.key not in _graphs:
+            graph = SelfGraph(make_store(Settings.from_env().for_indication()), namespace=ind.namespace)
+            await graph.__aenter__()
+            _graphs[ind.key] = graph
+        return _graphs[ind.key]
+
+
+async def draft_check(draft_text: str, indication: str = "ckd", before: date | None = None) -> DraftCheckResponse:
+    """Check draft eligibility text against the indication's precedent trials (read-only, indication node).
+
+    Raises KeyError for an unknown indication and ValueError for empty text.
+    """
+    from trialgraph.criteria.normalize import normalize_sync
+
+    if not draft_text or not draft_text.strip():
+        raise ValueError("draft text is empty")
+    ind = _load_indication(indication)
+    graph = await _graph_for(ind)
+    req = DraftCheckRequest(indication=ind.key, text=draft_text, before=before)
+    return await run_draft_check(graph, ind, req, normalize=normalize_sync, coverage_of=default_coverage_of)
