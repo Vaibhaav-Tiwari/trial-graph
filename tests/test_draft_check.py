@@ -234,7 +234,7 @@ def test_comparable_never_exceeds_the_trials_using_the_variable():
 
 
 class FakeAmendAgg(FakeAgg):
-    """FakeAgg plus W5.2 amendments: SCOPE[0] and SCOPE[1] amended eGFR (inclusion); 3 trials have full history."""
+    """FakeAgg plus W5.2 amendments: SCOPE[0] and SCOPE[1] amended eGFR (inclusion); 3 trials have full eligibility history."""
 
     async def history_covered(self, graph, *, before):
         return AggRow(key="full eligibility history", value=3, members=SCOPE[:3])
