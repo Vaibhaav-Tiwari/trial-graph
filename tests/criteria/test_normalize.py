@@ -1,0 +1,270 @@
+import asyncio
+
+import pytest
+
+from trialgraph.contracts import CriterionProps, Evidence
+from trialgraph.criteria.normalize import normalize_clauses, normalize_sync
+
+
+def _ev(text):
+    return Evidence(nct_id="NCT01234567", quote=text, section="eligibility")
+
+
+def _item(text, kind="inclusion"):
+    return (text, kind, _ev(text))
+
+
+def _parsed(text, kind, variable, operator, value=None, unit=None, category="disease"):
+    return CriterionProps(kind=kind, category=category, parse_status="parsed", confidence=0.9, variable=variable,
+                          operator=operator, value=value, unit=unit, parser="selfgraph", evidence=_ev(text))
+
+
+def _unparsed_from_extractor(text, kind):
+    return [CriterionProps(kind=kind, category="other", parse_status="unparsed", confidence=0.0,
+                           parser="selfgraph", evidence=_ev(text))]
+
+
+class RecordingExtractor:
+    def __init__(self, answers):
+        self.answers = answers
+        self.seen: list[str] = []
+
+    async def __call__(self, items):
+        self.seen.extend(text for text, _k, _e in items)
+        return [self.answers[text](text, kind) for text, kind, _e in items]
+
+
+def test_rules_win_and_extractor_sees_only_the_rest():
+    ex = RecordingExtractor({"Prior kidney transplant": lambda t, k: [_parsed(t, k, "kidney_transplant", "present")],
+                             "adequate organ function": lambda t, k: _unparsed_from_extractor(t, k)})
+    out = asyncio.run(normalize_clauses(
+        [_item("eGFR ≥ 30 mL/min/1.73m2"), _item("Prior kidney transplant", "exclusion"),
+         _item("adequate organ function")], extract=ex))
+    # Fully parsed by rules: not sent. No rule, and a rule's partial match: both sent.
+    assert ex.seen == ["Prior kidney transplant", "adequate organ function"]
+    assert [(p.variable, p.parser) for p in out[0]] == [("egfr", "rules")]
+    assert [(p.variable, p.parser, p.kind) for p in out[1]] == [("kidney_transplant", "selfgraph", "exclusion")]
+    assert out[2][0].parse_status == "unparsed"
+
+
+def test_values_convert_to_canonical_units():
+    [[p]] = asyncio.run(normalize_clauses([_item("Serum Creatinine > 2.0 mg/dL")]))
+    assert (p.variable, p.operator, p.unit) == ("creatinine", ">", "umol/L")
+    assert p.value == pytest.approx(176.8)
+    assert p.evidence.quote == "Serum Creatinine > 2.0 mg/dL"
+
+
+def test_unconvertible_unit_becomes_unparsed():
+    text = "eGFR ≥ 30 mL/min"
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "egfr", ">=", 30.0, "mL/min", "lab")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert p.parse_status == "unparsed" and p.unit is None and p.evidence.quote == text
+
+
+def test_numeric_variable_without_a_canonical_unit_is_unparsed():
+    text = "Insulin requirement >60 units/day"
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "insulin_requirement", ">", 60.0, "units/day")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
+    assert p.parse_status == "unparsed"
+
+
+def test_extractor_variable_names_are_canonicalized():
+    text = "Poor glycemic control, at or above 7%"
+    ex = RecordingExtractor({text: lambda t, k: [
+        _parsed(t, k, "glycated_hemoglobin", ">=", 7.0, "%", "other")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
+    assert ex.seen == [text]
+    assert (p.variable, p.category, p.unit) == ("hba1c", "lab", "mmol/mol")
+    assert p.value == pytest.approx((7 - 2.15) * 10.929)
+
+
+def test_one_bad_criterion_unparses_the_clause():
+    text = "Hemoglobin 9-11 g/dL and UACR 30-5000 mg/furlong"
+    ex = RecordingExtractor({text: lambda t, k: [
+        _parsed(t, k, "hemoglobin", ">=", 9.0, "g/dL", "lab"),
+        _parsed(t, k, "uacr", ">=", 30.0, "mg/furlong", "lab")]})
+    out = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert len(out[0]) == 1 and out[0][0].parse_status == "unparsed"
+
+
+def test_without_extractor_rule_misses_are_unparsed():
+    [[p]] = asyncio.run(normalize_clauses([_item("Prior kidney transplant", "exclusion")]))
+    assert p.parse_status == "unparsed" and p.evidence.quote == "Prior kidney transplant"
+
+
+def test_normalize_sync_is_rules_only():
+    assert normalize_sync("Prior kidney transplant", "exclusion", _ev("Prior kidney transplant"))[0].parse_status \
+        == "unparsed"
+    [lo, hi] = normalize_sync("Age 18 to 75 years", "inclusion", _ev("Age 18 to 75 years"))
+    assert (lo.operator, lo.value, hi.operator, hi.value, lo.unit) == (">=", 18.0, "<=", 75.0, "years")
+
+
+def test_exclusion_direction_survives_normalization():
+    [p] = normalize_sync("eGFR < 30 mL/min/1.73m2", "exclusion", _ev("eGFR < 30 mL/min/1.73m2"))
+    assert (p.kind, p.operator, p.value) == ("exclusion", "<", 30.0)
+
+
+def test_uln_and_score_units_pass_through():
+    [p] = normalize_sync("ALT ≤ 2.5 × ULN", "inclusion", _ev("ALT ≤ 2.5 × ULN"))
+    assert (p.value, p.unit) == (2.5, "xULN")
+    [e] = normalize_sync("ECOG Performance Status of ≤ 2", "inclusion", _ev("ECOG Performance Status of ≤ 2"))
+    assert (e.variable, e.value, e.unit) == ("ecog", 2.0, "score")
+
+
+def test_rule_partial_match_goes_to_the_extractor():
+    text = "Diagnosed with chronic kidney disease (CKD) stage 3 or 4, with eGFR of 15-59 mL/min/1.73 m2"
+    ex = RecordingExtractor({text: lambda t, k: [
+        _parsed(t, k, "ckd_stage", "==", "3 or 4"),
+        _parsed(t, k, "egfr", ">=", 15.0, "mL/min/1.73m2", "lab"), _parsed(t, k, "egfr", "<=", 59.0, "mL/min/1.73m2", "lab")]})
+    out = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert ex.seen == [text]
+    assert [(p.variable, p.operator, p.value, p.parser) for p in out[0]] == [
+        ("ckd_stage", "==", "3 or 4", "selfgraph"), ("egfr", ">=", 15.0, "selfgraph"), ("egfr", "<=", 59.0, "selfgraph")]
+
+
+def test_partial_match_stays_unparsed_when_the_extractor_also_fails():
+    text = "Diagnosed with type 2 diabetes at least 6 months ago, with HbA1c 7-10%"
+    ex = RecordingExtractor({text: _unparsed_from_extractor})
+    [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert p.parse_status == "unparsed" and p.evidence.quote == text
+
+
+def test_egfr_component_is_the_last_resort():
+    text = "Chronic kidney disease stage 3-4 (eGFR 15-59 mL/min/1.73m2 body surface area)"
+    # The extractor represents the whole clause: its output wins.
+    full = RecordingExtractor({text: lambda t, k: [
+        _parsed(t, k, "ckd_stage", "==", "3-4"), _parsed(t, k, "egfr", ">=", 15.0, "mL/min/1.73m2", "lab"),
+        _parsed(t, k, "egfr", "<=", 59.0, "mL/min/1.73m2", "lab")]})
+    [out] = asyncio.run(normalize_clauses([_item(text)], extract=full))
+    assert [p.variable for p in out] == ["ckd_stage", "egfr", "egfr"]
+    # It can't: the eGFR part alone, from the rules.
+    none = RecordingExtractor({text: _unparsed_from_extractor})
+    [out] = asyncio.run(normalize_clauses([_item(text)], extract=none))
+    assert [(p.variable, p.operator, p.value, p.parser) for p in out] == [
+        ("egfr", ">=", 15.0, "rules"), ("egfr", "<=", 59.0, "rules")]
+    assert out[0].evidence.quote == text
+    assert [p.variable for p in normalize_sync(text, "inclusion", _ev(text))] == ["egfr", "egfr"]
+
+
+def test_targeted_egfr_extraction_sees_only_unparsed_egfr_clauses():
+    seen = []
+    text = "Meet the criteria for CKD stage 3-4 (15 ≤eGFR<60 ml/(min*1.73m2)) in the KDIGO guideline."
+
+    async def egfr(items):
+        seen.extend(t for t, _k, _e in items)
+        return [[_parsed(t, k, "egfr", ">=", 15.0, "ml/(min*1.73m2)", "lab")] for t, k, _e in items]
+
+    out = asyncio.run(normalize_clauses([_item(text), _item("eGFR ≥ 30 mL/min/1.73m2"), _item("Prior kidney transplant")],
+                                        extract_egfr=egfr))
+    assert seen == [text]
+    assert (out[0][0].variable, out[0][0].value, out[0][0].unit) == ("egfr", 15.0, "mL/min/1.73m2")
+
+
+
+def test_negated_egfr_clause_is_never_read_as_the_requirement():
+    text = "Subjects must not have an eGFR < 45 mL/min/1.73m2"
+    assert normalize_sync(text, "inclusion", _ev(text))[0].parse_status == "unparsed"
+    [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=RecordingExtractor({text: _unparsed_from_extractor})))
+    assert p.parse_status == "unparsed"
+
+
+# --- clause-level negation / exception guard (review P1, applied to every path) ------------------------------
+
+from trialgraph.criteria.normalize import clause_guard_refuses
+
+
+def _x(t, k, *crits):
+    return lambda text, kind: [_parsed(text, kind, *c) for c in crits]
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "answer", "status"),
+    [
+        # exclusion clauses phrased as requirements: refused (the literal reading inverts them)
+        ("They will have no active liver disease", "exclusion", ("active_liver_disease", "absent"), "unparsed"),
+        ("No patient will be nephrectomized", "exclusion", ("nephrectomy", "absent"), "unparsed"),
+        ("Women must not be breastfeeding", "exclusion", ("breastfeeding", "absent"), "unparsed"),
+        ("Subjects without diabetes", "exclusion", ("diabetes", "absent"), "unparsed"),
+        ("Absence of informed consent", "exclusion", ("informed_consent", "absent"), "unparsed"),
+        ("Free of malignancy for less than 5 years", "exclusion", ("malignancy", "absent"), "unparsed"),
+        ("Patients who don't have a caregiver", "exclusion", ("caregiver", "absent"), "unparsed"),
+        ("Never vaccinated against hepatitis B", "exclusion", ("hepatitis_b_vaccination", "absent"), "unparsed"),
+        # exceptions and conditions: refused on any path
+        ("Any form of diabetes other than T1D", "exclusion", ("type_1_diabetes", "present"), "unparsed"),
+        ("Organ transplant other than kidney, cornea, and hair", "exclusion", ("organ_transplant", "present"),
+         "unparsed"),
+        ("Active malignancy excluding basal cell skin cancer", "exclusion", ("active_malignancy", "present"),
+         "unparsed"),
+        ("Gastrectomy (except for appendectomy)", "exclusion", ("gastrectomy", "present"), "unparsed"),
+        ("Mechanical heart valve (does not include bioprosthetic valves)", "exclusion",
+         ("mechanical_heart_valve", "present"), "unparsed"),
+        ("Dialysis unless planned within 3 months", "exclusion", ("dialysis", "present"), "unparsed"),
+        ("For participants without diabetes: receiving an SGLT2 inhibitor", "exclusion",
+         ("prior_sglt2_inhibitor", "present"), "unparsed"),
+        ("The patient has never been on cinacalcet OR,", "inclusion", ("prior_cinacalcet", "absent"), "unparsed"),
+        ("for CKD patients without Diabetes", "inclusion", ("diabetes", "absent"), "unparsed"),
+        ("Stroke, or", "exclusion", ("stroke", "present"), "parsed"),              # list punctuation
+        ("Diabetes mellitus, or", "inclusion", ("diabetes_mellitus", "present"), "unparsed"),   # an alternative
+        ("Cirrhosis; and", "exclusion", ("cirrhosis", "present"), "unparsed"),
+        # inclusion negation: kept only when a criterion encodes it
+        ("No history of diabetes mellitus", "inclusion", ("diabetes_mellitus", "absent"), "parsed"),
+        ("Not on dialysis", "inclusion", ("dialysis", "absent"), "parsed"),
+        ("Must not have received prior treatment with Caphosol", "inclusion", ("prior_caphosol", "absent"), "parsed"),
+        ("Atrial fibrillation not due to a reversible cause", "inclusion", ("atrial_fibrillation", "present"),
+         "unparsed"),
+        ("Subjects must not have type 2 diabetes", "inclusion", ("type_2_diabetes", "present"), "unparsed"),
+        # literal exclusion without negation: kept
+        ("History of kidney transplant", "exclusion", ("kidney_transplant", "present"), "parsed"),
+    ],
+)
+def test_clause_guard_on_the_extractor_path(text, kind, answer, status):
+    ex = RecordingExtractor({text: _x(text, kind, answer)})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status
+    assert p.evidence.quote == text
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "status"),
+    [
+        ("Serum bilirubin must not exceed 2X ULN", "exclusion", "unparsed"),   # found by the corpus audit
+        ("ALT not more than 3 x ULN", "exclusion", "unparsed"),
+        ("ALT not more than 3 x ULN", "inclusion", "parsed"),                  # a comparator in an inclusion clause
+        ("Subjects must not have an eGFR < 45 mL/min/1.73m2", "inclusion", "unparsed"),
+        ("Subjects must not have an eGFR < 45 mL/min/1.73m2", "exclusion", "unparsed"),
+        ("No eGFR < 30 mL/min/1.73m2", "exclusion", "unparsed"),
+        ("CKD patients not on dialysis with eGFR between 15 and 45 ml/min/1.73m2", "inclusion", "parsed"),
+        ("Age 18-75 years, gender is not limited", "inclusion", "parsed"),
+    ],
+)
+def test_clause_guard_on_the_rules_path(text, kind, status):
+    assert normalize_sync(text, kind, _ev(text))[0].parse_status == status
+
+
+def test_guard_reports_its_reason():
+    assert clause_guard_refuses("Organ transplant other than kidney", "exclusion", []) == "exception"
+    assert clause_guard_refuses("Women must not be breastfeeding", "exclusion", []) == "negated exclusion"
+    assert clause_guard_refuses("History of kidney transplant", "exclusion", []) is None
+
+
+NEGATION_FORMS = ["must not have an", "no", "never had an", "without an", "in the absence of an", "free of an",
+                  "who don't have an"]
+EXCEPTION_FORMS = ["unless they have an", "except those with an", "other than an"]
+
+
+@pytest.mark.parametrize("kind", ["inclusion", "exclusion"])
+@pytest.mark.parametrize("form", NEGATION_FORMS + EXCEPTION_FORMS)
+def test_every_negation_and_exception_form_is_refused_on_the_rules_path(form, kind):
+    for text in (f"Subjects {form} eGFR < 45 mL/min/1.73m2", f"Subjects {form} ALT > 3 x ULN",
+                 f"CKD stage 3 with subjects {form} eGFR < 45 mL/min/1.73m2"):
+        assert normalize_sync(text, kind, _ev(text))[0].parse_status == "unparsed", (text, kind)
+
+
+@pytest.mark.parametrize("kind", ["inclusion", "exclusion"])
+@pytest.mark.parametrize("form", NEGATION_FORMS + EXCEPTION_FORMS)
+def test_every_negation_and_exception_form_is_refused_on_the_extractor_path(form, kind):
+    # The model returns the literal criterion without encoding the negation or exception.
+    text = f"Subjects {form} diabetes"
+    ex = RecordingExtractor({text: _x(text, kind, ("diabetes", "present"))})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == "unparsed", (text, kind)

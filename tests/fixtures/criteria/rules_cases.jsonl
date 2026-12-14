@@ -8,7 +8,7 @@
 {"nct_id": "NCT03708237", "kind": "inclusion", "text": "At least 18 years of age", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}]}
 {"nct_id": "NCT07922889", "kind": "inclusion", "text": "Men and women aged 18-65 years", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}, {"variable": "age", "operator": "<=", "value": 65, "unit": "years"}]}
 {"nct_id": "NCT04027517", "kind": "inclusion", "text": "Korean patients aged ≥ 19 years at the time of consent", "expected": "unparsed"}
-{"nct_id": "NCT03950687", "kind": "inclusion", "text": "18 years old ≤ age ≤ 75 years old, gender is not limited;", "expected": "unparsed"}
+{"nct_id": "NCT03950687", "kind": "inclusion", "text": "18 years old ≤ age ≤ 75 years old, gender is not limited;", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}, {"variable": "age", "operator": "<=", "value": 75, "unit": "years"}]}
 {"nct_id": "NCT01473914", "kind": "inclusion", "text": "Age greater or equal to 18 years", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}]}
 {"nct_id": "NCT03082625", "kind": "inclusion", "text": "Men or women aged 18 years and older", "expected": [{"variable": "age", "operator": ">=", "value": 18, "unit": "years"}]}
 {"nct_id": "NCT01110629", "kind": "inclusion", "text": "Male and female patients aged 20 years or above at the time of informed consent", "expected": [{"variable": "age", "operator": ">=", "value": 20, "unit": "years"}]}
@@ -35,12 +35,36 @@
 {"nct_id": "NCT04595370", "kind": "inclusion", "text": "The eGFR ≥30 and ≤60 mL/min/1.73\\^2 (by CKD- EPI formula) and UACR ≥30 mg/g (3 mg/mmol) and <3000 mg/g (300 mg/mmol)", "expected": "unparsed"}
 {"nct_id": "NCT06362759", "kind": "inclusion", "text": "Diagnosis of chronic kidney disease, eGFR ≥15 and <60 mL/min/1.73 m2 or eGFR ≥60 mL/min/1.73m2 and UPCR>200 mg/g", "expected": "unparsed"}
 {"nct_id": "SYNTH-review-focus-2", "kind": "exclusion", "text": "eGFR < 30 mL/min/1.73m2", "expected": [{"variable": "egfr", "operator": "<", "value": 30, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT02809183", "kind": "inclusion", "text": "Estimated glomerular filtration rate (eGFR) of 20 to <60 mL/min/1.73m2", "expected": [{"variable": "egfr", "operator": ">=", "value": 20, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<", "value": 60, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT01391520", "kind": "inclusion", "text": "eGFR between 15 ml/min/1.73 m2 and < 60 ml/min/1.73 m2", "expected": [{"variable": "egfr", "operator": ">=", "value": 15, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<", "value": 60, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT01742585", "kind": "inclusion", "text": "Chronic kidney disease patients (eGFR < 60 mL/min/1.73 m2)", "expected": [{"variable": "egfr", "operator": "<", "value": 60, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT05056727", "kind": "inclusion", "text": "Must have eGFR ≥ 25 and ≤ 59 mL/min/1.73m2 as calculated by central laboratory (CKD-EPI formula) at screening (Visit 1)", "expected": [{"variable": "egfr", "operator": ">=", "value": 25, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<=", "value": 59, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT01399580", "kind": "inclusion", "text": "Estimated glomerular filtration rate (eGFR) greater than or equal to 30 and less than or equal to 75 mL/min/1.73m\\^2 by the Epidemiology Collaboration (EPI) formula", "expected": [{"variable": "egfr", "operator": ">=", "value": 30, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<=", "value": 75, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT07642050", "kind": "inclusion", "text": "eGFR ≥ 30 mL/min/1.73m2 (CKD-EPI equation).", "expected": [{"variable": "egfr", "operator": ">=", "value": 30, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT04143581", "kind": "inclusion", "text": "Estimated GFR > 60 ml/min/1.73m\\^2 (CKD-EPI formula);", "expected": [{"variable": "egfr", "operator": ">", "value": 60, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT05998837", "kind": "inclusion", "text": "eGFR > 25 and < 75 ml/minute 1.73m2", "expected": [{"variable": "egfr", "operator": ">", "value": 25, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<", "value": 75, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT01100203", "kind": "inclusion", "text": "15 ml/min/1,73 m2 ≤ estimated Glomerular Filtration Rate < 60 ml/min/1,73 m2", "expected": [{"variable": "egfr", "operator": ">=", "value": 15, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<", "value": 60, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT05373680", "kind": "exclusion", "text": "Patients with eGFR ˂30 ml/min/1.73 m2.", "expected": [{"variable": "egfr", "operator": "<", "value": 30, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT05249634", "kind": "inclusion", "text": "eGFR 15-45 ml/min/1.73m2 by MDRD (Modification of Diet in Renal Disease) equation", "expected": [{"variable": "egfr", "operator": ">=", "value": 15, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<=", "value": 45, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT01197235", "kind": "inclusion", "text": "estimated glomerular filtration rate (GFR) < 60 ml/min/1.73m2", "expected": [{"variable": "egfr", "operator": "<", "value": 60, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT06268873", "kind": "inclusion", "text": "Participants with CKD and eGFR ≥ 30 and < 90 mL/min/1.73 m2 at screening", "expected": [{"variable": "egfr", "operator": ">=", "value": 30, "unit": "mL/min/1.73m2"}, {"variable": "egfr", "operator": "<", "value": 90, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT02620306", "kind": "inclusion", "text": "eGFR: ≥ 30 ml/min/1.73 m2 within the past 6 months", "expected": [{"variable": "egfr", "operator": ">=", "value": 30, "unit": "mL/min/1.73m2"}]}
+{"nct_id": "NCT02128074", "kind": "inclusion", "text": "eGFR <60 mL/min at Screening using the 4-variable Modification of Diet in Renal Disease (MDRD) equation", "expected": "unparsed"}
+{"nct_id": "NCT02521181", "kind": "inclusion", "text": "eGFR 20-44 ml/min/1.73m2 or", "expected": "unparsed"}
+{"nct_id": "NCT05928936", "kind": "exclusion", "text": "severe CKD (eGFR<15 cc/min)", "expected": "unparsed"}
+{"nct_id": "NCT07223502", "kind": "inclusion", "text": "Have an eGFR of ≥25 and ≤60 mL/min/1.72 m2;", "expected": "unparsed"}
+{"nct_id": "NCT01392833", "kind": "inclusion", "text": "Serum creatinine higher or equal to 2.0 mg/dl", "expected": [{"variable": "creatinine", "operator": ">=", "value": 2.0, "unit": "mg/dL"}]}
+{"nct_id": "NCT02496884", "kind": "exclusion", "text": "Calculated CrCl ≥ 60 mL/min", "expected": [{"variable": "crcl", "operator": ">=", "value": 60, "unit": "mL/min"}]}
+{"nct_id": "NCT06794593", "kind": "inclusion", "text": "U-ACR ≥ 300 mg/g.", "expected": [{"variable": "uacr", "operator": ">=", "value": 300, "unit": "mg/g"}]}
+{"nct_id": "NCT07222917", "kind": "inclusion", "text": "Participants with UACR > 200 mg/g (22.6 mg/mmol) and < 5000 mg/g (565 mg/mmol) at screening", "expected": [{"variable": "uacr", "operator": ">", "value": 200, "unit": "mg/g"}, {"variable": "uacr", "operator": "<", "value": 5000, "unit": "mg/g"}]}
+{"nct_id": "NCT06383390", "kind": "exclusion", "text": "Have UACR >5000 mg/g (5.000 mg/mg) at screening", "expected": [{"variable": "uacr", "operator": ">", "value": 5000, "unit": "mg/g"}]}
+{"nct_id": "NCT01351675", "kind": "exclusion", "text": "Albumin to creatinine ratio (ACR) greater than 3500 mg/g (395.5 mg/mmol);", "expected": [{"variable": "uacr", "operator": ">", "value": 3500, "unit": "mg/g"}]}
 {"nct_id": "NCT04913272", "kind": "inclusion", "text": "Serum Creatinine > 2.0 mg/dL", "expected": [{"variable": "creatinine", "operator": ">", "value": 2.0, "unit": "mg/dL"}]}
 {"nct_id": "NCT06923709", "kind": "inclusion", "text": "UACR of ≥ 300mg/g at screening", "expected": [{"variable": "uacr", "operator": ">=", "value": 300, "unit": "mg/g"}]}
 {"nct_id": "NCT06150924", "kind": "inclusion", "text": "At Screening, UACR of 200-5000 mg/g, inclusive, in first morning urine void", "expected": "unparsed"}
 {"nct_id": "NCT01399580", "kind": "inclusion", "text": "UACR ≥ 200 mg/g as determined by the median of the three morning void urine specimens obtained prior to the Week -1 visit", "expected": "unparsed"}
 {"nct_id": "NCT03926117", "kind": "exclusion", "text": "Spot urine protein to creatinine ration > 4000 mg/g", "expected": "unparsed"}
-{"nct_id": "NCT07268638", "kind": "inclusion", "text": "UPCR ≥1 (g/g) during screening.", "expected": "unparsed"}
+{"nct_id": "NCT07268638", "kind": "inclusion", "text": "UPCR ≥1 (g/g) during screening.", "expected": [{"variable": "upcr", "operator": ">=", "value": 1, "unit": "g/g"}]}
 {"nct_id": "NCT02142881", "kind": "inclusion", "text": "Urine albumin to creatinine ratio >100mg/gm OR a urinalysis with ≥30mg/dL albuminuria within 9 months of the screening visit", "expected": "unparsed"}
 {"nct_id": "NCT04984226", "kind": "exclusion", "text": "Poorly controlled diabetes (HgbA1c>10%)", "expected": "unparsed"}
 {"nct_id": "NCT03939741", "kind": "exclusion", "text": "With hemoglobin A1c (HbA1c) > 8.0%", "expected": [{"variable": "hba1c", "operator": ">", "value": 8.0, "unit": "%"}]}

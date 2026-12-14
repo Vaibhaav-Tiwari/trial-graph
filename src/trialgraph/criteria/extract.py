@@ -6,6 +6,8 @@ batch of clauses. Its reply is checked before anything is kept. A clause becomes
 - any of its criteria is below ``CONFIDENCE_MIN``, or names a variable that is not a lowercase slug;
 - a numeric value does not appear verbatim in the clause, so the model cannot convert or compute values;
 - a present/absent criterion carries a value or unit;
+- the clause splits into several criteria but says "or" (inclusion) or "and" (exclusion), so the split would
+  change its logic;
 - a number in the clause is used by no criterion, so a qualifier such as "in the past 6 months" was dropped.
 A line ending in ":" introduces a list and is unparsed without a call.
 One bad criterion makes the whole clause unparsed, so a clause is never half represented.
@@ -29,7 +31,7 @@ import re
 import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError as PydanticValidationError
@@ -37,7 +39,7 @@ from pydantic import ValidationError as PydanticValidationError
 from trialgraph.config import Settings
 from trialgraph.contracts import CONFIDENCE_MIN, Category, CriterionProps, Evidence, Kind, Operator
 
-EXTRACTOR_VERSION = 1
+EXTRACTOR_VERSION = 2
 MAX_OUTPUT_TOKENS = 4096
 BATCH_SIZE = 15
 CONCURRENCY = 4
@@ -50,34 +52,39 @@ Item = tuple[str, Kind, Evidence]
 Price = Callable[[str, str], float]
 
 
-class ExtractedCriterion(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+# The wire format uses one- or two-letter keys (aliases) to keep output tokens, which dominate the cost, low.
+# Code and the cache use the field names.
+_WIRE = ConfigDict(extra="forbid", populate_by_name=True)
 
-    variable: str = Field(description="snake_case key, e.g. egfr, type_2_diabetes, prior_sglt2_inhibitor")
-    operator: Operator
-    value: float | str | None = Field(default=None, description="the number exactly as written, else null")
-    unit: str | None = Field(default=None, description="the unit exactly as written, else null")
-    category: Category
-    confidence: float = Field(ge=0.0, le=1.0)
+
+class ExtractedCriterion(BaseModel):
+    model_config = _WIRE
+
+    variable: str = Field(alias="v", description="variable: snake_case key, e.g. egfr, type_2_diabetes")
+    operator: Operator = Field(alias="o")
+    value: float | str | None = Field(default=None, alias="x", description="value exactly as written, or null")
+    unit: str | None = Field(default=None, alias="u", description="unit exactly as written, or null")
+    category: Category = Field(alias="k")
+    confidence: float = Field(ge=0.0, le=1.0, alias="p", description="confidence 0-1")
 
 
 class ClauseOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = _WIRE
 
-    index: int
-    parseable: bool
-    criteria: list[ExtractedCriterion] = []
+    index: int = Field(alias="i")
+    criteria: list[ExtractedCriterion] = Field(default_factory=list, alias="c")
 
 
 class BatchOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = _WIRE
 
-    clauses: list[ClauseOut]
+    clauses: list[ClauseOut] = Field(alias="r", description="only the clauses that can be represented exactly")
 
 
 SYSTEM_PROMPT = """You normalize clinical trial eligibility clauses into typed criteria.
 
-For each numbered clause, return whether it can be represented exactly, and if so its criteria:
+Return only the numbered clauses you can represent exactly (key i), each with its criteria (key c). Leave
+out every other clause. For each criterion:
 - variable: a lowercase snake_case name for what is tested (egfr, uacr, type_2_diabetes, kidney_transplant,
   prior_sglt2_inhibitor, dialysis, nyha_class).
 - operator: one of < <= > >= == != present absent. Keep the direction written in the clause. The clause's
@@ -90,8 +97,9 @@ For each numbered clause, return whether it can be represented exactly, and if s
 
 Split a clause into several criteria only when the split keeps its meaning: "A and B" in an inclusion
 clause, "A or B" in an exclusion clause. Otherwise, and whenever the clause is vague, conditional ("unless",
-"if", "in the investigator's opinion"), or not fully captured, set parseable to false with no criteria.
-Do not guess."""
+"if", "in the investigator's opinion"), or not fully captured, leave the clause out. Every number in a
+clause must appear in its criteria; if one would be dropped (for example "in the past 6 months"), leave the
+clause out. Do not guess."""
 
 
 def clause_key(text: str, kind: Kind) -> str:
@@ -115,8 +123,12 @@ class ExtractCache:
     def __contains__(self, key: str) -> bool:
         return key in self.entries
 
-    def get(self, key: str) -> dict[str, Any] | None:
-        return self.entries.get(key)
+    def get(self, key: str, fp: str | None = None) -> dict[str, Any] | None:
+        """The entry for ``key``; with ``fp``, only when it was made under that extractor fingerprint."""
+        entry = self.entries.get(key)
+        if entry is not None and fp is not None and entry.get("fp") != fp:
+            return None
+        return entry
 
     def put(self, key: str, entry: dict[str, Any]) -> None:
         self.entries[key] = entry
@@ -154,7 +166,7 @@ def worst_case_price(model: str = "claude-sonnet-4-6", *, output_tokens: int = M
     return lambda system, user: (count_tokens(system + user) * TOKEN_PAD * in_price + output_tokens * out_price)
 
 
-def expected_price(model: str = "claude-sonnet-4-6", *, output_tokens_per_clause: int = 90) -> Price:
+def expected_price(model: str = "claude-sonnet-4-6", *, output_tokens_per_clause: int = 50) -> Price:
     """Expected cost of one call, for the pre-run estimate: output sized by the number of clauses."""
     from trialgraph.llm import count_tokens
 
@@ -260,9 +272,17 @@ def _numbers_in(text: str) -> set[float]:
     return {float(m.group().replace(",", "")) for m in _NUM.finditer(text.replace("\\", ""))}
 
 
-def _check(clause: ClauseOut | None, text: str) -> list[dict[str, Any]] | None:
+def _split_keeps_logic(text: str, kind: Kind) -> bool:
+    """Several criteria from one clause are only valid as "A and B" (inclusion) or "A or B" (exclusion)."""
+    words = set(re.findall(r"[a-z]+", text.lower().replace("and/or", "or")))
+    return "or" not in words if kind == "inclusion" else "and" not in words
+
+
+def _check(clause: ClauseOut | None, text: str, kind: Kind) -> list[dict[str, Any]] | None:
     """The clause's criteria as plain dicts, or None when the clause must be unparsed."""
-    if clause is None or not clause.parseable or not clause.criteria:
+    if clause is None or not clause.criteria:
+        return None
+    if len(clause.criteria) > 1 and not _split_keeps_logic(text, kind):
         return None
     numbers = _numbers_in(text)
     out = []
@@ -313,7 +333,34 @@ def is_lead_in(text: str) -> bool:
     return text.rstrip().endswith(":")
 
 
-def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int) -> list[list[tuple[str, Kind]]]:
+DEFAULT_MODEL = "anthropic/claude-sonnet-4-6"
+
+
+def _GUARD_SOURCES() -> str:
+    """The source of every check applied to a reply before it is cached."""
+    import inspect
+
+    return "".join(inspect.getsource(f) for f in (_check, _split_keeps_logic, _numbers_in, classify_failure,
+                                                               _root_cause, _parse_error_types))
+
+
+def extractor_fingerprint(model: str) -> str:
+    """Hash of everything that decides a cached result: version, prompt, wire schema, guards and model.
+
+    Each cache entry stores it; an entry with another fingerprint is a miss, so a change to any of these
+    re-extracts the affected clauses instead of reusing results made under other rules.
+    """
+    parts = [str(EXTRACTOR_VERSION), SYSTEM_PROMPT, json.dumps(BatchOut.model_json_schema(by_alias=True),
+             sort_keys=True), _GUARD_SOURCES(), model]
+    return hashlib.sha256("\n\x1f".join(parts).encode()).hexdigest()[:16]
+
+
+def _model_of(llm: Any) -> str:
+    return str(getattr(llm, "model", None) or DEFAULT_MODEL)
+
+
+def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int,
+             fp: str | None = None) -> list[list[tuple[str, Kind]]]:
     """Distinct cache misses, in input order, cut into batches."""
     seen: set[str] = set()
     misses: list[tuple[str, Kind]] = []
@@ -321,17 +368,18 @@ def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int) -> lis
         key = clause_key(text, kind)
         if is_lead_in(text):
             continue
-        if key not in cache and key not in seen:
+        if cache.get(key, fp) is None and key not in seen:
             seen.add(key)
             misses.append((text, kind))
     return [misses[i:i + batch_size] for i in range(0, len(misses), batch_size)]
 
 
 def estimate_cost(items: Sequence[Item], *, cache: ExtractCache, price: Price | None = None,
-                  batch_size: int = BATCH_SIZE) -> float:
+                  batch_size: int = BATCH_SIZE, model: str = DEFAULT_MODEL) -> float:
     """Cost of extracting the clauses not in the cache, priced per call by ``price``."""
     price = price or expected_price()
-    return sum(price(SYSTEM_PROMPT, build_user_prompt(b)) for b in _batches(items, cache, batch_size))
+    return sum(price(SYSTEM_PROMPT, build_user_prompt(b)) for b in _batches(items, cache, batch_size,
+                                                                     extractor_fingerprint(model)))
 
 
 class BudgetExceeded(RuntimeError):
@@ -360,7 +408,8 @@ async def extract_clauses(
     ``stats``, when given, receives ``calls``, ``spent_usd`` and ``failed_batches`` (one reason per batch).
     """
     price = price or worst_case_price()
-    batches = _batches(items, cache, batch_size)
+    fp = extractor_fingerprint(_model_of(llm))
+    batches = _batches(items, cache, batch_size, fp)
     state: dict[str, Any] = {"spent": 0.0, "calls": 0, "stopped": None, "failed": []}
     gate = asyncio.Semaphore(concurrency)
 
@@ -407,11 +456,11 @@ async def extract_clauses(
                 if reason and reason.startswith("provider"):
                     return  # not cached: a later run retries these clauses
                 for text, kind in batch:
-                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason, **failure})
+                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason, **failure, "fp": fp})
                 return
             by_index = {c.index: c for c in reply.clauses}
             for i, (text, kind) in enumerate(batch):
-                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text)})
+                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text, kind), "fp": fp})
 
     try:
         # Every batch settles (return_exceptions) before the cache is saved, so no paid result is lost.
@@ -426,4 +475,195 @@ async def extract_clauses(
     if state["stopped"]:
         raise BudgetExceeded(state["stopped"])
 
-    return [_props(cache.get(clause_key(text, kind)), kind, ev) for text, kind, ev in items]
+    return [_props(cache.get(clause_key(text, kind), fp), kind, ev) for text, kind, ev in items]
+
+
+# --- targeted eGFR component extraction ----------------------------------------------------------------------
+#
+# For CKD clauses whose eGFR part the rules can't read ("15 ≤eGFR<60 ml/(min*1.73m2)", odd unit spellings), the
+# model returns the exact span of the eGFR requirement and its bounds. It is kept only when it holds on its own,
+# by the same clause-level checks as rules.parse_egfr_component, and when deterministic guards pass:
+# - the span is a verbatim substring of the clause, and contains every value;
+# - every number in the span outside the unit is used by a bound;
+# - the unit is written in the span and converts to mL/min/1.73m2;
+# - confidence >= CONFIDENCE_MIN; no range inside an exclusion clause.
+
+EGFR_PROFILE = "egfr-component"
+
+EGFR_PROMPT = """Each numbered clause is an eligibility clause that mentions eGFR (estimated glomerular filtration rate).
+
+Return only the clauses whose eGFR requirement holds on its own, as a necessary condition of an inclusion
+clause or a sufficient condition of an exclusion clause. For each, give:
+- s: the exact text span, copied character for character from the clause, that states the eGFR threshold or
+  range including its unit;
+- c: the bounds, each with o (one of < <= > >=), x (the number exactly as written in the span), u (the unit
+  exactly as written in the span) and p (your confidence 0-1).
+
+Example: "Diagnosis of CKD stage 3 or 4 and eGFR 15-59 mL/min/1.73 m2 and UACR > 30 mg/g" (inclusion) has an
+eGFR requirement that holds on its own: s = "eGFR 15-59 mL/min/1.73 m2", c = [>= 15, <= 59]. Return it even
+when the clause also states other conditions joined by "and" or "with".
+
+Leave a clause out when the eGFR requirement is one of several alternatives ("eGFR < 60 or UACR >= 30"),
+depends on a condition, cohort, age or time trend, is a decline or change, or has no unit written. Never
+convert units or compute values. Do not guess."""
+
+
+class EgfrBound(BaseModel):
+    model_config = _WIRE
+
+    operator: Literal["<", "<=", ">", ">="] = Field(alias="o")
+    value: float = Field(alias="x")
+    unit: str = Field(alias="u")
+    confidence: float = Field(ge=0.0, le=1.0, alias="p")
+
+
+class EgfrClause(BaseModel):
+    model_config = _WIRE
+
+    index: int = Field(alias="i")
+    span: str = Field(alias="s")
+    bounds: list[EgfrBound] = Field(default_factory=list, alias="c")
+
+
+class EgfrBatchOut(BaseModel):
+    model_config = _WIRE
+
+    clauses: list[EgfrClause] = Field(alias="r", description="only clauses whose eGFR requirement holds alone")
+
+
+def _check_egfr(clause: EgfrClause | None, text: str, kind: Kind) -> list[dict[str, Any]] | None:
+    from trialgraph.criteria import rules
+    from trialgraph.criteria.units import normalize_unit, to_canonical
+
+    if clause is None or not clause.bounds:
+        return None
+    # CT.gov escapes markdown characters ("m\\^2", "min\\*1.73"); the model copies them without the backslash.
+    norm = " ".join(text.replace("\\", "").split())
+    span = " ".join(clause.span.replace("\\", "").split())
+    if not span or span not in norm or (kind == "exclusion" and len(clause.bounds) > 1):
+        return None
+    outside = rules._clean(norm.replace(span, " ", 1))
+    whole = rules._clean(norm)
+    if rules._refused(whole) or rules._TRAILING_CONNECTOR.search(whole):
+        return None
+    # Another eGFR value outside the span (the name alone may sit outside it: "eGFR of <span>").
+    if re.search(r"1[.,]73", outside) or re.search(
+            r"egfr[^.;]{0,25}?(?:[<>≤≥=]|less|greater|more|above|below|between|from|of)\s*\d", outside, re.IGNORECASE):
+        return None
+    blocked = {"or", "and/or"} if kind == "inclusion" else {"and", "with", "plus", "and/or"}
+    # The span too: "eGFR >= 30 and < 60 or eGFR < 30" is an alternative even inside one span.
+    span_words = set(re.findall(r"[a-z]+(?:/[a-z]+)?", span.lower()))
+    if rules._outside_words(outside) & blocked or span_words & (blocked - {"and"} if kind == "inclusion" else blocked):
+        return None
+    # GFR is eGFR only when the clause says so or names an estimating equation (as in rules._clean).
+    if "egfr" not in norm.lower() and not (rules._ESTIMATED_GFR.search(norm)
+                                           and not re.search(r"measured|cockcroft", norm, re.IGNORECASE)):
+        return None
+    squash = re.sub(r"\s+", "", span)
+    without_units = span
+    out = []
+    for b in clause.bounds:
+        if b.confidence < CONFIDENCE_MIN or re.sub(r"\s+", "", b.unit) not in squash:
+            return None
+        unit = normalize_unit(b.unit)
+        if unit is None or to_canonical("egfr", b.value, unit) is None:
+            return None
+        without_units = without_units.replace(b.unit, " ")
+        out.append({"variable": "egfr", "operator": b.operator, "value": b.value, "unit": b.unit,
+                    "category": "lab", "confidence": b.confidence})
+    # The body-surface-area term of an eGFR unit ("1.73 m2", "1.73 square meters", "1.73 m^2") is not a value.
+    without_units = re.sub(r"1[.,]73\s*(?:square\s*)?(?:m(?:eters?)?)?\s*(?:\^?\s*2|²|squared)?", " ", without_units,
+                           flags=re.IGNORECASE)
+    # Every number occurrence in the span (outside its unit) is one bound, and every bound is one occurrence.
+    occurrences = sorted(float(m.group().replace(",", "")) for m in _NUM.finditer(without_units))
+    if occurrences != sorted(o["value"] for o in out):
+        return None
+    return out
+
+
+def rules_refuse_pattern() -> str:
+    """The clause-level refusals _check_egfr shares with the rules; part of the eGFR fingerprint."""
+    from trialgraph.criteria import rules
+
+    return (rules._COMPONENT_REFUSE.pattern + rules._NEGATED_RRT.pattern + rules._TRAILING_CONNECTOR.pattern
+            + inspect_source(rules._outside_words) + inspect_source(rules._refused))
+
+
+def inspect_source(fn: Any) -> str:
+    import inspect
+
+    return inspect.getsource(fn)
+
+
+def _egfr_fingerprint(model: str) -> str:
+    import inspect
+
+    parts = [str(EXTRACTOR_VERSION), EGFR_PROFILE, EGFR_PROMPT,
+             json.dumps(EgfrBatchOut.model_json_schema(by_alias=True), sort_keys=True),
+             inspect.getsource(_check_egfr), _GUARD_SOURCES(), model, rules_refuse_pattern()]
+    return hashlib.sha256("\n\x1f".join(parts).encode()).hexdigest()[:16]
+
+
+async def extract_egfr_components(
+    items: list[Item],
+    *,
+    llm: Any,
+    cache: ExtractCache,
+    budget_usd: float = 2.0,
+    price: Price | None = None,
+    batch_size: int = BATCH_SIZE,
+    stats: dict[str, Any] | None = None,
+) -> list[list[CriterionProps] | None]:
+    """The eGFR bounds of each clause that hold on their own, or None. Cached under its own profile key and
+    fingerprint; raises ``BudgetExceeded`` before passing ``budget_usd``."""
+    price = price or worst_case_price()
+    fp = _egfr_fingerprint(_model_of(llm))
+
+    def key(text: str, kind: Kind) -> str:
+        return clause_key(f"{EGFR_PROFILE}\n{text}", kind)
+
+    misses: list[tuple[str, Kind]] = []
+    seen: set[str] = set()
+    for text, kind, _ev in items:
+        k = key(text, kind)
+        if cache.get(k, fp) is None and k not in seen:
+            seen.add(k)
+            misses.append((text, kind))
+    spent = 0.0
+    calls = 0
+    stopped = None
+    try:
+        for i in range(0, len(misses), batch_size):
+            batch = misses[i:i + batch_size]
+            user = build_user_prompt(batch)
+            reserve = price(EGFR_PROMPT, user)
+            if spent + reserve > budget_usd:
+                stopped = (f"extraction budget ${budget_usd:g} would be passed: spent ${spent:.4f}, next call may "
+                           f"cost up to ${reserve:.4f}.")
+                break
+            spent += reserve
+            calls += 1
+            cost = None
+            try:
+                raw, cost = await llm.generate_with_cost(system=EGFR_PROMPT, user=user, output=EgfrBatchOut)
+                reply = EgfrBatchOut.model_validate(raw, from_attributes=True)
+            except Exception as exc:  # noqa: BLE001 - one batch can't stop the run
+                if classify_failure(exc) == "provider":
+                    continue  # not cached: retried by a later run
+                reply = EgfrBatchOut(clauses=[])
+            if cost is not None and not math.isnan(cost):
+                spent += cost - reserve
+            by_index = {c.index: c for c in reply.clauses}
+            for j, (text, kind) in enumerate(batch):
+                cache.put(key(text, kind), {"criteria": _check_egfr(by_index.get(j), text, kind), "fp": fp})
+    finally:
+        cache.save()
+        if stats is not None:
+            stats.update(calls=calls, spent_usd=spent)
+    if stopped:
+        raise BudgetExceeded(stopped)
+    out: list[list[CriterionProps] | None] = []
+    for text, kind, ev in items:
+        entry = cache.get(key(text, kind), fp)
+        out.append(_props(entry, kind, ev) if entry and entry.get("criteria") else None)
+    return out

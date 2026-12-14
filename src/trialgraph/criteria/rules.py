@@ -15,6 +15,7 @@ rule matched only part of the clause, and the clause is returned unparsed. Nothi
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 
@@ -31,7 +32,7 @@ IMPLICIT_UNITS = {"ecog": "score", "karnofsky": "%", "bmi": "kg/m2", "egfr": "mL
 # Variables the numeric rules handle (keys of concepts.json with a numeric scale).
 NUMERIC_VARIABLES = (
     "age", "bmi", "ecog", "karnofsky", "egfr", "creatinine", "bilirubin", "alt", "ast", "glucose",
-    "hemoglobin", "hba1c", "platelets", "anc", "uacr", "upcr", "potassium", "bicarbonate", "sbp", "dbp",
+    "hemoglobin", "hba1c", "platelets", "anc", "uacr", "upcr", "potassium", "bicarbonate", "sbp", "dbp", "crcl",
 )
 
 # Extra spellings the rules recognize beyond concepts.json (inflections and short forms).
@@ -56,8 +57,9 @@ _VAGUE = re.compile(
 
 # Phrases that qualify when or how a value is measured without changing the threshold.
 _QUALIFIERS = [
-    r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation)",
+    r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation|enrol?lment)",
     r"at (?:the )?screen(?:ing)?/visit \d+",
+    r"\(visit \d+\)",
     (r"(?:at|during|prior to|before) (?:the )?(?:screening|screen|randomi[sz]ation|enrol?lment|baseline)"
     r"(?: visit| period)?"),
     (r"within (?:the )?(?:last |past )?\d+ (?:days|weeks|months) (?:of|prior to|before) (?:the )?"
@@ -66,7 +68,18 @@ _QUALIFIERS = [
     r"(?:according to|by|using) (?:the )?(?:ckd[- ]?epi|mdrd)(?: formula| equation)?",
     r"(?:ckd[- ]?epi|mdrd)(?: formula| equation)?",
     r"(?:by |using )?(?:the )?chronic kidney disease epidemiology collaboration(?: equation| formula)?",
+    # The estimating equation is a measurement detail; the threshold and variable stay the same.
+    (r"\(?(?:as )?(?:calculated |estimated |determined |assessed |measured )?(?:by|using|with|based on|per)"
+     r" (?:the )?(?:[a-z0-9(),-]+ ){0,12}?(?:equations?|formula|method|calculation)\)?"),
+    r"\(?(?:mdrd,? )?modification of diet in renal disease(?: study group)?(?: \(mdrd\))?\)?",
+    (r"\(?(?:calculated |estimated |determined )?(?:according to|by|using|per|with) (?:the )?(?:bedside |modified )?"
+     r"schwartz(?: formula| equation)?\)?"),
     r"\(?inclusive\)?",
+    r",?\s*(?:gender is not limited|no gender limit\w*|there will be no upper age limit|no upper age limit)",
+    r"within (?:the )?(?:past|last|prior|previous) \d+ (?:days|weeks|months)",
+    r"\(?(?:per |by |at )?(?:the )?(?:local or central|central or local|central|local) laborator(?:y|ies)(?: values?)?\)?",
+    r"at screening and baseline",
+    r"as determined at screening",
     r"laboratory values?",
     r"within the range",
 ]
@@ -78,18 +91,19 @@ _FILLER = {
     "levels", "value", "values", "count", "serum", "plasma", "blood", "total", "patients", "patient",
     "subjects", "subject", "participants", "participant", "screening", "at", "visit", "estimated", "any",
     "aged", "old", "glomerular", "filtration", "rate", "egfr", "_ckd-epi", "using", "according", "to", "by",
-    "formula", "equation", "screen", "during", "adult", "adults",
+    "formula", "equation", "screen", "during", "adult", "adults", "baseline", "gfr", "calculated", "acr", "pcr",
 }
 _ALL_SEXES = re.compile(r"\b(?:men|males?) (?:and|or) (?:women|females?)\b|\b(?:women|females?) (?:and|or) (?:men|males?)\b",
                         re.IGNORECASE)
 
 _OPS: list[tuple[str, Operator]] = [
-    ((r"greater than or equal to|greater or equal to|higher than or equal to|more than or equal to|at least|not less than"
+    ((r"greater than or equal to|greater or equal to|greater or equal than|more or equal than|more or equal to"
+      r"|higher or equal to|higher than or equal to|more than or equal to|at least|not less than"
      r"|no less than|≥|>=|=>|>/="), ">="),
     ((r"less than or equal to|less or equal to|lower than or equal to|not more than|no more than|must not exceed|not exceed"
      r"|not exceeding|not greater than|no greater than|≤|<=|=<|</="), "<="),
-    (r"greater than|more than|higher than|above|exceeding|over|>|＞", ">"),
-    (r"less than|lower than|below|under|<|＜", "<"),
+    (r"greater than|more than|higher than|above|exceeding|over|>|＞|˃", ">"),
+    (r"less than|lower than|below|under|<|＜|˂", "<"),
 ]
 _OP_RE = re.compile("|".join(f"(?P<op{i}>{p})" for i, (p, _) in enumerate(_OPS)), re.IGNORECASE)
 _POST_RE = re.compile(r"\b(?:or|and) (?:more|greater|higher|above|older)\b|\bor (?:less|lower|below|younger)\b", re.IGNORECASE)
@@ -106,9 +120,23 @@ class _Tok:
     op: Operator | None = None
 
 
+_ESTIMATED_GFR = re.compile(r"ckd[- ]?epi|mdrd|schwartz|ckid|modification of diet|epidemiology collaboration"
+                            r"|\bestimated\b|\bcalculated\b", re.IGNORECASE)
+
+
 def _clean(text: str) -> str:
-    t = text.replace("\\", "").replace("’", "'")
+    t = html.unescape(text.replace("\\", "")).replace("’", "'")
     t = re.sub(r"milliequivalents?/l", "mEq/L", t, flags=re.IGNORECASE)
+    t = re.sub(r"(?<=/)1,73(?=\s*m)", "1.73", t)  # decimal comma in the BSA term
+    t = re.sub(r"\(\s*(?:>=|<=|≥|≤|<|>)\s*\)", " ", t)  # "greater than or equal to (>=) 15": the operator twice
+    # "Glomerular filtration rate (calculated according to Schwartz)" is an estimated GFR by definition. Read GFR as
+    # eGFR only when the clause names an estimating equation or says estimated/calculated, never when it says
+    # measured, or names Cockcroft-Gault (which estimates creatinine clearance).
+    if _ESTIMATED_GFR.search(t) and not re.search(r"measured|cockcroft|creatinine clearance", t, re.IGNORECASE):
+        t = re.sub(r"(?<![A-Za-z])(?:glomerular filtration rate|GFR)(?![A-Za-z])(?!\s*(?:calculator|estimat|equation))", "eGFR", t, flags=re.IGNORECASE)
+        t = re.sub(r"\bestimated eGFR\b", "eGFR", t, flags=re.IGNORECASE)
+    # "500 mg/g creatinine": the ratio's denominator, not a creatinine threshold.
+    t = re.sub(r"((?:mg|mcg|ug|µg|μg)/(?:g|mg))\s+(?:of\s+)?creatinine\b", r"\1", t, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -158,8 +186,45 @@ def _take_unit(words: list[str], i: int) -> tuple[str | None, int]:
     return best
 
 
-def _tokens(body: str) -> list[_Tok] | None:
-    """Tokenize a segment body; None when a content word is left over."""
+RESTATE_TOLERANCE = 0.02
+
+
+def _restatements(body: str, var: str | None) -> tuple[str, list[_Tok]] | None:
+    """Replace "(> 79 mg/mmol)" after a threshold by a marker; None when a restatement can't be checked."""
+    found: list[_Tok] = []
+
+    def sub(m: re.Match[str]) -> str:
+        inner = _tokens(m.group(1), None)
+        if inner and [x.kind for x in inner] in (["num"], ["op", "num"]) and inner[-1].unit:
+            found.append(_Tok("restate", m.group(0), value=inner[-1].value, unit=inner[-1].unit,
+                              op=inner[0].op if inner[0].kind == "op" else None))
+            return f" RESTATE{len(found) - 1} "
+        return m.group(0)
+
+    s = re.sub(r"\(([^()]*\d[^()]*)\)", sub, body)
+    if found and var is None:
+        return None
+    return s, found
+
+
+def _agrees(var: str, num: _Tok, alt: _Tok) -> bool:
+    a = to_canonical(var, num.value, num.unit) if num.unit else None
+    b = to_canonical(var, alt.value, alt.unit)
+    if a is None or b is None or a[1] != b[1]:
+        return False
+    return abs(a[0] - b[0]) <= RESTATE_TOLERANCE * max(abs(a[0]), abs(b[0]))
+
+
+def _tokens(body: str, var: str | None = None) -> list[_Tok] | None:
+    """Tokenize a segment body; None when a content word is left over.
+
+    A value restated in another unit in brackets ("UACR > 700 mg/g (> 79 mg/mmol)") is accepted only when both
+    convert to the same canonical value within ``RESTATE_TOLERANCE`` (and the same operator, if one is given).
+    """
+    restated = _restatements(body, var)
+    if restated is None:
+        return None
+    body, alts = restated
     s = _QUALIFIER_RE.sub(" ", body)
     s = _ALL_SEXES.sub(" ", s)
     s = _POST_RE.sub(lambda m: " POSTGE " if re.search(r"more|greater|higher|above|older", m.group(), re.IGNORECASE)
@@ -174,7 +239,13 @@ def _tokens(body: str) -> list[_Tok] | None:
     while i < len(words):
         w = words[i]
         low = w.lower()
-        if re.fullmatch(r"OP\d", w):
+        if re.fullmatch(r"RESTATE\d+", w):
+            alt = alts[int(w[7:])]
+            prev_op = out[-2].op if len(out) >= 2 and out[-2].kind == "op" else None
+            if (not out or out[-1].kind != "num" or var is None or not _agrees(var, out[-1], alt)
+                    or (alt.op is not None and alt.op != prev_op)):
+                return None
+        elif re.fullmatch(r"OP\d", w):
             out.append(_Tok("op", w, op=_OPS[int(w[2])][1]))
         elif w in ("POSTGE", "POSTLE"):
             out.append(_Tok("post", w, op=">=" if w == "POSTGE" else "<="))
@@ -225,6 +296,24 @@ def _threshold(toks: list[_Tok], kind: Kind) -> list[_Bound] | None:
         if lo.value >= hi.value:
             return None
         return [_Bound(">=", lo.value, unit), _Bound("<=", hi.value, unit)]
+    if shape in ("num conn op num", "num sep op num") and (t[1].kind == "sep" or t[1].text == "and"):
+        # "between 15 and < 60": the lower bound is inclusive, the upper one is as written.
+        if kind == "exclusion" or t[2].op not in ("<", "<="):
+            return None
+        lo, hi = t[0], t[3]
+        if (lo.unit and hi.unit and lo.unit != hi.unit) or lo.value >= hi.value:
+            return None
+        unit = hi.unit or lo.unit
+        return [_Bound(">=", lo.value, unit), _Bound(t[2].op, hi.value, unit)]
+    if shape == "op num sep op num":
+        # "of ≥15 to <60"
+        if kind == "exclusion" or t[0].op not in (">", ">=") or t[3].op not in ("<", "<="):
+            return None
+        lo, hi = t[1], t[4]
+        if (lo.unit and hi.unit and lo.unit != hi.unit) or lo.value >= hi.value:
+            return None
+        unit = hi.unit or lo.unit
+        return [_Bound(t[0].op, lo.value, unit), _Bound(t[3].op, hi.value, unit)]
     if shape == "op num conn op num":
         if (kind == "inclusion" and t[2].text != "and") or (kind == "exclusion" and t[2].text != "or"):
             return None
@@ -245,6 +334,13 @@ def _parsed(kind: Kind, evidence: Evidence, variable: str, op: Operator, value, 
     return CriterionProps(kind=kind, category=load_concepts()[variable].category, parse_status="parsed",
                           confidence=1.0, variable=variable, operator=op, value=value, unit=unit,
                           parser="rules", evidence=evidence)
+
+
+_CKD_DESCRIPTOR = re.compile(
+    r"\b(?:(?:a )?diagnosis of |diagnosed with )?(?:chronic kidney disease|ckd)(?! epidemiology)(?![- ]?epi)(?: \(ckd\))?"
+    r"(?: patients)?(?:,? (?:defined as|as defined by|with))?\b",
+    re.IGNORECASE,
+)
 
 
 # --- yes/no rules -----------------------------------------------------------------------------------------
@@ -316,6 +412,10 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
     mentions = _mentions(t)
     if not mentions:
         return None
+    if any(var == "egfr" for _s, _e, var in mentions):
+        # "Chronic kidney disease patients (eGFR < 60 ...)": the population name around an eGFR threshold.
+        t = _CKD_DESCRIPTOR.sub(" ", t)
+        mentions = _mentions(t)
 
     # One group per run of mentions of the same variable ("alanine aminotransferase (ALT)").
     groups: list[tuple[str, int, int]] = []  # (variable, first mention start, last mention end)
@@ -326,13 +426,15 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
             groups.append((var, s, e))
     category = load_concepts()[groups[0][0]].category if len({g[0] for g in groups}) == 1 else "other"
 
-    lead = _tokens(t[: groups[0][1]])
+    lead = _tokens(t[: groups[0][1]], groups[0][0])
+    if lead and kind == "inclusion" and all(x.kind == "conn" and x.text == "and" for x in lead):
+        lead = []  # "Participants with CKD and eGFR ...": the descriptor was dropped, its "and" goes too
     if lead is None:
         return _unparsed(kind, evidence, category)
     segments: list[tuple[str, list[_Tok]]] = []
     for i, (var, _s, e) in enumerate(groups):
         end = groups[i + 1][1] if i + 1 < len(groups) else len(t)
-        toks = _tokens(t[e:end])
+        toks = _tokens(t[e:end], var)
         if toks is None:
             return _unparsed(kind, evidence, category)
         segments.append((var, toks))
@@ -347,6 +449,8 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
             lead_bounds = _threshold(lead, kind) or []
         if not lead_bounds:
             return _unparsed(kind, evidence, category)
+        if len(lead_bounds) > 1 and any(x.kind != "conn" for x in segments[0][1]):
+            return _unparsed(kind, evidence, category)  # a range before the name and more after it
 
     allowed_conn = "and" if kind == "inclusion" else "or"
     results: list[tuple[str, list[_Bound]]] = []
@@ -386,3 +490,98 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
             out.append(_parsed(kind, evidence, var, b.op, b.value, unit))
     return out
 
+
+
+# --- eGFR component rule ------------------------------------------------------------------------------------
+#
+# Many CKD clauses state the eGFR threshold inside a larger condition: "CKD stage 3-4 (eGFR 15-59 mL/min/1.73m2)",
+# "Diagnosed with CKD stage 3 or 4, with eGFR of 15-59". When the parts of an inclusion clause are joined by
+# "and" ("with", a comma, brackets), every part is a required condition, so the eGFR part holds on its own; in an
+# exclusion clause joined by "or", any part alone excludes. The rule emits only that eGFR part, and only when:
+# - the part parses completely by the rules above (units, operators, ranges in exclusion still refused);
+# - the clause has no "or" (inclusion) or "and"/"with" (exclusion) outside the part, except inside a stage list
+#   such as "stage 3 or 4";
+# - the clause has no conditional, permissive or rate-of-change wording and doesn't end with a list connector.
+# The other parts are not represented; the whole clause stays in the evidence quote.
+
+_COMPONENT_REFUSE = re.compile(
+    # Negation turns the requirement around ("must not have an eGFR < 45"): never read the eGFR part alone.
+    r"\b(?:not|no|never|none|neither|nor|without|absence|absent|free of|excluding)\b|n't\b|"
+    r"\b(?:if|unless|when|where|whereas|allowed|permitted|except|either|one of|following|history|prior|previous|"
+    r"(?:for|in) (?:participants|patients|subjects) with|for (?:children|adults|women|men|those|participants|patients|"
+    r"subjects)|once|cohorts?|groups?|part [a-z])\b|declin|decreas|reduction|change|variab|slope|drop|\bloss\b|increas",
+    re.IGNORECASE,
+)
+# A negation whose object is dialysis, renal replacement or transplant ("not on dialysis", "no expected need for
+# dialysis") scopes over that object, not over eGFR; it is removed before the refusal check. Any other negation
+# still refuses the clause.
+_NEGATED_RRT = re.compile(
+    r"\b(?:not|no|without)\b(?:\s+(?:yet|currently|been|expected|receiving|requiring|required|require|on|in|need|"
+    r"for|to|start|starting|undergoing|chronic|maintenance|regular|any))*\s+(?:renal\s+|kidney\s+)?(?:dialy\w*|"
+    r"hemodialy\w*|haemodialy\w*|renal replacement therapy|rrt|kidney transplant\w*|transplant\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def _refused(text: str) -> bool:
+    """True when a clause-level word makes reading the eGFR part alone unsafe (see _COMPONENT_REFUSE)."""
+    return bool(_COMPONENT_REFUSE.search(_NEGATED_RRT.sub(" ", text)))
+
+
+_TRAILING_CONNECTOR = re.compile(r"\b(?:or|and|and/or)\s*[:;,.]?\s*$", re.IGNORECASE)
+_STAGE_LIST = re.compile(
+    r"\b(?:stages?\s+)?(?:g?[0-9][ab]?|[ivx]+)\s*(?:,\s*(?:g?[0-9][ab]?|[ivx]+)\s*)*(?:,?\s*(?:or|and|to)\s+)"
+    r"(?:stage\s+)?(?:g?[0-9][ab]?|[ivx]+)\b",
+    re.IGNORECASE,
+)
+
+
+def _outside_words(text: str) -> set[str]:
+    text = re.sub(r"\bwith or without\b", " ", text, flags=re.IGNORECASE)  # no constraint either way
+    return set(re.findall(r"[a-z]+(?:/[a-z]+)?", _STAGE_LIST.sub(" ", text).lower()))
+
+
+def _unit_follows(rest: str) -> bool:
+    """True when the text after a cut starts with a unit, or with a word that looks like one (a known unit with
+    a trailing period, or a misspelt one such as "ml/m2" or "cc/minute")."""
+    words = [w.strip(".:") for w in re.sub(r"[()\[\],;]", " ", rest).split()]
+    if words and (re.search(r"/|^(?:ml|mls|cc|mg|g|m2|millilit|milliliter)", words[0], re.IGNORECASE)):
+        return True
+    return any(normalize_unit(" ".join(words[:n])) for n in range(1, min(6, len(words)) + 1))
+
+
+def parse_egfr_component(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProps] | None:
+    """The eGFR part of a compound clause, when it holds on its own (see above); None otherwise."""
+    t = _clean(text)
+    if _refused(t) or _TRAILING_CONNECTOR.search(t):
+        return None
+    best: tuple[int, int, list[CriterionProps]] | None = None
+    for s, e, var in _mentions(t):
+        if var != "egfr":
+            continue
+        # A number before the name starts the part only with a comparator between them ("15 ≤ eGFR"), never a
+        # stage list ("stage 3-4 (eGFR ...").
+        starts = [s] + [i for i in range(max(0, s - 40), s)
+                        if t[i].isdigit() and (i == 0 or not (t[i - 1].isalnum() or t[i - 1] in ".,"))
+                        and _OP_RE.search(t[i:s]) and not re.search(r"-|\bto\b|\band\b", t[i:s])]
+        ends = [j for j in range(e + 1, min(len(t), e + 160) + 1) if j == len(t) or t[j] in " ,;)]"]
+        for a in starts:
+            for b in ends:
+                if _unit_follows(t[b:]):
+                    continue  # cut before its written unit: the implicit unit would be a guess
+                props = parse_rules(t[a:b], kind, evidence)
+                if not props or any(p.parse_status != "parsed" or p.variable != "egfr" for p in props):
+                    continue
+                if best is None or (b - a) > (best[1] - best[0]):
+                    best = (a, b, props)
+    if best is None:
+        return None
+    a, b, props = best
+    rest = t[:a] + " " + t[b:]
+    if any(v == "egfr" for _s, _e, v in _mentions(rest)) or re.search(r"1[.,]73|ml\s*/\s*min", rest, re.IGNORECASE):
+        return None  # another eGFR value outside the part: reading one of them alone could drop a bound
+    outside = _outside_words(rest)
+    blocked = {"or", "and/or"} if kind == "inclusion" else {"and", "with", "plus", "and/or"}
+    if outside & blocked:
+        return None
+    return props

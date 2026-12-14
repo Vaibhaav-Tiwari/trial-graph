@@ -39,7 +39,8 @@ class FakeLLM:
             idx = int(line[1:line.index("]")])
             text = line.split("| ", 1)[1]
             crit = self.answers.get(text)
-            clauses.append({"index": idx, "parseable": crit is not None, "criteria": crit or []})
+            if crit is not None:
+                clauses.append({"index": idx, "criteria": crit})
         return output.model_validate({"clauses": clauses}), self.cost
 
 
@@ -162,8 +163,17 @@ def test_cache_file_is_json_keyed_by_clause_hash(tmp_path):
 
 def test_output_model_is_strict():
     with pytest.raises(pydantic.ValidationError):
-        BatchOut.model_validate({"clauses": [{"index": 0, "parseable": True, "criteria": [
+        BatchOut.model_validate({"clauses": [{"index": 0, "criteria": [
             {**_crit("x", "present"), "extra": 1}]}]})
+
+
+def test_wire_format_uses_short_keys():
+    schema = json.dumps(BatchOut.model_json_schema(by_alias=True))
+    for long_key in ('"clauses"', '"criteria"', '"variable"', '"confidence"', '"parseable"'):
+        assert long_key not in schema
+    reply = BatchOut.model_validate({"r": [{"i": 0, "c": [
+        {"v": "egfr", "o": "<", "x": 30, "u": "mL/min/1.73m2", "k": "lab", "p": 0.9}]}]})
+    assert reply.clauses[0].criteria[0].variable == "egfr"
 
 
 def test_dropped_number_unparses_the_clause(tmp_path):
@@ -320,3 +330,151 @@ def test_classify_failure(exc, kind):
 
     assert classify_failure(exc) == kind
     assert classify_failure(_instructor_retry_error(cause=exc)) == kind
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "status"),
+    [
+        ("Diabetes Mellitus type 1 or 2", "inclusion", "unparsed"),          # either one qualifies
+        ("Type 1 and/or type 2 diabetes", "inclusion", "unparsed"),
+        ("Type 1 or type 2 diabetes", "exclusion", "parsed"),                 # either one excludes
+        ("Protein C and protein S deficiency", "exclusion", "unparsed"),      # both, or either? unclear
+        ("Type 1 and type 2 diabetes", "inclusion", "parsed"),
+    ],
+)
+def test_split_must_keep_the_clause_logic(tmp_path, text, kind, status):
+    llm = FakeLLM({text: [_crit("type_1_diabetes", "present"), _crit("type_2_diabetes", "present")]})
+    out = asyncio.run(extract_clauses([_item(text, kind)], llm=llm, cache=ExtractCache(tmp_path / "c.json"),
+                                      price=_price(0.0)))
+    assert out[0][0].parse_status == status
+
+
+def test_entries_carry_a_fingerprint_and_mismatches_are_misses(tmp_path):
+    from trialgraph.criteria.extract import extractor_fingerprint
+
+    path = tmp_path / "c.json"
+    llm = FakeLLM({DIABETES: [_crit("type_1_diabetes", "present")]})
+    llm.model = "anthropic/claude-sonnet-4-6"
+    asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    entry = ExtractCache(path).get(clause_key(DIABETES, "exclusion"))
+    assert entry["fp"] == extractor_fingerprint("anthropic/claude-sonnet-4-6")
+    # Same fingerprint: reused. Another model: a miss, extracted again.
+    asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert len(llm.calls) == 1
+    llm.model = "anthropic/claude-other"
+    asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert len(llm.calls) == 2
+
+
+def test_fingerprint_covers_prompt_schema_guards_and_model(monkeypatch):
+    from trialgraph.criteria import extract as X
+
+    base = X.extractor_fingerprint("m")
+    assert X.extractor_fingerprint("m2") != base
+    monkeypatch.setattr(X, "SYSTEM_PROMPT", X.SYSTEM_PROMPT + " ")
+    assert X.extractor_fingerprint("m") != base
+    monkeypatch.undo()
+    monkeypatch.setattr(X, "_GUARD_SOURCES", lambda: "changed guard")
+    assert X.extractor_fingerprint("m") != base
+
+
+def test_entry_without_fingerprint_is_a_miss(tmp_path):
+    path = tmp_path / "c.json"
+    cache = ExtractCache(path)
+    cache.put(clause_key(DIABETES, "exclusion"), {"criteria": [_crit("stale", "present")]})
+    cache.save()
+    llm = FakeLLM({DIABETES: [_crit("type_1_diabetes", "present")]})
+    [[p]] = asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert p.variable == "type_1_diabetes" and len(llm.calls) == 1
+
+
+# --- targeted eGFR component extraction ----------------------------------------------------------------------
+
+from trialgraph.criteria.extract import EgfrBatchOut, extract_egfr_components
+
+
+class FakeEgfrLLM:
+    model = "anthropic/claude-sonnet-4-6"
+
+    def __init__(self, answers):
+        self.answers, self.calls = answers, []
+
+    async def generate_with_cost(self, *, system, user, output):
+        self.calls.append(user)
+        out = []
+        for line in user.splitlines():
+            if line.startswith("["):
+                i = int(line[1:line.index("]")]); text = line.split("| ", 1)[1]
+                if text in self.answers:
+                    span, crit = self.answers[text]
+                    out.append({"i": i, "s": span, "c": crit})
+        return output.model_validate({"r": out}), 0.0
+
+
+def _b(o, x, u="mL/min/1.73m2", p=0.95):
+    return {"o": o, "x": x, "u": u, "p": p}
+
+
+STAGE34 = "Meet the diagnostic criteria for CKD stage 3-4 (15 ≤eGFR<60 ml/(min*1.73m2)) in the 2012 KDIGO guideline."
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "answer", "expected"),
+    [
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 60, "ml/(min*1.73m2)")]),
+         [(">=", 15.0), ("<", 60.0)]),
+        # CT.gov escapes; restated unit with its 1.73 m^2 term
+        (("Diagnosis of CKD with an estimated glomerular filtration rate ≤60 milliliters per minute per 1.73 square meter "
+         "(mL/min/1.73 m\\^2) at Screening"), "inclusion",
+         ("≤60 milliliters per minute per 1.73 square meter (mL/min/1.73 m^2)", [_b("<=", 60, "mL/min/1.73 m^2")]),
+         [("<=", 60.0)]),
+        # a second eGFR value outside the span
+        ("eGFR ≥ 15 mL/min/1.73m2 at screening and eGFR of 20 at baseline", "inclusion",
+         ("eGFR ≥ 15 mL/min/1.73m2", [_b(">=", 15)]), None),
+        # an alternative inside the span: 30 occurs twice but maps to one bound
+        ("CKD stage III-V (eGFR ≥30 and <60 mL/min/1.73 m2 or eGFR <30 mL/min/1.73 m2)", "inclusion",
+         ("eGFR ≥30 and <60 mL/min/1.73 m2 or eGFR <30 mL/min/1.73 m2", [_b(">=", 30), _b("<", 60)]), None),
+        # GFR without "estimated", "eGFR" or an equation
+        ("CKD stages 3 or 4 (GFR:15-59 ml/min/1.73 m2)", "inclusion",
+         ("15-59 ml/min/1.73 m2", [_b(">=", 15, "ml/min/1.73 m2"), _b("<=", 59, "ml/min/1.73 m2")]), None),
+        # negated clause: the model path refuses it too (review P1)
+        ("Subjects must not have an eGFR < 45 mL/min/1.73m2", "inclusion",
+         ("eGFR < 45 mL/min/1.73m2", [_b("<", 45)]), None),
+        # span not verbatim
+        (STAGE34, "inclusion", ("15 <= eGFR < 60", [_b(">=", 15), _b("<", 60)]), None),
+        # a number in the span unused (the bound 60 dropped)
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)")]), None),
+        # value not in the span (computed)
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 59, "ml/(min*1.73m2)")]), None),
+        # unit not written in the span
+        (STAGE34, "inclusion", ("15 ≤eGFR<60", [_b(">=", 15), _b("<", 60)]), None),
+        # inclusion joined by "or" outside the span
+        ("eGFR of 15 to 60 mL/min/1.73m2 or UACR ≥30 mg/g", "inclusion",
+         ("eGFR of 15 to 60 mL/min/1.73m2", [_b(">=", 15), _b("<=", 60)]), None),
+        # range in an exclusion clause
+        ("Stage 4 CKD (eGFR of 15 to 29 mL/min/1.73m2)", "exclusion",
+         ("eGFR of 15 to 29 mL/min/1.73m2", [_b(">=", 15), _b("<=", 29)]), None),
+        # low confidence
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)", 0.7), _b("<", 60, "ml/(min*1.73m2)")]), None),
+    ],
+)
+def test_egfr_component_extraction_guards(tmp_path, text, kind, answer, expected):
+    llm = FakeEgfrLLM({text: answer})
+    [out] = asyncio.run(extract_egfr_components([_item(text, kind)], llm=llm, cache=ExtractCache(tmp_path / "c.json"),
+                                                price=_price(0.0)))
+    got = None if out is None else [(p.operator, p.value) for p in out]
+    assert got == expected
+    if out is not None:
+        assert all(p.variable == "egfr" and p.parser == "selfgraph" and p.unit in answer[0] for p in out)
+
+
+def test_egfr_component_extraction_is_cached_and_budgeted(tmp_path):
+    llm = FakeEgfrLLM({STAGE34: ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 60, "ml/(min*1.73m2)")])})
+    path = tmp_path / "c.json"
+    asyncio.run(extract_egfr_components([_item(STAGE34, "inclusion")], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    asyncio.run(extract_egfr_components([_item(STAGE34, "inclusion")], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert len(llm.calls) == 1
+    with pytest.raises(RuntimeError, match=r"\$0\.01"):
+        asyncio.run(extract_egfr_components([_item("eGFR stage 3 other clause 30 mL/min/1.73m2", "inclusion")], llm=llm,
+                                            cache=ExtractCache(path), price=_price(0.02), budget_usd=0.01))
+    assert EgfrBatchOut.model_json_schema(by_alias=True)

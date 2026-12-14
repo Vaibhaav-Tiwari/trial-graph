@@ -31,6 +31,14 @@ CANONICAL: dict[str, str] = {
     "dbp": "mmHg",
     "ecog": "score",
     "karnofsky": "%",
+    "crcl": "mL/min",
+    "weight": "kg",
+    "ferritin": "ug/L",
+    "tsat": "%",
+    "albumin": "g/L",
+    "phosphorus": "mmol/L",
+    "calcium": "mmol/L",
+    "ipth": "pg/mL",
 }
 
 ULN = "xULN"
@@ -57,6 +65,17 @@ _CONVERSIONS: dict[tuple[str, str], Callable[[float], float]] = {
     ("anc", "/mm3"): lambda v: v / 1000,
     ("uacr", "mg/mmol"): lambda v: v * 8.84,
     ("upcr", "mg/mmol"): lambda v: v * 8.84,
+    ("weight", "lb"): lambda v: v * 0.45359237,          # international avoirdupois pound, exact
+    ("ferritin", "ng/mL"): _identity,
+    ("albumin", "g/dL"): lambda v: v * 10,
+    ("phosphorus", "mg/dL"): lambda v: v * 10 / 30.973762,  # P 30.973762 g/mol
+    ("calcium", "mg/dL"): lambda v: v * 10 / 40.078,        # Ca 40.078 g/mol
+    ("ipth", "ng/L"): _identity,
+    ("ipth", "pmol/L"): lambda v: v * 9.425,                 # PTH(1-84) 9,425 g/mol
+    ("uacr", "g/g"): lambda v: v * 1000,
+    ("upcr", "g/g"): lambda v: v * 1000,
+    ("uacr", "mg/mg"): lambda v: v * 1000,
+    ("upcr", "mg/mg"): lambda v: v * 1000,
     ("potassium", "mEq/L"): _identity,
     ("bicarbonate", "mEq/L"): _identity,
 }
@@ -78,9 +97,37 @@ def to_canonical(variable: str, value: float, unit: str) -> tuple[float, str] | 
 # Spelling -> unit token. Applied to a lowercased, space-free spelling with exponent marks removed.
 _SPELLINGS: dict[str, str] = {
     "ml/min/1.73m2": "mL/min/1.73m2",
+    "ml/minute/1.73m2": "mL/min/1.73m2",
+    "ml/minute1.73m2": "mL/min/1.73m2",
+    "ml/minx1.73m2": "mL/min/1.73m2",
+    "ml/(minx1.73m2)": "mL/min/1.73m2",
+    "mls/min/1.73m2": "mL/min/1.73m2",
+    "ml/permin/1.73m2": "mL/min/1.73m2",
+    "mlperminuteper1.73m2": "mL/min/1.73m2",
+    "millilitersperminuteper1.73squaremeter": "mL/min/1.73m2",
+    "millilitersperminuteper1.73squaremeters": "mL/min/1.73m2",
+    "ml/(min·1.73m2)": "mL/min/1.73m2",
+    "ml/(min∙1.73m2)": "mL/min/1.73m2",
+    "ml/min/1.73m2bsa": "mL/min/1.73m2",
     "ml/minper1.73m2": "mL/min/1.73m2",
     "ml/min": "mL/min",
     "umol/l": "umol/L",
+    "um": "umol/L",
+    "micromol/l": "umol/L",
+    "g/g": "g/g",
+    "kg": "kg",
+    "lb": "lb",
+    "lbs": "lb",
+    "pounds": "lb",
+    "ng/ml": "ng/mL",
+    "ug/l": "ug/L",
+    "mcg/l": "ug/L",
+    "pg/ml": "pg/mL",
+    "ng/l": "ng/L",
+    "pmol/l": "pmol/L",
+    "mg/mg": "mg/mg",
+    "milligram/gram": "mg/g",
+    "milligram/gram(mg/g)": "mg/g",
     "mmol/l": "mmol/L",
     "mmol/mol": "mmol/mol",
     "meq/l": "mEq/L",
@@ -106,6 +153,7 @@ _SPELLINGS: dict[str, str] = {
     "x10^3/mm3": "10^3/uL",
     "kg/m2": "kg/m2",
     "mmhg": "mmHg",
+    "score": "score",
     "year": "years",
     "years": "years",
     "yearsold": "years",
@@ -126,6 +174,7 @@ def _squash(raw: str) -> str:
     s = raw.lower().replace("\\", "").replace("µ", "u").replace("μ", "u").replace("×", "x").replace("*", "x")
     s = s.replace("²", "2").replace("³", "3").replace("⁹", "9")
     s = re.sub(r"\s+", "", s)
+    s = s.replace("1,73", "1.73")
     s = re.sub(r"\(uln\)", "", s)
     s = re.sub(r"normaluln$", "normal", s)
     s = s.replace("m^2", "m2").replace("mx2", "m2").replace("mm^3", "mm3")
