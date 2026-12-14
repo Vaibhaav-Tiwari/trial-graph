@@ -12,7 +12,7 @@
   "glucose": {"label": "Fasting plasma glucose", "category": "lab", "unit": "mmol/L", "synonyms": ["FPG", "fasting glucose", "glucose"]},
   "hemoglobin": {"label": "Hemoglobin", "category": "lab", "unit": "g/L", "synonyms": ["Hb", "Hgb", "haemoglobin"]},
   "hba1c": {"label": "Glycated hemoglobin (HbA1c)", "category": "lab", "unit": "mmol/mol", "synonyms": ["HbA1c", "A1c", "HgbA1c", "hemoglobin A1c", "haemoglobin A1c", "glycated hemoglobin", "glycosylated hemoglobin", "glucosylated hemoglobin"]},
-  "platelets": {"label": "Platelet count", "category": "lab", "unit": "10^9/L", "synonyms": ["platelets", "PLT"]},
+  "platelets": {"label": "Platelet count", "category": "lab", "unit": "10^9/L", "synonyms": ["platelets", "PLT", "platelet count"]},
   "anc": {"label": "Absolute neutrophil count", "category": "lab", "unit": "10^9/L", "synonyms": ["ANC", "neutrophil count"]},
   "uacr": {"label": "Urine albumin-to-creatinine ratio", "category": "lab", "unit": "mg/g", "synonyms": ["UACR", "urine albumin to creatinine ratio", "urinary albumin-to-creatinine ratio", "urinary albumin to creatinine ratio", "albumin:creatinine ratio", "albumin-to-creatinine ratio", "U-ACR", "urine albumin-creatinine ratio", "urine albumin/creatinine ratio", "urinary albumin:creatinine ratio", "urinary albumin-creatinine ratio", "albumin to creatinine ratio", "urine albumin-to-creatinine ratio (UACR)"]},
   "upcr": {"label": "Urine protein-to-creatinine ratio", "category": "lab", "unit": "mg/g", "synonyms": ["UPCR", "urine protein to creatinine ratio", "urine protein/creatinine ratio", "protein-to-creatinine ratio", "urine protein-creatinine ratio", "urinary protein-creatinine ratio", "urine protein/creatinine ratio (PCR)", "spot urine protein-creatinine ratio", "urinary protein to creatinine ratio", "protein-creatinine ratio"]},
@@ -24,5 +24,12 @@
   "breastfeeding": {"label": "Breastfeeding", "category": "other", "unit": null, "synonyms": ["lactation", "lactating", "breast-feeding", "nursing"]},
   "pregnancy_test": {"label": "Pregnancy test", "category": "procedure", "unit": null, "synonyms": ["serum pregnancy test", "urine pregnancy test"]},
   "contraception": {"label": "Contraception", "category": "other", "unit": null, "synonyms": ["birth control", "contraceptive", "contraceptives", "effective contraception"]},
-  "crcl": {"label": "Creatinine clearance", "category": "lab", "unit": "mL/min", "synonyms": ["CrCl", "creatinine clearance", "calculated creatinine clearance", "estimated creatinine clearance"]}
+  "crcl": {"label": "Creatinine clearance", "category": "lab", "unit": "mL/min", "synonyms": ["CrCl", "creatinine clearance", "calculated creatinine clearance", "estimated creatinine clearance"]},
+  "weight": {"label": "Body weight", "category": "demographic", "unit": "kg", "synonyms": ["body weight", "weight", "dry weight"]},
+  "ferritin": {"label": "Serum ferritin", "category": "lab", "unit": "ug/L", "synonyms": ["ferritin", "serum ferritin"]},
+  "tsat": {"label": "Transferrin saturation", "category": "lab", "unit": "%", "synonyms": ["TSAT", "transferrin saturation", "TSAT (transferrin saturation)"]},
+  "albumin": {"label": "Serum albumin", "category": "lab", "unit": "g/L", "synonyms": ["serum albumin", "albumin level", "serum albumin level"]},
+  "phosphorus": {"label": "Serum phosphorus", "category": "lab", "unit": "mmol/L", "synonyms": ["phosphorus", "serum phosphorus", "serum phosphate", "phosphate", "serum P"]},
+  "calcium": {"label": "Serum calcium", "category": "lab", "unit": "mmol/L", "synonyms": ["calcium", "serum calcium", "total calcium", "serum total calcium"]},
+  "ipth": {"label": "Intact parathyroid hormone", "category": "lab", "unit": "pg/mL", "synonyms": ["iPTH", "intact PTH", "intact parathyroid hormone", "parathyroid hormone", "PTH", "serum iPTH", "plasma iPTH", "plasma intact PTH"]}
 }

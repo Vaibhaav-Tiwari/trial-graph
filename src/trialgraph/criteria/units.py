@@ -32,6 +32,13 @@ CANONICAL: dict[str, str] = {
     "ecog": "score",
     "karnofsky": "%",
     "crcl": "mL/min",
+    "weight": "kg",
+    "ferritin": "ug/L",
+    "tsat": "%",
+    "albumin": "g/L",
+    "phosphorus": "mmol/L",
+    "calcium": "mmol/L",
+    "ipth": "pg/mL",
 }
 
 ULN = "xULN"
@@ -58,6 +65,13 @@ _CONVERSIONS: dict[tuple[str, str], Callable[[float], float]] = {
     ("anc", "/mm3"): lambda v: v / 1000,
     ("uacr", "mg/mmol"): lambda v: v * 8.84,
     ("upcr", "mg/mmol"): lambda v: v * 8.84,
+    ("weight", "lb"): lambda v: v * 0.45359237,          # international avoirdupois pound, exact
+    ("ferritin", "ng/mL"): _identity,
+    ("albumin", "g/dL"): lambda v: v * 10,
+    ("phosphorus", "mg/dL"): lambda v: v * 10 / 30.973762,  # P 30.973762 g/mol
+    ("calcium", "mg/dL"): lambda v: v * 10 / 40.078,        # Ca 40.078 g/mol
+    ("ipth", "ng/L"): _identity,
+    ("ipth", "pmol/L"): lambda v: v * 9.425,                 # PTH(1-84) 9,425 g/mol
     ("uacr", "g/g"): lambda v: v * 1000,
     ("upcr", "g/g"): lambda v: v * 1000,
     ("uacr", "mg/mg"): lambda v: v * 1000,
@@ -93,6 +107,16 @@ _SPELLINGS: dict[str, str] = {
     "um": "umol/L",
     "micromol/l": "umol/L",
     "g/g": "g/g",
+    "kg": "kg",
+    "lb": "lb",
+    "lbs": "lb",
+    "pounds": "lb",
+    "ng/ml": "ng/mL",
+    "ug/l": "ug/L",
+    "mcg/l": "ug/L",
+    "pg/ml": "pg/mL",
+    "ng/l": "ng/L",
+    "pmol/l": "pmol/L",
     "mg/mg": "mg/mg",
     "milligram/gram": "mg/g",
     "milligram/gram(mg/g)": "mg/g",

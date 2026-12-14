@@ -74,3 +74,36 @@ def test_no_defined_conversion_is_none(variable, unit):
 )
 def test_normalize_unit_spellings(raw, unit):
     assert normalize_unit(raw) == unit
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "unit", "expected", "canonical"),
+    [
+        ("weight", 110, "lb", 49.8951607, "kg"),             # 0.45359237 kg/lb, exact by definition
+        ("weight", 50, "kg", 50, "kg"),
+        ("ferritin", 100, "ng/mL", 100, "ug/L"),
+        ("ferritin", 100, "ug/L", 100, "ug/L"),
+        ("tsat", 20, "%", 20, "%"),
+        ("albumin", 3.5, "g/dL", 35, "g/L"),
+        ("phosphorus", 5.5, "mg/dL", 55 / 30.973762, "mmol/L"),   # P 30.973762 g/mol
+        ("calcium", 10, "mg/dL", 100 / 40.078, "mmol/L"),          # Ca 40.078 g/mol
+        ("ipth", 50, "pmol/L", 471.25, "pg/mL"),                   # PTH(1-84) 9425 g/mol
+        ("ipth", 300, "ng/L", 300, "pg/mL"),
+    ],
+)
+def test_lab_conversions_added_for_ckd_are_exact(variable, value, unit, expected, canonical):
+    got = to_canonical(variable, value, unit)
+    assert got is not None and got[1] == canonical == CANONICAL[variable]
+    assert got[0] == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize(("raw", "unit"), [("lbs", "lb"), ("pounds", "lb"), ("ng/ml", "ng/mL"), ("µg/L", "ug/L"),
+                                           ("mcg/L", "ug/L"), ("pg/ml", "pg/mL"), ("pmol/l", "pmol/L"),
+                                           ("ng/L", "ng/L"), ("kg", "kg")])
+def test_new_unit_spellings(raw, unit):
+    assert normalize_unit(raw) == unit
+
+
+def test_calcium_and_tsat_refuse_other_units():
+    assert to_canonical("tsat", 20, "mg/dL") is None
+    assert to_canonical("calcium", 2.5, "mEq/L") is None   # mEq/L is not mmol/L for a divalent ion
