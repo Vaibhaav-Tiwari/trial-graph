@@ -48,8 +48,9 @@ def load_qa() -> dict:
 
 
 def get(d, path: str):
+    """Follow a dotted path; a final '#len' segment gives the length of the list it reaches."""
     for part in path.split("."):
-        d = d[part]
+        d = len(d) if part == "#len" else d[part]
     return d
 
 

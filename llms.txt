@@ -1,6 +1,6 @@
 # TrialGraph
 
-> Clinical trial protocol QA from a knowledge graph (SelfGraph on HydraDB), benchmarked on Parexel/clinical-trials-qa tier_a (347 questions, 13 trials) against token-matched vector RAG and a full-corpus ceiling with the same LLM, prompt and grader. Every published number can be checked offline with `make verify`.
+> Clinical trial protocol QA from a knowledge graph (SelfGraph on HydraDB), benchmarked on Parexel/clinical-trials-qa tier_a (347 questions, 13 trials) against a text-to-SQL agent (highest on this SQL-generated benchmark), LightRAG, token-matched vector RAG and a full-corpus ceiling with the same LLM, prompt and grader. A later, disclosed rerun with aggregate Cypher templates (trialgraph_v2) is reported separately, with a held-out test half. Every published number can be checked offline with `make verify`.
 
 ## Start here
 
@@ -11,6 +11,7 @@
 ## Evidence
 
 - [reports/eval_results.json](reports/eval_results.json): every question, system, reply, verdict and the summary
+- [reports/eval_v2_results.json](reports/eval_v2_results.json) and [reports/eval_v2_compare.json](reports/eval_v2_compare.json): the trialgraph_v2 rerun and its dev/test comparison with published TrialGraph and the SQL agent
 - [reports/eval_summary.md](reports/eval_summary.md): tables, failure analysis, fairness and limits
 - [docs/x_article.md](docs/x_article.md): the write-up, generated from eval_results.json
 

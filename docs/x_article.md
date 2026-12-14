@@ -15,6 +15,12 @@ context 82.1%, LightRAG 62.5%, and token-matched hybrid RAG 16.4%. Every answer 
 benchmark was produced by a SQL query over AACT-style tables, so a SQL agent is the natural fit for it.
 TrialGraph's case rests on what the benchmark does not measure, covered at the end.
 
+After the published run we made one disclosed change and reran TrialGraph as a separate system,
+`trialgraph_v2`: aggregate questions (counts, rankings, shares) now go to fixed Cypher templates. The
+templates were written on a dev half of the questions only. On the held-out test half, `trialgraph_v2`
+scored 96.0% (166 of 173) against the SQL agent's 93.1%
+on the same questions. The published rows above stay as they were.
+
 ## Setup
 
 Every system reads the same 13 frozen CT.gov records. The vector baselines, Reference C and
@@ -75,6 +81,35 @@ records it scored 62.5%, with 35 abstentions, and 34.9% of its answers cite
 verbatim protocol text: its entity and relation descriptions are LLM-written, so citing them fails the
 verbatim check. TrialGraph's schema comes from CT.gov's structured fields. On this benchmark, a graph
 with a fixed schema scored higher than a generic LLM-extracted one.
+
+## A later rerun: aggregate templates (`trialgraph_v2`)
+
+This is a separate row, not a replacement for the published TrialGraph result. It ran later on its own
+graph namespace, `trialgraph_eval_v2`, with the same model, answer prompt and grader.
+
+What changed: a router sends aggregate questions (counts, rankings, shares, distributions, date ranges) to
+fixed, read-only Cypher templates. The templates compute the number from graph rows, and the LLM only
+phrases it. Every other question takes the normal TrialGraph path. The templates were developed on the dev
+half of tier_a only (a seeded split, `reports/split/dev.json`); the test half was not used to write them.
+
+| Half | `trialgraph_v2` | Published TrialGraph | SQL agent |
+|---|---:|---:|---:|
+| Test (held out, 173 questions) | **96.0%** (166) | 89.0% (154) | 93.1% (161) |
+| Dev (174 questions, used to write the templates) | 96.6% (168) | 90.2% (157) | 92.5% (161) |
+| All 347 (includes dev) | 96.3% (334) | 89.6% (311) | 92.8% (322) |
+
+The test half is the number to read. The all-questions figure includes the dev half the templates were
+written on, so it flatters `trialgraph_v2`.
+
+Against the published TrialGraph run, 24 questions went from wrong to right and
+1 from right to wrong (13 and 1 on the test half).
+163 questions took a template. Those answers cite computed template rows, not protocol text, so
+none of them has a protocol citation we can check. Citation grounding applies only to the other path:
+181 of 182 answers there (99.5%) cite verbatim
+protocol lines. The rerun cost $2.43 ($0.00699 per question); p50 latency was 8016 ms
+and p95 45337 ms.
+
+The LLM replay cache does not cover this rerun: `make eval-replay` replays the four original systems only.
 
 ## One question, side by side
 
