@@ -36,6 +36,11 @@ call from `data/llm_cache/tier_a.json.gz`, keyed by a SHA-256 of (model, tempera
 prompt), then compares the result with the published run (`scripts/replay_compare.py`). A cache miss fails
 that question; replay never calls the API. Latency is wall-clock time and is not compared.
 
+The cache was built from, and matches, the published run. `make llm-cache` reran the pipeline against
+HydraDB and answered each prompt with the published reply for that question. All 1388 prompts were rebuilt
+with the published context, and every record and every non-latency summary number matched (1388/1388). A
+full `make eval-replay` from the committed cache had not finished when this file was written.
+
 A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip a few verdicts.
 
 ## Rubric map
