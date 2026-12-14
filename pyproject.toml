@@ -20,7 +20,7 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "matplotlib>=3.8",
-    "fastembed>=0.4",
+    "fastembed==0.9.1",  # pinned: the published run used 0.9.1 (meta.embedding_model.library); 0.10.0 changes embeddings
     "tiktoken>=0.7",
     "lightrag-hku==1.5.8",  # Baseline D; pinned because its SDK changes between releases
 ]

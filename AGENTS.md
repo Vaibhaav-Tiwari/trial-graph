@@ -47,7 +47,11 @@ cache misses: [`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md)
 `a24e6e7`, the same code as main's `c8fff15`, also matched all 1388 records with 0 cache misses:
 [`reports/eval_replay_a24e6e7.md`](reports/eval_replay_a24e6e7.md). On main, `make eval-replay-smoke` replays the
 first 20 questions per system with Baseline B held at the published token target; from a fresh clone it matched
-80/80 records with 0 cache misses. These replays ran before PR #16 merged; none has run on main since.
+80/80 records with 0 cache misses. Those replays ran before PR #16 merged. After it, a fresh `make setup` installed
+fastembed 0.10.0 and the replay missed the cache on 24 dense and hybrid questions. `make setup` now installs the
+exact versions in `requirements.lock` (fastembed 0.9.1). From a fresh clone at `0feac02`, the smoke replay matched
+80/80 and the full replay 1388/1388, both with 0 cache misses:
+[`reports/eval_replay_0feac02.md`](reports/eval_replay_0feac02.md).
 
 A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip a few verdicts.
 

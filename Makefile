@@ -8,11 +8,18 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache fetch-data
+.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache fetch-data
 
+# Installs the exact versions in requirements.lock, so a fresh clone gets the environment the published run
+# replays with (an embedding-library upgrade changes dense/hybrid retrieval and misses the LLM cache).
 setup:
 	uv venv -p 3.11 .venv
-	uv pip install -p .venv -e ".[dev]"
+	uv pip sync -p .venv requirements.lock
+	uv pip install -p .venv --no-deps -e .
+
+# Regenerate requirements.lock after changing dependencies in pyproject.toml.
+lock:
+	uv pip compile pyproject.toml --extra dev --universal --python-version 3.11 -o requirements.lock
 
 # Starts HydraDB once. If the container already runs (started from another
 # worktree), this only waits for readiness and never starts a second node.
