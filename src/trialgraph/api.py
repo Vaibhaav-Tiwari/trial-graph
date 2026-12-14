@@ -399,6 +399,7 @@ def create_app(
     hybrid: HybridBaseline | None = None,
     guard: RequestGuard | None = None,
     answer_stream_fn: Any | None = None,
+    draft_check_fn: Any | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -720,6 +721,9 @@ def create_app(
         return FileResponse(path)
 
     app.include_router(benchmark_router(EvalResults(settings.reports_dir / "eval_results.json")))
+    from trialgraph.draft_api import make_router as draft_router
+
+    app.include_router(draft_router(draft_check_fn))
 
     if WEB_DIR.is_dir():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

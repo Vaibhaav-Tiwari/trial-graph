@@ -722,9 +722,141 @@ make eval</code></pre>
   }
 }
 
+/* ---------- Protocol check ---------- */
+
+const VARIABLE_LABELS = { egfr: "eGFR", age: "Age", potassium: "Serum potassium", uacr: "UACR", hba1c: "HbA1c",
+  creatinine: "Serum creatinine", sbp: "Systolic blood pressure", bmi: "BMI", alt: "ALT", ast: "AST" };
+const OP_WORDS = { "<": "below", "<=": "at most", ">": "above", ">=": "at least", "==": "equal to", "!=": "not",
+  present: "present", absent: "absent" };
+const varLabel = (v) => VARIABLE_LABELS[v] || (v || "").replace(/_/g, " ");
+const thresholdOf = (key) => { const p = key.split("|"); return { op: p[2], value: parseFloat(p[3]), unit: p[4] || "" }; };
+const fmtNum = (x) => (Number.isInteger(x) ? String(x) : String(+x.toFixed(2)));
+const pctWhole = (x) => `${Math.round(x * 100)}%`;
+let checkRows = []; // distribution and share rows, by index, for the drawer
+
+function membersDrawer(title, row, note) {
+  openDrawer(title, `<div class="kv">${esc(note)}</div>
+    <p class="small muted">${row.members.length} trial${row.members.length === 1 ? "" : "s"}. Each opens its ClinicalTrials.gov record.</p>
+    <ul class="member-list">${row.members.map((m) => `<li><a href="https://clinicaltrials.gov/study/${encodeURIComponent(m)}" target="_blank" rel="noopener">${esc(m)}</a></li>`).join("")}</ul>`);
+}
+
+function distributionStrip(c, idx) {
+  const rows = c.distribution;
+  const pts = rows.map((r, i) => ({ ...thresholdOf(r.key), n: Number(r.value), i }));
+  const draft = Number(c.draft.value);
+  // Rank scale: thresholds evenly spaced in order (close values such as 59 and 60 stay readable); the draft
+  // takes its own slot, or shares the slot of the threshold it equals.
+  const slots = [...new Set(pts.map((p) => p.value).concat([draft]))].sort((a, b) => a - b);
+  const W = 560, H = 74, padX = 28, y = 30;
+  const x = (v) => (slots.length === 1 ? W / 2 : padX + (slots.indexOf(v) / (slots.length - 1)) * (W - 2 * padX));
+  const maxN = Math.max(...pts.map((p) => p.n), 1);
+  const circles = pts.map((p) => {
+    const r = 4 + 10 * Math.sqrt(p.n / maxN);
+    const k = checkRows.push({ row: rows[p.i], title: `${varLabel(c.draft.variable)} ${OP_WORDS[p.op] || p.op} ${fmtNum(p.value)} ${p.unit}`,
+      note: `Precedent trials whose ${c.draft.kind} criterion sets this threshold.` }) - 1;
+    return `<g class="dist-point" role="button" tabindex="0" data-row="${k}" aria-label="${esc(fmtNum(p.value))} ${esc(p.unit)}: ${p.n} trials">
+        <title>${esc(fmtNum(p.value))} ${esc(p.unit)}: ${p.n} trial${p.n === 1 ? "" : "s"}</title>
+        <circle cx="${x(p.value)}" cy="${y}" r="${r}"/>
+        <text x="${x(p.value)}" y="${y + 30}" text-anchor="middle">${esc(fmtNum(p.value))}</text>
+        <text class="n" x="${x(p.value)}" y="${y - r - 4}" text-anchor="middle">${p.n}</text></g>`;
+  }).join("");
+  const dx = x(draft);
+  return `<svg class="dist-strip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group"
+      aria-label="Precedent thresholds for ${esc(varLabel(c.draft.variable))}, with the draft at ${esc(fmtNum(draft))}">
+    <line class="axis" x1="${padX}" x2="${W - padX}" y1="${y}" y2="${y}"/>
+    ${circles}
+    <line class="draft-mark" x1="${dx}" x2="${dx}" y1="${y - 22}" y2="${y + 16}"/>
+    <text class="draft-label" x="${dx}" y="${y + 40}" text-anchor="middle">draft ${esc(fmtNum(draft))}</text>
+  </svg>`;
+}
+
+function criterionHtml(c) {
+  const d = c.draft;
+  const reading = `${varLabel(d.variable)} ${OP_WORDS[d.operator] || d.operator}${d.value != null ? ` ${esc(fmtNum(Number(d.value)))}` : ""}${d.unit ? ` ${esc(d.unit)}` : ""}`;
+  let share = "";
+  if (c.share) {
+    const k = checkRows.push({ row: c.share, title: `${varLabel(d.variable)}, ${d.kind}`,
+      note: `Precedent trials with an ${d.kind} criterion on ${varLabel(d.variable)}.` }) - 1;
+    share = `<p class="share">Used by <button type="button" class="link-button share-link" data-row="${k}">${c.share.value} of ${c.of_trials} precedent trials</button>
+      (${pctWhole(Number(c.share.value) / Math.max(1, c.of_trials))}) as an ${esc(d.kind)} criterion.</p>`;
+  }
+  const pos = c.position
+    ? `<p class="position"><strong>Stricter than ${pctWhole(c.position.stricter_than)}</strong> and looser than
+        ${pctWhole(c.position.looser_than)} of the ${c.position.comparable} comparable trials; the rest use the same threshold.</p>`
+    : "";
+  const note = c.note === "no comparable unit" ? "Precedents state this variable in other units, so no position is given."
+    : c.note === "no precedents" ? "No precedent trial uses this variable."
+    : c.note === "no precedent thresholds" ? "Precedents use this variable without a threshold to compare."
+    : c.note ? c.note : "";
+  return `<article class="check-row">
+      <div class="check-head">
+        <span class="kind kind-${esc(d.kind)}">${esc(d.kind === "inclusion" ? "Inclusion" : "Exclusion")}</span>
+        <h2>${reading}</h2>
+      </div>
+      <blockquote class="clause small-clause">${esc(d.evidence.quote)}</blockquote>
+      ${share}
+      ${c.distribution.length ? distributionStrip(c) : ""}
+      ${pos}
+      ${note ? `<p class="muted small">${esc(note)}</p>` : ""}
+    </article>`;
+}
+
+async function runCheck(text) {
+  const out = $("#check-results"), src = $("#check-source");
+  out.innerHTML = `<p class="loading" role="status"><span class="elapsed">0.0 s</span><span class="step">Comparing each criterion with the precedent trials</span></p>`;
+  const t0 = performance.now(), el = out.querySelector(".elapsed");
+  const timer = setInterval(() => { el.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`; }, 100);
+  try {
+    const r = await api("/draft-check", { method: "POST", body: {
+      indication: $("#check-indication").value, text, before: $("#check-before").value || null } });
+    clearInterval(timer);
+    checkRows = [];
+    src.hidden = r.source !== "stub";
+    src.textContent = r.source === "stub"
+      ? "Sample response: the live check over the indication graph is not connected yet. Trial ids and counts below are illustrative." : "";
+    const vars = [...new Set(r.criteria.map((c) => c.draft.variable))];
+    const usage = r.criteria.filter((c, i) => c.share && r.criteria.findIndex((x) => x.draft.variable === c.draft.variable) === i)
+      .map((c) => `${varLabel(c.draft.variable)} stated in ${c.share.value} of ${c.of_trials}`).join("; ");
+    out.innerHTML = `
+      <p class="coverage-line">${r.coverage.total} precedent trials in scope${r.before ? ` (first posted before ${esc(r.before)})` : ""}.
+        ${usage ? `${esc(usage)}.` : ""} Amendment history: full for ${r.coverage.full_history}, snapshots for ${r.coverage.snapshots_since},
+        current record only for ${r.coverage.current_only}.</p>
+      <p class="muted small">${r.criteria.length} parsed criteria from ${vars.length} variable${vars.length === 1 ? "" : "s"};
+        ${r.unparsed.length} clause${r.unparsed.length === 1 ? "" : "s"} not parsed. Checked in ${ms(r.elapsed_ms)}.</p>
+      ${r.criteria.map(criterionHtml).join("")}
+      ${r.unparsed.length ? `<section class="unparsed" aria-labelledby="unparsed-title">
+        <h2 id="unparsed-title">Not parsed</h2>
+        <p class="muted small">No rule or extractor read a variable, operator and value from these clauses, so they are not compared. They are listed, not guessed.</p>
+        <ul>${r.unparsed.map((u) => `<li class="clause small-clause">${esc(u)}</li>`).join("")}</ul></section>` : ""}`;
+    out.querySelectorAll("[data-row]").forEach((n) => {
+      const open = () => { const x = checkRows[Number(n.dataset.row)]; membersDrawer(x.title, x.row, x.note); };
+      n.addEventListener("click", open);
+      n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    });
+  } catch (err) {
+    clearInterval(timer);
+    out.innerHTML = errorHtml(err, "The draft was not checked.");
+  }
+}
+
+$("#check-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("#check-text").value.trim();
+  if (t) runCheck(t);
+});
+$("#check-preset").addEventListener("click", async () => {
+  try {
+    const p = await api("/draft-check/preset");
+    $("#check-text").value = p.text;
+    runCheck(p.text);
+  } catch (err) {
+    $("#check-results").innerHTML = errorHtml(err, "The preset could not be loaded.");
+  }
+});
+
 /* ---------- router ---------- */
 
-const VIEWS = ["overview", "compare", "ask", "amendments", "benchmark"];
+const VIEWS = ["overview", "compare", "ask", "amendments", "check", "benchmark"];
 const loaded = {};
 
 function route() {
@@ -734,7 +866,7 @@ function route() {
   document.querySelectorAll(".site-nav a").forEach((a) => {
     if (a.dataset.route === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  const titles = { overview: "TrialGraph", compare: "Compare", ask: "Ask the graph", amendments: "Protocol amendments", benchmark: "Benchmark" };
+  const titles = { overview: "TrialGraph", compare: "Compare", ask: "Ask the graph", amendments: "Protocol amendments", check: "Protocol check", benchmark: "Benchmark" };
   document.title = name === "overview" ? "TrialGraph: protocol questions answered from a graph, with citations" : `${titles[name]}: TrialGraph`;
   if (name === "overview" && !loaded.overview) { loaded.overview = true; loadOverview(); }
   if (name === "amendments" && !loaded.amend) { loaded.amend = true; loadTrials().catch((err) => { $("#redline").hidden = false; $("#redline").innerHTML = errorHtml(err, "The trial list could not be read."); }); }
