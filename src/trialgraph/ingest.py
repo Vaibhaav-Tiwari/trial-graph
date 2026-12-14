@@ -403,23 +403,90 @@ async def _clear_trial(graph, nct_id: str) -> int:
     return len(doomed)
 
 
+_CURRENT = "MATCH ()-[r:RELATES {sid: $sid}]->() WHERE NOT r.ns <> $ns AND r.is_current = true RETURN count(*) AS c"
+
+
+async def stale_relations(graph, doc: TrialDocument) -> list[str]:
+    """Ids of the relations a document states that are not current in the graph (retired or never written)."""
+    from selfgraph.ids import relation_id
+
+    ids = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"]) for r in doc.facts["relations"]})
+    sem = asyncio.Semaphore(8)
+
+    async def current(rid: str) -> bool:
+        async with sem:
+            return (await graph.run_cypher(_CURRENT, {"sid": rid, "ns": graph.namespace})).rows[0]["c"] > 0
+
+    found = await asyncio.gather(*(current(rid) for rid in ids))
+    return [rid for rid, ok in zip(ids, found) if not ok]
+
+
+# Upstream SelfGraph after 0.3.0 derives entity ids differently (it keeps "~" and ">" and maps the micro sign to Greek
+# mu), so two builds writing one namespace create duplicate entities. Each ingested trial records this fingerprint of
+# the installed build's ids, and a write with a different fingerprint is refused.
+_ID_PROBES = ("Curcumin (NFE2L2 A>G)", "Fimsartan 60mg ~ 120mg", "Capsules 60\u00b5g", "Stage 3\u20134 CKD",
+              "\u00bd-dose \u00c5ngstr\u00f6m")
+
+
+def selfgraph_id_fingerprint() -> str:
+    """A short hash of the ids the installed SelfGraph derives for names whose spelling builds disagree on."""
+    from selfgraph.ids import canonical_entity_id, entity_id
+
+    ids = [[entity_id("Intervention", n), canonical_entity_id(f"intervention:{n}")] for n in _ID_PROBES]
+    return hashlib.sha1(json.dumps(ids, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def check_id_fingerprint(recorded: str | None, current: str) -> None:
+    """Refuse a write whose id fingerprint differs from the one the namespace recorded (none recorded: allowed)."""
+    import os
+
+    if recorded and recorded != current and os.environ.get("TRIALGRAPH_ALLOW_ID_CHANGE") != "1":
+        raise RuntimeError(
+            f"this SelfGraph derives entity ids differently from the build that wrote the namespace (fingerprint "
+            f"{current}, namespace {recorded}), so writing would create duplicate entities. Use the recorded build, "
+            "or set TRIALGRAPH_ALLOW_ID_CHANGE=1 for a deliberate migration. See AGENTS.md, Known issues."
+        )
+
+
+_recorded_ids: dict[str, str | None] = {}
+
+
+async def require_namespace_ids(graph) -> str:
+    """Check the installed build against the namespace's recorded id fingerprint, once per namespace per process."""
+    current = selfgraph_id_fingerprint()
+    if graph.namespace not in _recorded_ids:
+        page = await graph.entities.list(type="Trial", limit=200)
+        _recorded_ids[graph.namespace] = next(
+            (e.properties["selfgraph_ids"] for e in page.items if e.properties.get("selfgraph_ids")), None)
+    check_id_fingerprint(_recorded_ids[graph.namespace], current)
+    return current
+
+
 async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None) -> dict[str, Any]:
-    """Write one trial's document sequence unless the stored copy already matches it.
+    """Write one trial's document sequence unless the stored copy already matches it and is complete.
 
     Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
-    key changed is cleared and written again from its first version.
+    key changed is cleared and written again from its first version. A matching key is not enough: a write by an
+    incompatible SelfGraph build can leave relations of the current document retired, and rewriting the same text
+    does not bring them back. So those relations are deleted and the trial is written again.
     """
+    ids = await require_namespace_ids(graph)
     trial_id = f"trial:{docs[0].nct_id.lower()}"
     key = ingest_key(docs)
     stored = await graph.entities.get(trial_id)
+    stale: list[str] = []
     if stored is not None and stored.properties.get("ingest_key") == key:
-        return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
-                "relations_retired": 0, "warnings": []}
+        stale = await stale_relations(graph, docs[-1])
+        if not stale:
+            return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
+                    "relations_retired": 0, "warnings": []}
+        await graph.relations.delete_many(stale)  # includes edges of shared entities, which _clear_trial keeps
     if stored is not None:
         await _clear_trial(graph, docs[0].nct_id)
     totals = await ingest_documents(graph, docs, batch=batch or WRITE_BATCH)
-    await graph.entities.update(trial_id, properties={"ingest_key": key})
-    return {"skipped": False, **totals}
+    await graph.entities.update(trial_id, properties={"ingest_key": key, "selfgraph_ids": ids})
+    _recorded_ids[graph.namespace] = ids
+    return {"skipped": False, "repaired_relations": len(stale), **totals}
 
 
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
