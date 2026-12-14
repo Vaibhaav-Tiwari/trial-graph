@@ -55,15 +55,39 @@ The limits are per process. The image runs one uvicorn worker, so they are also 
    ```
 
    It writes the 13 tier_a trials with their amendment history (about 3 to 5 minutes).
-2. **Indication graph** (`trialgraph_ckd`):
-   - **Planned:** `make fetch-data` downloads Worker C's release asset (a snapshot of the indication node's
-     store) and unpacks it into `$DEPLOY_DATA_DIR/ind/s3` before `ind-hydradb` starts. This avoids rebuilding
-     the indication graph on the server. **Status:** the target and the asset are not on `main` yet; this
-     section will name the asset and its checksum when they land.
-   - **Today's fallback:** run `python -m trialgraph.ingest --indication ckd` against the deploy node from the
-     app image (the same entry point as `make ingest-indication`). It fetches the CT.gov records and runs the
-     criteria normaliser, so it takes much longer and needs network access; a full CKD ingest took over an hour
-     on a laptop.
+2. **Indication graph** (`trialgraph_ckd`), in two steps. Step a downloads and checks the inputs; step b builds
+   the graph from them. Fetching comes before ingesting; it does not replace it.
+
+   a. On the host, in a checkout of this repository:
+
+      ```bash
+      make fetch-data DATA_VERSION=<v>
+      ```
+
+      This downloads `trialgraph-data-<v>.tar.gz` and `SHA256SUMS` from the GitHub release tagged `data-<v>`
+      (`https://github.com/Vaibhaav-Tiwari/trial-graph/releases/download/data-<v>/trialgraph-data-<v>.tar.gz`).
+      It checks the tarball against `SHA256SUMS` and every file against the `MANIFEST.json` inside, then unpacks
+      into `data/`. It writes nothing if any check fails and never overwrites a differing file.
+
+      The tarball holds the inputs, not a graph: the frozen CKD corpus (`data/cache/indications/ckd/<date>/`), the
+      CT.gov version histories (`data/ctgov/history/<NCT>/`), the criteria file and the extraction cache
+      (`data/cache/criteria/`). `RELEASE_NOTES.md` on the release gives the CT.gov attribution, processing
+      dates, counts and the checksum.
+
+   b. Build the graph on the deploy indication node from those inputs, with no CT.gov calls and no LLM spend:
+
+      ```bash
+      docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed-ind run --rm seed-ind
+      ```
+
+      The `seed-ind` job mounts the host's `data/cache` and `data/ctgov/history` (or `$DATA_INPUTS_DIR`) into
+      the app image and runs `python -m trialgraph.ingest --indication ckd`, the same entry point as
+      `make ingest-indication IND=ckd`.
+
+   **Status:** `make fetch-data` is in PR #42 (Worker C, not merged). The data release and its version `<v>`
+   (date-based, e.g. `2026-12-14.1`) are published after the full CKD ingest is verified. Until then, build the
+   inputs locally with `make ingest-indication IND=ckd`. That fetches from CT.gov and runs the criteria
+   normaliser, so it is slower and needs network access and an LLM key.
 3. **Backups:** the graphs live in `$DEPLOY_DATA_DIR/{bench,ind}/s3`. Stop the stack and copy those
    directories, or snapshot the disk or volume. The benchmark graph can always be rebuilt from git; the
    indication graph is the one worth backing up.
@@ -78,7 +102,7 @@ need about 6 GB in steady state and more during an ingest, so 8 GB is the minimu
 | Shape | one VM runs `docker-compose.deploy.yml` as is | app + 2 HydraDB + 2 RustFS Machines, each with a volume for its store | web service (app) + 4 private services, each with a persistent disk |
 | Cost (verify before ordering) | 4 vCPU / 8 GB / 160 GB disk: about €14–16.50/month after Hetzner's 2026 increases ([bitdoze](https://www.bitdoze.com/hetzner-cloud-cost-optimized-plans/), [whtop](https://www.whtop.com/plans/hetzner.com/128287)) | RAM at $6/GB/month ([Fly.io 2026 pricing update](https://fly.io/pricing-update/)), so about 8 GB across machines is roughly $48+/month before CPU; volumes $0.15/GB/month ([Fly.io pricing](https://fly.io/docs/about/pricing/)) | disks $0.25/GB/month; an 8 GB private service is listed at about $175/month ([Render pricing](https://render.com/pricing)), and the nodes need two of them |
 | HydraDB persistence | local disk under `$DEPLOY_DATA_DIR`; snapshot the VM disk | one volume per RustFS Machine; a volume lives on one host, so snapshot it | one persistent disk per RustFS service; a service with a disk cannot scale out |
-| Getting indication data there | `scp`/`rsync` the store, or `make fetch-data` on the VM | `fly ssh sftp` into the volume, or run the fetch inside the Machine | upload through a one-off job with the disk mounted |
+| Getting indication data there | `make fetch-data` on the VM, then the `seed-ind` job | run fetch and `seed-ind` as one-off Machines with a volume for `data/` | a one-off job with a disk for `data/`, then the ingest job |
 | Operations | you patch the OS and run the TLS proxy | TLS, private networking and restarts managed; compose has to be translated into `fly.toml` files | managed TLS and deploys; compose has to be translated into a `render.yaml` blueprint |
 | Fit | **recommended**: cheapest, and the compose file is the deployment | good if the demo needs a managed edge | the most expensive here, because both nodes need large private instances |
 

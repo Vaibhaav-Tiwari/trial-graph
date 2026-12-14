@@ -1,7 +1,9 @@
 # TrialGraph production stack: the app plus both HydraDB nodes, each on its own RustFS (S3) store.
 #
 #   docker compose -f docker-compose.deploy.yml --env-file deploy.env up -d --build
-#   docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed run --rm seed   # benchmark graph
+#   docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed run --rm seed          # benchmark graph
+#   make fetch-data DATA_VERSION=<v>   # on the host, then:
+#   docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed-ind run --rm seed-ind  # indication graph
 #
 # Unlike the dev stacks (docker-compose.yml, docker-compose.ind.yml) this file sets no container names and
 # publishes no HydraDB ports: the app reaches both nodes on the internal network, so it can run next to the dev
@@ -122,4 +124,17 @@ services:
     depends_on: [bench-hydradb]
     environment: *app-env
     entrypoint: ["python", "-m", "trialgraph.ingest", "--split", "tier_a"]
+    restart: "no"
+
+  # One-shot: build the indication graph (trialgraph_ckd) from the inputs `make fetch-data` unpacked on the host
+  # (frozen CT.gov records, version histories, criteria and extraction cache). No CT.gov calls, no LLM spend.
+  seed-ind:
+    profiles: [seed-ind]
+    image: ${APP_IMAGE:-trialgraph-app:latest}
+    depends_on: [ind-hydradb]
+    environment: *app-env
+    volumes:
+      - ${DATA_INPUTS_DIR:-./data}/cache:/app/data/cache
+      - ${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history
+    entrypoint: ["python", "-m", "trialgraph.ingest", "--indication", "${INDICATION:-ckd}"]
     restart: "no"
