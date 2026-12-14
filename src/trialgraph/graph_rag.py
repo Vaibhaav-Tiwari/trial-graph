@@ -20,10 +20,15 @@ The fact table is what lets the LLM compare all trials at once.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
+import json
+import logging
+import os
 import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from trialgraph.config import Settings
@@ -120,6 +125,49 @@ def split_passage(text: str) -> tuple[str, str, str]:
     return (nct.group(0) if nct else "", sec.strip(), text[m.end():].strip())
 
 
+def real_nct(trial_id: str) -> str:
+    """The trial's NCT id for display and counting. The v2 graph also holds per-trial source entities such as
+    ``criteria:NCT02683993``; they count as their trial and their internal id is never shown."""
+    m = _NCT_RE.search(trial_id or "")
+    return m.group(0) if m else (trial_id or "")
+
+
+log = logging.getLogger(__name__)
+FACTS_ATTEMPTS = 3
+FACTS_RETRY_AFTER_S = 60.0
+ROUTING_UNAVAILABLE = ("Counting from the graph is unavailable right now, so this answer comes from the normal "
+                       "retrieval path, which can miscount questions about how often something occurs.")
+
+
+class RoutingUnavailable(Exception):
+    """The aggregate template facts could not be loaded."""
+
+
+def facts_to_json(facts) -> dict:
+    return {"interventions": {t: sorted(v) for t, v in facts.interventions.items()},
+            "designations": {t: dict(c) for t, c in facts.designations.items()},
+            "started": facts.started, "titles": facts.titles}
+
+
+def _write_facts(path: Path, facts) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(facts_to_json(facts)))
+    tmp.replace(path)
+
+
+def facts_from_json(data: dict):
+    from collections import Counter
+
+    from trialgraph.benchmark_aggregate import Facts
+
+    f = Facts()
+    f.interventions = {t: set(v) for t, v in data["interventions"].items()}
+    f.designations = {t: Counter(c) for t, c in data["designations"].items()}
+    f.started, f.titles = dict(data["started"]), {t: list(v) for t, v in data["titles"].items()}
+    return f
+
+
 class TrialGraphQA:
     def __init__(self, graph, llm: LLM | None, *, ppr_budget: int = PPR_BUDGET_TOKENS,
                  aggregate_routing: bool = False) -> None:
@@ -130,6 +178,10 @@ class TrialGraphQA:
         # default; it needs the trialgraph_eval_v2 structure.
         self.aggregate_routing = aggregate_routing
         self._aggregate_facts = None
+        self._facts_lock = asyncio.Lock()
+        self._facts_failed_at = float("-inf")
+        self._refresh_task: asyncio.Future | None = None
+        self.facts_cache_dir: Path | None = None  # set by the served instance: <data>/cache/aggregate_facts
         self._trial_ids: list[str] | None = None
         self._start_lines: dict[str, asyncio.Future] = {}
         self.cache = None  # graph_cache.VersionedCache when the read cache is installed
@@ -401,12 +453,13 @@ class TrialGraphQA:
             answer=reply.text.strip(),
             abstained=abstained,
             abstain_reason="The retrieved graph facts and passages do not contain the answer." if abstained else None,
-            citations=[numbered[k].citation for k in cited],
+            citations=[numbered[k].citation.model_copy(update={"nct_id": real_nct(numbered[k].citation.nct_id)})
+                       for k in cited],
             path=path,
             retrieved_tokens=count_tokens(context),
             latency_ms=(time.perf_counter() - start) * 1000,
             cost_usd=reply.cost_usd,
-            trials_in_context=sorted({it.citation.nct_id for it in numbered.values() if it.citation.nct_id}),
+            trials_in_context=sorted({real_nct(it.citation.nct_id) for it in numbered.values()} - {""}),
         )
         facts = context.split("\nRetrieved protocol evidence")[0]
         return GraphRun(ans, context=context, items={k: v.citation for k, v in numbered.items()},
@@ -414,45 +467,157 @@ class TrialGraphQA:
                         raw_reply=reply.text, verdict=verdict,
                         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
 
+    async def _route(self, question: str):
+        """The aggregate template result for the question, or None when no template fits. Raises
+        RoutingUnavailable when the template facts cannot be loaded (the caller answers on the normal path and
+        says so)."""
+        from trialgraph.benchmark_aggregate import answer_aggregate
+
+        return answer_aggregate(question, await self.aggregate_facts())
+
+    async def aggregate_facts(self):
+        """The W3.4 template facts: from memory, else from the disk cache keyed by namespace + graph fingerprint,
+        else from the graph (retried with backoff). One template runs close to HydraDB's 30 s limit on a busy
+        node, so a cold start must not depend on it succeeding live."""
+        if self._aggregate_facts is not None:
+            return self._aggregate_facts
+        async with self._facts_lock:
+            if self._aggregate_facts is not None:
+                return self._aggregate_facts
+            if time.monotonic() - self._facts_failed_at < FACTS_RETRY_AFTER_S:
+                raise RoutingUnavailable("the counting tables failed to load recently")
+            try:
+                self._aggregate_facts = await self._load_facts_cached()
+            except Exception as exc:  # any failure means "answer without routing, and say so"
+                self._facts_failed_at = time.monotonic()
+                log.warning("aggregate facts unavailable: %s", exc)
+                raise RoutingUnavailable(str(exc)) from exc
+            return self._aggregate_facts
+
+    async def _load_facts_cached(self):
+        """Disk first (keyed by namespace + the graph's content fingerprint), refreshed live in the background;
+        live (with retries) only when there is no usable cache."""
+        path = None
+        if self.facts_cache_dir is not None:
+            folder = Path(self.facts_cache_dir)
+            try:
+                fingerprint = await self.cache.graph_version() if self.cache is not None else "unversioned"
+                path = folder / f"{self.graph.namespace}-{fingerprint}.json"
+                candidates = [path] if path.is_file() else []
+            except Exception as exc:  # noqa: BLE001 - the graph is slow: use the newest cache for this namespace
+                log.warning("graph fingerprint unavailable (%r); using the newest facts cache", exc)
+                candidates = sorted(folder.glob(f"{self.graph.namespace}-*.json"),
+                                    key=lambda p: p.stat().st_mtime, reverse=True)[:1]
+            for cached in candidates:
+                try:
+                    facts = facts_from_json(json.loads(cached.read_text()))
+                except (ValueError, KeyError, TypeError) as exc:
+                    log.warning("ignoring unreadable facts cache %s: %s", cached, exc)
+                    continue
+                self._refresh_task = asyncio.ensure_future(self._refresh_facts(path or cached))
+                return facts
+        facts = await self._load_facts_live()
+        if path is not None:
+            _write_facts(path, facts)
+        return facts
+
+    async def _load_facts_live(self):
+        from trialgraph.benchmark_aggregate import load_facts
+
+        delay = 2.0
+        for attempt in range(FACTS_ATTEMPTS):
+            try:
+                return await load_facts(self.graph)
+            except Exception:
+                if attempt == FACTS_ATTEMPTS - 1:
+                    raise
+                await asyncio.sleep(delay)
+                delay *= 3
+        raise AssertionError("unreachable")
+
+    async def _refresh_facts(self, path: Path) -> None:
+        """Recompute the facts live after a disk load; swap them in (and rewrite the cache) if they changed."""
+        try:
+            live = await self._load_facts_live()
+        except Exception as exc:  # noqa: BLE001 - the cached facts stay in use
+            log.warning("background facts refresh failed; keeping the cached facts: %r", exc)
+            return
+        if self._aggregate_facts is None or facts_to_json(live) != facts_to_json(self._aggregate_facts):
+            log.info("aggregate facts changed on refresh; updating %s", path)
+            self._aggregate_facts = live
+            _write_facts(path, live)
+
+    def _finish_aggregate(self, start: float, result, reply) -> GraphRun:
+        context = result.context()
+        members = sorted({real_nct(m) for row in result.rows for m in row["members"]} - {""})
+        computed = {"intent": result.intent, "template_ids": list(result.template_ids), "answer": result.answer,
+                    "rows": [{"label": r["label"], "value": r["value"],
+                              "members": sorted({real_nct(m) for m in r["members"]} - {""})}
+                             for r in result.rows]}
+        ans = GraphAnswer(answer=reply.text.strip(), abstained=is_abstention(reply.text),
+                          retrieved_tokens=count_tokens(context), latency_ms=(time.perf_counter() - start) * 1000,
+                          cost_usd=reply.cost_usd, trials_in_context=members, computed=computed)
+        return GraphRun(ans, context=context, raw_reply=reply.text, verdict=f"aggregate:{result.intent}",
+                        input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+
     async def run_aggregate(self, question: str, options: list[str] | None = None) -> GraphRun | None:
         """The template answer for an aggregate-intent question, or None when no template fits. The rows and the
         computed result come from benchmark_aggregate; the LLM only phrases them, with the shared answer prompt."""
-        from trialgraph.benchmark_aggregate import answer_aggregate, load_facts
-
         start = time.perf_counter()
-        if self._aggregate_facts is None:
-            self._aggregate_facts = await load_facts(self.graph)
-        result = answer_aggregate(question, self._aggregate_facts)
+        result = await self._route(question)
         if result is None:
             return None
         if self.llm is None:
             raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
-        context = result.context()
-        reply = await answer_from_context(self.llm, question, context, options)
-        members = sorted({m for row in result.rows for m in row["members"]})
-        ans = GraphAnswer(answer=reply.text.strip(), abstained=is_abstention(reply.text),
-                          retrieved_tokens=count_tokens(context), latency_ms=(time.perf_counter() - start) * 1000,
-                          cost_usd=reply.cost_usd, trials_in_context=members)
-        return GraphRun(ans, context=context, raw_reply=reply.text, verdict=f"aggregate:{result.intent}",
-                        input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+        reply = await answer_from_context(self.llm, question, result.context(), options)
+        return self._finish_aggregate(start, result, reply)
 
     async def run(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None) -> GraphRun:
+        note = None
         if self.aggregate_routing and as_of is None:
-            routed = await self.run_aggregate(question, options)
+            try:
+                routed = await self.run_aggregate(question, options)
+            except RoutingUnavailable:
+                routed, note = None, ROUTING_UNAVAILABLE
             if routed is not None:
                 return routed
         early, start, verdict, context, numbered = await self._prepare(question, as_of)
         if early is not None:
+            early.answer.routing_note = note
             return early
         if self.llm is None:
             raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
         reply = await answer_from_context(self.llm, question, context, options)
-        return self._finish(start, reply, verdict, context, numbered)
+        run = self._finish(start, reply, verdict, context, numbered)
+        run.answer.routing_note = note
+        return run
 
     async def run_stream(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None):
         """``run`` as a stream of events, in order: ``("stage", name, status)`` as each stage starts and ends,
         ``("text", delta)`` as the model writes, then ``("result", GraphRun)``. The same prompt and context as
         ``run``; only delivery differs."""
+        note = None
+        if self.aggregate_routing and as_of is None:
+            start = time.perf_counter()
+            yield ("stage", "aggregate", "start")
+            try:
+                result = await self._route(question)
+            except RoutingUnavailable:
+                result, note = None, ROUTING_UNAVAILABLE
+            yield ("stage", "aggregate", "done")
+            if result is not None:
+                if self.llm is None:
+                    raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
+                yield ("stage", "answer", "start")
+                reply = None
+                async for part in stream_from_context(self.llm, question, result.context(), options):
+                    if isinstance(part, str):
+                        yield ("text", part)
+                    else:
+                        reply = part
+                yield ("stage", "answer", "done")
+                yield ("result", self._finish_aggregate(start, result, reply))
+                return
         events: asyncio.Queue = asyncio.Queue()
         prep = asyncio.ensure_future(self._prepare(question, as_of,
                                                    lambda name, status: events.put_nowait(("stage", name, status))))
@@ -466,6 +631,7 @@ class TrialGraphQA:
                     getter.cancel()
             early, start, verdict, context, numbered = prep.result()
             if early is not None:
+                early.answer.routing_note = note
                 yield ("result", early)
                 return
             if self.llm is None:
@@ -478,7 +644,9 @@ class TrialGraphQA:
                 else:
                     reply = part
             yield ("stage", "answer", "done")
-            yield ("result", self._finish(start, reply, verdict, context, numbered))
+            run = self._finish(start, reply, verdict, context, numbered)
+            run.answer.routing_note = note
+            yield ("result", run)
         finally:
             if not prep.done():
                 prep.cancel()
@@ -488,8 +656,38 @@ class TrialGraphQA:
         trial list, every trial's fact rows for every attribute, and the start-date lines."""
         if self.cache is not None:
             await self.cache.ensure_fresh()
-        await self.gate("Which intervention types appear in trials?", None)
-        await asyncio.gather(*(self.trial_facts(t, list(ATTRIBUTES), None) for t in await self.trial_ids()))
+        if self.aggregate_routing:
+            try:  # loads the aggregate facts first, before the reads below compete with it
+                await self.aggregate_facts()
+            except RoutingUnavailable:
+                pass  # logged; questions answer on the normal path, labelled, and the load is retried later
+        # Each read is warmed on its own: one slow or failed query leaves the rest warm (it is read on demand).
+        steps = {"gate": self.gate("Which intervention types appear in trials?", None)}
+        try:
+            for t in await self.trial_ids():
+                steps[t] = self.trial_facts(t, list(ATTRIBUTES), None)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("warm-up could not list trials: %r", exc)
+        results = await asyncio.gather(*steps.values(), return_exceptions=True)
+        failed = [k for k, r in zip(steps, results, strict=True) if isinstance(r, BaseException)]
+        if failed:
+            log.warning("warm-up: %d of %d reads failed (%s); they are read on demand", len(failed), len(steps),
+                        ", ".join(failed[:5]))
+
+
+SERVE_NAMESPACE = "trialgraph_eval_v2"
+
+
+def serve_settings() -> Settings:
+    """Settings for the served app: TrialGraph v2 (the trialgraph_eval_v2 graph) unless
+    TRIALGRAPH_SERVE_NAMESPACE names another namespace."""
+    return dataclasses.replace(Settings.from_env(),
+                               namespace=os.environ.get("TRIALGRAPH_SERVE_NAMESPACE") or SERVE_NAMESPACE)
+
+
+def serve_aggregate_routing() -> bool:
+    """W3.4 aggregate routing for the served app: on unless TRIALGRAPH_AGGREGATE_ROUTING=0."""
+    return os.environ.get("TRIALGRAPH_AGGREGATE_ROUTING", "1") != "0"
 
 
 _default: TrialGraphQA | None = None
@@ -503,14 +701,16 @@ async def _qa() -> TrialGraphQA:
     async with _default_lock:
         if _default is not None:
             return _default
+        from trialgraph.config import serve_driver_options
         from trialgraph.graph_cache import VersionedCache
         from trialgraph.ingest import open_graph
         from trialgraph.llm import LiteLLM
 
-        settings = Settings.from_env()
-        graph = open_graph(settings)
+        settings = serve_settings()
+        graph = open_graph(settings, **serve_driver_options())
         await graph.__aenter__()
-        qa = TrialGraphQA(graph, LiteLLM(settings))
+        qa = TrialGraphQA(graph, LiteLLM(settings), aggregate_routing=serve_aggregate_routing())
+        qa.facts_cache_dir = settings.cache_dir / "aggregate_facts"
         if hasattr(getattr(graph, "store", None), "_exec"):  # HydraDBStore; test doubles have no store
             qa.cache = VersionedCache(graph)
             qa.cache.listeners.append(qa.forget_corpus)
@@ -526,7 +726,7 @@ async def warm() -> None:
 async def answer(
     question: str, *, as_of: datetime | None = None, options: list[str] | None = None
 ) -> GraphAnswer:
-    """Answer one question from the trialgraph_eval graph. Shared interface for the API and UI.
+    """Answer one question from the served graph (``serve_settings``). Shared interface for the API and UI.
 
     `options` are the question's answer options, passed through to the prompt as the eval does.
     """

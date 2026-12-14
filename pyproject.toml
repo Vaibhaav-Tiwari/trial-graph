@@ -33,7 +33,8 @@ packages = ["src/trialgraph"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: needs the running HydraDB container on 127.0.0.1:7687"]
+markers = ["integration: needs the running HydraDB container on 127.0.0.1:7687",
+           "e2e: browser tests; need Playwright and Chrome (skipped otherwise)"]
 
 [tool.ruff]
 line-length = 110

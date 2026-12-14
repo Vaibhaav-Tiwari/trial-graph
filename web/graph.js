@@ -168,7 +168,7 @@ const TG = (() => {
       }
       const shown = g.used, total = g.total;
       el.innerHTML = `<div class="graph-tools"><span>${g.anyCited && !state.showAll
-        ? `${shown} of ${total} edges behind cited items` : `All ${total} edges`}, ${g.trials.length} trial${g.trials.length === 1 ? "" : "s"}. Select a trial to expand it; select any other node to read its citations.</span>${
+        ? `${shown} of ${total} edges behind cited items` : `All ${total} edges`} from ${g.trials.length} trial${g.trials.length === 1 ? "" : "s"} (trials whose facts produced no edge are not drawn). Select a trial to expand it; select any other node to read its citations.</span>${
         g.anyCited && shown < total ? `<button type="button" class="toggle-all link-button">${state.showAll ? "Show cited edges only" : `Show all ${total} edges`}</button>` : ""}</div>` +
         `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group" aria-label="${escX(title)}">${edges}${nodesSvg}</svg>` +
         `<div class="g-legend"><span class="intervention">Intervention to type</span><span class="outcome">Outcome to designation</span><span class="eligibility">Eligibility</span></div>`;

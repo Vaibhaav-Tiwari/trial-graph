@@ -109,7 +109,7 @@ def test_summary_missing_file_is_404_with_direction(app_env):
     app_env.path.unlink()
     r = app_env.client.get("/benchmark/summary")
     assert r.status_code == 404
-    assert "make eval" in r.json()["detail"]
+    assert "not been produced" in r.json()["detail"]
 
 
 def test_question_view(app_env):
@@ -166,3 +166,20 @@ def test_grade_dataset_unavailable_is_ungraded_and_not_retried(tmp_path, monkeyp
         assert attempts == ["tier_a"]
     finally:
         benchmark_api._qa_items.cache_clear()
+
+
+def test_summary_labels_the_live_v2_system_and_its_view_of_v1_losses():
+    """D16: the pages must not contradict the live app; the summary carries the v2 figures and, per published loss,
+    whether v2 gets it right."""
+    from pathlib import Path
+
+    from trialgraph.benchmark_api import EvalResults, summary_view
+
+    reports = Path(__file__).resolve().parents[1] / "reports"
+    s = summary_view(EvalResults(reports / "eval_results.json"))
+    live = s["live"]
+    assert (live["test"]["correct"], live["test"]["n"]) == (166, 173) and live["full"]["correct"] == 334
+    assert live["routed"] == 163 and "correct_by_id" not in live
+    assert all("live_correct" in loss for loss in s["losses"])
+    by_id = {loss["id"]: loss["live_correct"] for loss in s["losses"]}
+    assert by_id.get("fc6f7c80b45826f5") is True

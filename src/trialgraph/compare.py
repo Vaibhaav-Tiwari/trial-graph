@@ -7,6 +7,7 @@ Baseline B here is the `make eval` code path, not a copy of it. `api.create_app`
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
@@ -23,8 +24,15 @@ from pydantic import BaseModel
 from trialgraph.config import Settings
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
+from trialgraph.public_errors import BUSY, answer_timeout_s, check_question_length, public_error
 
 log = logging.getLogger(__name__)
+
+
+INDEX_FAILED = ("The hybrid RAG index could not be built on this server, so the comparison cannot run. "
+                "The error has been logged.")
+INDEX_WARMING = ("The comparison index is still being prepared; this happens once after the server starts. "
+                 "Try again shortly.")
 
 
 class CompareIn(BaseModel):
@@ -56,14 +64,15 @@ class HybridBaseline:
     @classmethod
     def from_settings(cls, settings: Settings) -> HybridBaseline:
         def build() -> tuple[Any, int]:
-            from trialgraph.vector_rag import VectorIndex, corpus_documents, fastembed_embedder
+            from trialgraph.vector_rag import VectorIndex, corpus_documents
 
             results = settings.reports_dir / "eval_results.json"
             if not results.is_file():
-                raise RuntimeError(f"{results} is missing; run make eval to fix the Baseline B token target")
+                raise RuntimeError(f"{results} is missing; run make eval to fix the hybrid RAG token target")
             target = json.loads(results.read_text())["meta"]["hybrid_target_tokens"]
-            embed_docs, embed_query = fastembed_embedder()
-            return VectorIndex.from_documents(corpus_documents(settings), embed_docs, embed_query), int(target)
+            # Chunk vectors are cached on disk (keyed by corpus + embedding model), so a restart is ready in seconds.
+            index = VectorIndex.cached(corpus_documents(settings), settings.cache_dir / "hybrid_index")
+            return index, int(target)
 
         def llm():
             from trialgraph.llm import LiteLLM
@@ -129,15 +138,19 @@ class RequestGuard:
 
     def check(self) -> None:
         if self.max_spend_usd > 0 and self.spent_usd >= self.max_spend_usd:
-            raise HTTPException(429, f"spend cap reached: ${self.spent_usd:.4f} of ${self.max_spend_usd:.2f} "
-                                     "(TRIALGRAPH_MAX_SPEND_USD); restart the server to reset")
+            cap = f" (${self.max_spend_usd:.2f})" if self.max_spend_usd >= 0.01 else ""
+            raise HTTPException(429, f"This server has reached its spending limit for model calls{cap}, so new "
+                                     "answers are paused.",
+                                headers={"X-Error-Kind": "spend_cap"})
         if self.rate_per_min > 0:
             now = self._clock()
             while self._hits and now - self._hits[0] >= 60:
                 self._hits.popleft()
             if len(self._hits) >= self.rate_per_min:
-                raise HTTPException(429, f"rate limit: {self.rate_per_min} requests per minute "
-                                         "(TRIALGRAPH_RATE_LIMIT_PER_MIN)")
+                wait = max(1, math.ceil(60 - (now - self._hits[0])))
+                raise HTTPException(429, f"This server's rate limit of {self.rate_per_min} question{'s' if self.rate_per_min != 1 else ''} per minute "
+                                         f"was reached. Try again in {wait} s.",
+                                    headers={"X-Error-Kind": "rate_limit", "Retry-After": str(wait)})
             self._hits.append(now)
 
     def add(self, *costs: float | None) -> None:
@@ -153,6 +166,7 @@ def register(
     guard: RequestGuard,
     graph_payload: Callable[..., dict[str, Any]],
     parse_as_of: Callable[[str | None], Any],
+    slots: Any = None,
 ) -> None:
     """Add POST /compare to `app`. `graph_payload` renders a GraphAnswer exactly as /query does."""
 
@@ -165,35 +179,54 @@ def register(
         documents, as in `make eval`.
         """
         if not body.question.strip():
-            raise HTTPException(422, "question is empty")
+            raise HTTPException(422, "Type a question first.")
+        check_question_length(body.question)
         if hybrid.status != "ready":
             hybrid.start()
-            detail = (f"Baseline B index failed: {hybrid.error}" if hybrid.status == "failed"
-                      else "Baseline B index is still building (about 15 s after startup); retry shortly")
-            raise HTTPException(503, detail)
+            if hybrid.status == "failed":
+                log.warning("compare refused, hybrid index failed: %s", hybrid.error)
+                raise HTTPException(503, INDEX_FAILED, headers={"X-Compare-Index": "failed"})
+            # Machine-readable for the UI, which waits on /health and resubmits; no internal names in the text.
+            raise HTTPException(503, INDEX_WARMING, headers={"Retry-After": "5", "X-Compare-Index": "warming"})
         as_of = parse_as_of(body.as_of)
         item, options_status = bench_options.item(body.question)
         options = item["options"] if item else None
         options_source = "benchmark:tier_a" if options else None
         guard.check()
-        graph_res, hyb = await asyncio.gather(
-            answer_fn(body.question, as_of=as_of, options=options),
-            hybrid.answer(body.question, options),
-            return_exceptions=True,
-        )
+
+        # The answer slot is taken before either side starts: a busy server answers 503 (X-Busy) before any model
+        # call, so the UI's retry never re-runs or re-bills the hybrid side.
+        async with (slots.slot() if slots is not None else contextlib.nullcontext()):
+            graph_res, hyb = await asyncio.gather(
+                asyncio.wait_for(answer_fn(body.question, as_of=as_of, options=options), answer_timeout_s()),
+                asyncio.wait_for(hybrid.answer(body.question, options), answer_timeout_s()),
+                return_exceptions=True,
+            )
         guard.add(*(r.cost_usd if isinstance(r, GraphAnswer) else r.get("cost_usd") if isinstance(r, dict)
                     else None for r in (graph_res, hyb)))
-        for r in (graph_res, hyb):
-            if isinstance(r, BaseException):
+
+        def side_error(r):
+            """Each side renders its own result or its own error; one side failing never hides the other."""
+            if not isinstance(r, BaseException):
+                return None
+            if isinstance(r, asyncio.CancelledError):
                 raise r
+            status, detail, kind = public_error(r)
+            if kind != "http":
+                log.warning("compare side failed (%s): %r", kind, r)
+            return {"status": status, "detail": detail, "kind": "busy" if status == 503 and detail == BUSY else kind}
+
+        graph_err, hyb_err = side_error(graph_res), side_error(hyb)
         return {
             "question_id": item["id"] if item else None,
             "gold": item["gold"] if item else None,
             "options": options,
             "options_source": options_source,
             "options_status": options_status,
-            "graph": graph_payload(graph_res, options, options_source, options_status),
-            "hybrid": hyb,
-            "graph_trials_covered": graph_res.trials_in_context,
+            "graph": None if graph_err else graph_payload(graph_res, options, options_source, options_status),
+            "graph_error": graph_err,
+            "hybrid": None if hyb_err else hyb,
+            "hybrid_error": hyb_err,
+            "graph_trials_covered": [] if graph_err else graph_res.trials_in_context,
             "corpus_trials": len({c.nct_id for c in hybrid.index.chunks}),
         }

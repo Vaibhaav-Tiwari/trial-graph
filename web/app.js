@@ -16,7 +16,7 @@ async function api(path, opts = {}) {
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new Error("The TrialGraph server did not respond. Check that make ui is running, then try again.");
+    throw new Error("The TrialGraph server did not respond. Check that it is running, then try again.");
   }
   const text = await res.text();
   let data;
@@ -24,6 +24,8 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const err = new Error((data && data.detail) || `The server returned ${res.status} ${res.statusText}.`);
     err.status = res.status;
+    err.indexWarming = res.headers.get("X-Compare-Index") === "warming";
+    err.busy = res.headers.get("X-Busy") === "1";
     throw err;
   }
   return data;
@@ -73,17 +75,32 @@ function errorHtml(err, what) {
 
 /* ---------- header status ---------- */
 
+// No model key on the server: questions cannot be answered, so the Ask and Compare buttons are off, with the reason.
+let answersOff = false;
+function setAnswersOff(off) {
+  answersOff = off;
+  document.querySelectorAll("#query-form button[type=submit], #compare-form button[type=submit]").forEach((b) => {
+    if (off) b.disabled = true;
+    else if (!b.dataset.running) b.disabled = false;
+  });
+  document.querySelectorAll(".key-note").forEach((n) => { n.hidden = !off; });
+}
+const NO_KEY_NOTE = "Answers are off: this server has no language model key configured.";
+
 async function loadHealth() {
   const el = $("#health");
   try {
-    const h = await api("/health");
+    const h = await api("/health", { signal: AbortSignal.timeout(8000) });
     el.className = `health ${h.hydradb ? "ok" : "bad"}`;
-    el.textContent = h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key") : "Graph offline";
+    el.textContent = h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key")
+      : "Graph not responding";
+    setAnswersOff(!h.llm_key_present);
   } catch {
     el.className = "health bad";
-    el.textContent = "Server offline";
+    el.textContent = "Server not responding";
   }
 }
+setInterval(loadHealth, 20000);
 
 /* ---------- citations drawer ---------- */
 
@@ -144,9 +161,21 @@ function optionsNote(r, max = 6) {
     return `<p class="options-note muted small">Answer options for benchmark questions were still loading; this one was answered without them.</p>`;
   }
   if (r.options_source !== "benchmark:tier_a" || !r.options || !r.options.length) return "";
-  const shown = r.options.slice(0, max).join(", ");
+  const shown = (isTF(r.options) ? r.options.map((o) => tfWords(o, r.options)) : r.options).slice(0, max).join(", ");
   const more = r.options.length > max ? `, and ${r.options.length - max} more` : "";
   return `<p class="options-note muted small">Answer options supplied from the 13-trial benchmark set: ${esc(shown + more)}.</p>`;
+}
+
+// Benchmark yes/no questions use the codes t and f; show words, keeping the code visible.
+function isTF(options) {
+  return Array.isArray(options) && options.length > 0 && options.every((o) => /^[tf]$/i.test(String(o).trim()));
+}
+function tfWords(text, options) {
+  if (!isTF(options)) return text;
+  return text.replace(/\b([tf])\b/gi, (m) => (m.toLowerCase() === "t" ? "Yes" : "No"));
+}
+function routingNote(r) {
+  return r.routing_note ? `<p class="options-note small routing-note">${esc(r.routing_note)}</p>` : "";
 }
 
 function answerHtml(r, { label = "Final answer" } = {}) {
@@ -157,9 +186,27 @@ function answerHtml(r, { label = "Final answer" } = {}) {
   const known = new Set((r.citations || []).map((c) => c.n));
   if (!r.final_answer) return `<div class="reasoning-text">${formatAnswer(r.answer || "", known)}</div>`;
   return `<div class="final"><div class="final-label">${esc(label)}</div>
-      <div class="final-text">${formatAnswer(r.final_answer, known)}</div></div>` + optionsNote(r) +
+      <div class="final-text">${formatAnswer(tfWords(r.final_answer, r.options), known)}</div></div>` + optionsNote(r) + routingNote(r) +
     (r.reasoning ? `<details class="reasoning"><summary>Show reasoning</summary>
       <div class="reasoning-text">${formatAnswer(r.reasoning, known)}</div></details>` : "");
+}
+
+/* What an aggregate template computed from the graph: numbered like the model's context, so a "[2]" in the
+   reasoning points at row 2. These are counts over every trial, not protocol citations. */
+function computedHtml(c) {
+  if (!c || !c.rows) return "";
+  const rows = c.rows.map((row, i) => `<tr><td class="num">[${i + 1}]</td><td>${esc(row.label)}</td>
+      <td class="num">${esc(row.value)}</td><td class="members">${row.members.length
+        ? `${row.members.length} trial${row.members.length === 1 ? "" : "s"}: ${row.members.map(esc).join(", ")}` : "none"}</td></tr>`).join("");
+  return `<section class="computed" aria-label="Computed from the graph">
+      <h3>Computed from the graph</h3>
+      <p class="muted small">Counted over every trial in the graph by a fixed query. These are counts, not
+        citations to protocol text.</p>
+      <table><thead><tr><th scope="col"><span class="visually-hidden">Row</span></th><th scope="col">Group</th>
+        <th scope="col" class="num">Count</th><th scope="col">Trials</th></tr></thead><tbody>${rows}
+        <tr class="computed-result"><td class="num">[${c.rows.length + 1}]</td><td colspan="3">Computed result:
+          <strong>${esc(c.answer)}</strong></td></tr></tbody></table>
+    </section>`;
 }
 
 function metricsHtml(rows) {
@@ -174,12 +221,13 @@ function renderAnswer(r) {
   const el = $("#answer");
   el.classList.remove("muted");
   el.classList.toggle("abstain", Boolean(r.abstained));
-  el.innerHTML = answerHtml(r);
+  el.innerHTML = answerHtml(r) + computedHtml(r.computed);
   askCitations = r.citations || [];
   const m = $("#metrics");
   m.innerHTML = [
     ["Latency", ms(r.latency_ms)], ["Retrieved tokens", r.retrieved_tokens],
-    ["Cost", usd(r.cost_usd)], ["Citations", (r.citations || []).length],
+    ["Cost", usd(r.cost_usd)],
+    r.computed ? ["Computed rows", r.computed.rows.length] : ["Citations", (r.citations || []).length],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   m.classList.remove("hidden");
 }
@@ -191,6 +239,7 @@ $("#answer").addEventListener("click", (e) => {
 
 // Stages /query/stream reports, in the order a person reads them. Each is marked from the server's events.
 const STREAM_STAGES = [
+  ["aggregate", "Checking whether the graph can count the answer directly"],
   ["gate", "Checking the graph for what the question needs"],
   ["passages", "Retrieving related protocol passages"],
   ["facts", "Reading the asked-for facts from all 13 trials"],
@@ -198,9 +247,9 @@ const STREAM_STAGES = [
 ];
 
 /* POST /query/stream: calls onEvent(name, data) for each server-sent event; resolves with the done payload. */
-async function streamQuery(body, onEvent) {
+async function streamQuery(body, onEvent, signal) {
   const res = await fetch("/query/stream", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body) });
+    body: JSON.stringify(body), signal });
   if (!res.ok || !res.body) {
     let detail = `The server returned ${res.status} ${res.statusText}.`;
     try { detail = (await res.json()).detail || detail; } catch { /* not JSON */ }
@@ -221,7 +270,11 @@ async function streamQuery(body, onEvent) {
       const ev = /^event: (.*)$/m.exec(block), data = /^data: (.*)$/m.exec(block);
       if (!ev || !data) continue;
       const payload = JSON.parse(data[1]);
-      if (ev[1] === "error") throw new Error(payload.detail);
+      if (ev[1] === "error") {
+        const err = new Error(payload.detail);
+        err.busy = payload.kind === "busy";
+        throw err;
+      }
       if (ev[1] === "done") done = payload;
       onEvent(ev[1], payload);
     }
@@ -241,7 +294,19 @@ function progressHtml() {
     </div>`;
 }
 
+let askController = null;  // the Ask in flight; a new question aborts it, and the button stays locked meanwhile
+
 async function runQuery(question) {
+  if (askController) askController.abort();
+  const ctrl = askController = new AbortController();
+  const btn = $("#query-form button[type=submit]");
+  if (answersOff) {
+    $("#answer").className = "answer";
+    $("#answer").innerHTML = errorHtml({ message: NO_KEY_NOTE }, "No answer.");
+    return;
+  }
+  btn.disabled = true;
+  btn.dataset.running = "1";
   $("#question").value = question;
   const el = $("#answer");
   el.className = "answer";
@@ -260,6 +325,10 @@ async function runQuery(question) {
         li.dataset.status = data.status === "start" ? "running" : "done";
         li.querySelector(".stage-state").textContent = data.status === "start" ? ", running" : ", done";
       }
+      // Stages that never started (a counted answer skips retrieval; an as-of question skips counting) are hidden.
+      if (data.name === "answer" && data.status === "start") {
+        el.querySelectorAll(".stages li[data-status=waiting]").forEach((x) => { x.hidden = true; });
+      }
       const running = [...el.querySelectorAll(".stages li[data-status=running]")].map((x) => x.textContent.replace(/, running$/, ""));
       step.textContent = running.length ? running.join("; ") : "Finishing";
     } else if (name === "text") {
@@ -277,27 +346,52 @@ async function runQuery(question) {
   try {
     const asOf = $("#query-asof").value || null;
     let r;
-    try {
-      r = await streamQuery({ question, as_of: asOf }, onEvent);
-    } catch (err) {
-      if (err.status !== 404 && err.status !== 405) throw err;
-      r = await api("/query", { method: "POST", body: { question, as_of: asOf } }); // server without streaming
+    for (let attempt = 0; ; attempt++) {
+      try {
+        r = await streamQuery({ question, as_of: asOf }, onEvent, ctrl.signal);
+        break;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        if (err.busy && attempt < 20) {  // all answer slots are taken: wait and try again, without a click
+          step.textContent = "The server is busy answering other questions. Retrying in a few seconds.";
+          await new Promise((ok) => setTimeout(ok, 3000));
+          if (ctrl !== askController) return;
+          continue;
+        }
+        if (err.status !== 404 && err.status !== 405) throw err;
+        r = await api("/query", { method: "POST", body: { question, as_of: asOf } }); // server without streaming
+        break;
+      }
     }
+    if (ctrl !== askController) return;
     clearInterval(timer);
     renderAnswer(r);
     TG.evidenceGraph($("#ask-graph"), { path: r.path, meta: r.path_meta,
       onSelect: (info) => openGraphNode(info, r.citations || []) });
     renderPath($("#path"), r.path, r.path_meta);
   } catch (err) {
-    clearInterval(timer);
+    if (ctrl !== askController || err.name === "AbortError") return;
     el.innerHTML = errorHtml(err, err.status === 429 ? "The query limit was reached." : "No answer.");
+  } finally {
+    clearInterval(timer);
+    if (ctrl === askController) {
+      askController = null;
+      delete btn.dataset.running;
+      btn.disabled = answersOff;
+    }
   }
 }
 
 $("#query-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = $("#question").value.trim();
-  if (q) runQuery(q);
+  if (!q) {
+    $("#answer").className = "answer";
+    $("#answer").innerHTML = errorHtml({ message: "Type a question first." }, "No answer.");
+    $("#metrics").classList.add("hidden");
+    return;
+  }
+  runQuery(q);
 });
 document.querySelectorAll(".preset").forEach((b) => b.addEventListener("click", () => runQuery(b.dataset.q)));
 
@@ -416,13 +510,28 @@ function leaderHtml(s) {
     `citations, abstention and amendment history. `;
 }
 
+/* The live app runs TrialGraph v2 (aggregate templates). The rows above it are the published run (v1). */
+function liveHtml(s) {
+  const v = s.live;
+  if (!v) return "";
+  return `<div class="live-v2"><h3>The live app: TrialGraph v2</h3>
+    <p>This app answers with <strong>TrialGraph v2</strong>, a later, disclosed rerun: questions about how often
+      something occurs go to fixed graph queries written on a dev half of the questions only. On the held-out test
+      half it scores <strong>${v.test.accuracy.toFixed(1)}%</strong> (${v.test.correct} of ${v.test.n}), against
+      ${v.sql_test.accuracy.toFixed(1)}% for the SQL agent and ${v.published_test.accuracy.toFixed(1)}% for published
+      TrialGraph on the same questions. On all ${v.full.n}, which include the dev half, it scores
+      ${v.full.accuracy.toFixed(1)}%. ${v.routed} answers were counted from the graph; those cite computed rows,
+      not protocol text. The published rows above are the original run (TrialGraph v1) and are unchanged.
+      <a href="/reports/eval_v2_results.json">reports/eval_v2_results.json</a></p></div>`;
+}
+
 /* ---------- Overview ---------- */
 
 async function loadOverview() {
   const rows = $("#overview-results");
   try {
     const s = await getSummary();
-    rows.innerHTML = resultRowsHtml(s);
+    rows.innerHTML = `<p class="run-label">Published benchmark run (TrialGraph v1)</p>` + resultRowsHtml(s) + liveHtml(s);
     rows.setAttribute("aria-busy", "false");
     $("#overview-caption").textContent = `${s.questions} questions about the ${s.corpus_trials} protocols in the ` +
       `benchmark set, answered by every system with the same model (${s.llm_model}, temperature ${s.llm_temperature}) ` +
@@ -431,8 +540,10 @@ async function loadOverview() {
     const graph = s.systems.find((x) => x.key === "trialgraph");
     $("#overview-loses").innerHTML = `<strong>Where it loses.</strong> ${leaderHtml(s)}TrialGraph is also slower: its median answer takes ` +
       `${ms(graph.latency_p50_ms)}, ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's ${ms(hybrid.latency_p50_ms)}. ` +
-      `It is wrong on ${s.losses.length} question${s.losses.length === 1 ? "" : "s"} that a vector baseline gets right, ` +
-      `mostly rankings of how often each outcome designation occurs. <a href="#/benchmark">See them in the benchmark</a>.`;
+      `In the published run (v1) it is wrong on ${s.losses.length} question${s.losses.length === 1 ? "" : "s"} that a ` +
+      `vector baseline gets right, mostly rankings of how often each outcome designation occurs` +
+      (s.live ? `; the live app (v2) gets ${s.losses.filter((l) => l.live_correct).length} of them right by counting ` +
+        `from the graph` : "") + `. <a href="#/benchmark">See them in the benchmark</a>.`;
   } catch (err) {
     rows.innerHTML = errorHtml(err, "Benchmark results are not available.");
   }
@@ -443,8 +554,12 @@ async function loadOverview() {
 let compareCitations = [];
 let hybridCitations = [];
 
-function compareColumn(el, side, data, gold) {
+function compareColumn(el, side, data, gold, error = null) {
   const body = el.querySelector(".column-body");
+  if (error) {  // this system's own failure, in its own column; the other column still shows its answer
+    body.innerHTML = errorHtml({ message: error.detail }, "This system did not answer.");
+    return;
+  }
   if (!data) {
     body.innerHTML = `<p class="muted">No answer from this system.</p>`;
     return;
@@ -453,56 +568,166 @@ function compareColumn(el, side, data, gold) {
     : `<span class="verdict ${side.correct ? "correct" : "incorrect"}">${side.correct ? "Correct" : "Incorrect"}</span>`;
   const trials = side.trials || [];
   const strip = TG.coverageStrip({ trials, total: side.total, color: side.color,
-    label: `${trials.length} of ${side.total} trials reached the model` });
-  body.innerHTML = verdict + answerHtml(data) + strip + metricsHtml([
-    ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)],
-    ["Cost", usd(data.cost_usd)], ["Citations", (data.citations || []).length],
+    // A counted answer reads every trial; its dots mark the trials in the counted groups.
+    label: data.computed ? `Counted over all ${side.total} trials; ${trials.length} are in the counted groups`
+      : `${trials.length} of ${side.total} trials reached the model` });
+  body.innerHTML = verdict + answerHtml(data) + computedHtml(data.computed) + strip + metricsHtml([
+    ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)], ["Cost", usd(data.cost_usd)],
+    data.computed ? ["Computed rows", data.computed.rows.length] : ["Citations", (data.citations || []).length],
   ]);
 }
 
+/* One status line for the whole comparison, above both columns: index preparation and failures are about the
+   comparison, not about either system, so they never render inside a column. */
+function compareStatus(html, kind = "info") {
+  const el = $("#compare-status");
+  el.className = `compare-status ${kind}`;
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+
+// Waits until /health reports the comparison index ready. Throws on a build failure or after `limitMs`.
+// Resolves when /health reports the graph reachable. If it is not, calls `onWait` (the caller frees its button),
+// shows the real cause and polls; returns early when `run()` says this comparison was superseded. Throws after
+// `limitMs`.
+async function waitForGraph(run, onWait = () => {}, limitMs = 300000) {
+  const t0 = performance.now();
+  for (let first = true; ; first = false) {
+    let h = null;
+    try { h = await api("/health"); } catch { /* server restarting: keep waiting */ }
+    if (h && h.hydradb) return;
+    if (first) {
+      onWait();
+      $("#compare-columns").hidden = true;
+      compareStatus(`<p class="loading" role="status"><span class="step">The graph database is not responding,
+        so the comparison cannot run yet. It is sent as soon as the graph is back.</span></p>`, "failed");
+    }
+    if (performance.now() - t0 > limitMs) {
+      throw new Error("The graph database is still not responding. Try again later.");
+    }
+    await new Promise((ok) => setTimeout(ok, 3000));
+    if (run()) return;
+  }
+}
+
+async function waitForCompareIndex(limitMs = 600000) {
+  const t0 = performance.now();
+  for (;;) {
+    let h = null;
+    try { h = await api("/health"); } catch { /* the server may be restarting; keep waiting */ }
+    if (h && h.compare_index === "ready") return;
+    if (h && h.compare_index === "failed") {
+      throw new Error("The hybrid RAG index could not be built on this server, so the comparison cannot run.");
+    }
+    if (performance.now() - t0 > limitMs) throw new Error("The comparison index is still not ready. Try again later.");
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+}
+
+let compareRun = 0;  // a newer comparison (an example clicked while one waits) supersedes an older one
+
 async function runCompare({ id = null, question = null } = {}) {
+  const run = ++compareRun;
+  const stale = () => run !== compareRun;
   const form = $("#compare-form");
   const btn = form.querySelector("button[type=submit]");
+  compareStatus("");
   if (id && !question) {
     try {
       question = (await api(`/benchmark/questions/${encodeURIComponent(id)}`)).question;
     } catch (err) {
-      $("#compare-columns").hidden = false;
-      $("#col-graph .column-body").innerHTML = errorHtml(err, "That example is not in the benchmark results.");
+      $("#compare-columns").hidden = true;
+      compareStatus(errorHtml(err, "That example is not in the benchmark results."), "failed");
       return;
     }
   }
   if (!question) return;
   $("#compare-question").value = question;
   $("#compare-gold").hidden = true;
-  $("#compare-columns").hidden = false;
   $("#compare-evidence").hidden = true;
-  const stops = ["#col-hybrid", "#col-graph"].map((c) => startLoading($(`${c} .column-body`), ANSWER_STEPS));
-  btn.disabled = true;
+  if (answersOff) {
+    $("#compare-columns").hidden = true;
+    compareStatus(errorHtml({ message: NO_KEY_NOTE }, "The comparison cannot run."), "failed");
+    return;
+  }
+  // While a request is out the button is locked; while waiting (index, graph, busy) it is free, so a new question
+  // can supersede the waiting one.
+  const lock = (on) => {
+    if (on) btn.dataset.running = "1"; else delete btn.dataset.running;
+    btn.disabled = on || answersOff;
+  };
+  lock(true);
+  let stops = [];
   try {
-    // The hybrid index builds for about 15 s after the server starts; /compare answers 503 until then.
+    await waitForGraph(stale, () => lock(false));  // the button is free only while actually waiting
+    if (!stale()) lock(true);
+    if (stale()) return;
+    compareStatus("");
     let r;
-    for (let attempt = 0; ; attempt++) {
+    for (let busy = 0; ; ) {
+      $("#compare-columns").hidden = false;
+      stops = ["#col-hybrid", "#col-graph"].map((c) => startLoading($(`${c} .column-body`), ANSWER_STEPS));
       try {
         [r] = await Promise.all([api("/compare", { method: "POST", body: { question, as_of: null } }), trialsReady]);
+        // TrialGraph had no free answer slot: say so, wait, and ask again without a click.
+        if (r.graph_error && r.graph_error.kind === "busy" && busy++ < 10) {
+          stops.forEach((s) => s());
+          $("#compare-columns").hidden = true;
+          compareStatus(`<p class="loading" role="status"><span class="step">The server is busy answering other
+            questions. Retrying in a few seconds.</span></p>`);
+          lock(false);
+          await new Promise((ok) => setTimeout(ok, 3000));
+          if (stale()) return;
+          lock(true);
+          compareStatus("");
+          continue;
+        }
         break;
       } catch (err) {
-        if (err.status !== 503 || !/still building/.test(err.message) || attempt >= 6) throw err;
-        document.querySelectorAll("#compare-columns .loading .step").forEach((el) => {
-          el.dataset.fixed = "1";
-          el.textContent = "Preparing the comparison index; this takes about 15 seconds after the server starts";
-        });
-        await new Promise((ok) => setTimeout(ok, 5000));
+        stops.forEach((s) => s());
+        if (err.busy && busy++ < 10) {  // no free answer slot: nothing ran or was billed; wait and ask again
+          $("#compare-columns").hidden = true;
+          compareStatus(`<p class="loading" role="status"><span class="step">The server is busy answering other
+            questions. Retrying in a few seconds.</span></p>`);
+          lock(false);
+          await new Promise((ok) => setTimeout(ok, 3000));
+          if (stale()) return;
+          lock(true);
+          compareStatus("");
+          continue;
+        }
+        if (!err.indexWarming) throw err;
+        // The hybrid RAG index is built once after the server starts. Wait for it, then ask again.
+        $("#compare-columns").hidden = true;
+        const t0 = performance.now();
+        compareStatus(`<p class="loading" role="status"><span class="elapsed">0 s</span><span class="step">Preparing the
+          comparison index. This happens once after the server starts; the question is sent as soon as it is ready.</span></p>`);
+        const elapsed = $("#compare-status .elapsed");
+        const tick = setInterval(() => { elapsed.textContent = `${Math.round((performance.now() - t0) / 1000)} s`; }, 500);
+        lock(false);
+        try { await waitForCompareIndex(); } finally { clearInterval(tick); }
+        if (!stale()) lock(true);
+        if (stale()) return;
+        compareStatus("");
       }
+    }
+    if (stale()) { stops.forEach((s) => s()); return; }
+    // Both sides failed for the same server-wide reason (no model key, graph down): one shared message.
+    if (r.graph_error && r.hybrid_error && r.graph_error.detail === r.hybrid_error.detail) {
+      stops.forEach((s) => s());
+      $("#compare-columns").hidden = true;
+      compareStatus(errorHtml({ message: r.graph_error.detail }, "The comparison did not finish."), "failed");
+      return;
     }
     let verdict = { graph: null, hybrid: null };
     if (r.gold != null) {
       try {
         verdict = (await api("/benchmark/grade", { method: "POST", body: { question,
-          replies: { graph: r.graph.answer || "", hybrid: (r.hybrid && r.hybrid.answer) || "" } } })).correct;
+          replies: { graph: (r.graph && r.graph.answer) || "", hybrid: (r.hybrid && r.hybrid.answer) || "" } } })).correct;
       } catch { /* grading is optional; the answers still show */ }
     }
     stops.forEach((s) => s());
+    if (stale()) return;
     if (r.gold != null) {
       $("#compare-gold").innerHTML = `<strong>Benchmark answer:</strong> ${esc(r.gold)}. ` +
         `<span class="muted">Correct and incorrect are graded with the same rules as the benchmark run.</span>`;
@@ -511,24 +736,25 @@ async function runCompare({ id = null, question = null } = {}) {
     const total = r.corpus_trials || TOTAL_TRIALS;
     compareColumn($("#col-hybrid"), {
       correct: verdict.hybrid, trials: r.hybrid ? r.hybrid.trials_covered : [], color: COLORS.hybrid, total,
-    }, r.hybrid, r.gold);
+    }, r.hybrid && { ...r.hybrid, options: r.options }, r.gold, r.hybrid_error);
     compareColumn($("#col-graph"), {
       correct: verdict.graph, trials: r.graph_trials_covered, color: COLORS.trialgraph, total,
-    }, r.graph, r.gold);
-    compareCitations = r.graph.citations || [];
+    }, r.graph, r.gold, r.graph_error);
+    compareCitations = (r.graph && r.graph.citations) || [];
     hybridCitations = (r.hybrid && r.hybrid.citations) || [];
-    if (r.graph.path && r.graph.path.length) {
+    if (r.graph && r.graph.path && r.graph.path.length) {
       $("#compare-evidence").hidden = false;
       TG.evidenceGraph($("#compare-evidence .evidence-graph"), { path: r.graph.path, meta: r.graph.path_meta,
         onSelect: (info) => openGraphNode(info, compareCitations) });
     }
   } catch (err) {
     stops.forEach((s) => s());
-    $("#col-hybrid .column-body").innerHTML = "";
-    $("#col-graph .column-body").innerHTML = errorHtml(err, err.status === 429
-      ? "The comparison limit was reached." : "The comparison did not finish.");
+    if (stale()) return;
+    $("#compare-columns").hidden = true;
+    compareStatus(errorHtml(err, err.status === 429 ? "The comparison limit was reached."
+      : "The comparison did not finish."), "failed");
   } finally {
-    btn.disabled = false;
+    if (!stale()) lock(false);
   }
 }
 
@@ -543,13 +769,28 @@ $("#col-hybrid").addEventListener("click", (e) => {
 $("#compare-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = $("#compare-question").value.trim();
-  if (q) location.hash = `#/compare?q=${encodeURIComponent(q)}`;
+  if (!q) {  // whitespace only: say so, and clear any earlier result or error
+    $("#compare-columns").hidden = true;
+    $("#compare-gold").hidden = true;
+    compareStatus(errorHtml({ message: "Type a question first." }, "Nothing to compare."), "failed");
+    return;
+  }
+  goCompare(`#/compare?q=${encodeURIComponent(q)}`);
 });
+// Same question again (a retry): the hash does not change, so run it directly.
+function goCompare(hash) {
+  if (location.hash === hash) {
+    const p = new URLSearchParams(hash.split("?")[1]);
+    runCompare({ id: p.get("id"), question: p.get("q") });
+  } else {
+    location.hash = hash;
+  }
+}
 document.querySelectorAll("[data-compare-id]").forEach((b) => b.addEventListener("click", () => {
-  location.hash = `#/compare?id=${b.dataset.compareId}`;
+  goCompare(`#/compare?id=${b.dataset.compareId}`);
 }));
 document.querySelectorAll("[data-compare-q]").forEach((b) => b.addEventListener("click", () => {
-  location.hash = `#/compare?q=${encodeURIComponent(b.dataset.compareQ)}`;
+  goCompare(`#/compare?q=${encodeURIComponent(b.dataset.compareQ)}`);
 }));
 
 /* ---------- Amendments ---------- */
@@ -558,6 +799,8 @@ let trials = [];
 
 async function loadTrials() {
   trials = await api("/trials");
+  document.querySelectorAll("#view-amendments .controls select, #view-amendments .controls input, #run-diff").forEach((c) => { c.disabled = false; });
+  $("#redline").hidden = true;
   const sel = $("#trial-select");
   const ordered = [...trials.filter((t) => t.has_history), ...trials.filter((t) => !t.has_history)];
   sel.innerHTML = ordered.map((t) => `<option value="${esc(t.nct_id)}">${esc(t.nct_id)}, ${
@@ -670,7 +913,9 @@ async function loadBench() {
       <p class="bench-meta">${s.questions} questions about ${s.corpus_trials} protocols, run on ${esc(readableDate(s.generated_at))}
         with ${esc(s.llm_model)} at temperature ${s.llm_temperature} for every system. Every number on this page is read from
         <a href="/reports/eval_results.json">reports/eval_results.json</a>, which <code>make eval</code> writes.</p>
+      <p class="run-label">Published benchmark run (TrialGraph v1)</p>
       <div class="result-rows">${resultRowsHtml(s)}</div>
+      ${liveHtml(s)}
 
       <section class="bench-section" aria-labelledby="b-sys">
         <h2 id="b-sys">Accuracy, cost and speed</h2>
@@ -708,14 +953,16 @@ async function loadBench() {
       </section>` : ""}
 
       <section class="bench-section" aria-labelledby="b-loss">
-        <h2 id="b-loss">Where TrialGraph loses</h2>
-        <p>${leaderHtml(s)}${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph is wrong.
+        <h2 id="b-loss">Where published TrialGraph (v1) loses</h2>
+        <p>${leaderHtml(s)}${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph v1 is wrong.
+          The last columns show the live app's system (v2) on the same question; Compare runs it live.
           TrialGraph's median latency is ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Questions TrialGraph gets wrong table"><table>
-          <thead><tr><th>Question</th><th>Right</th><th>Benchmark answer</th><th>TrialGraph answered</th><th><span class="visually-hidden">Compare</span></th></tr></thead>
+          <thead><tr><th>Question</th><th>Right</th><th>Benchmark answer</th><th>TrialGraph v1 answered</th><th>Live app (v2)</th><th><span class="visually-hidden">Compare</span></th></tr></thead>
           <tbody>${s.losses.map((l) => `<tr><td>${esc(l.question)}</td><td>${esc(l.right.join(", "))}</td>
             <td>${esc(l.gold)}</td><td>${esc(l.trialgraph.slice(0, 120))}</td>
-            <td><a href="#/compare?id=${esc(l.id)}">Compare</a></td></tr>`).join("")}</tbody>
+            <td>${l.live_correct == null ? "not run" : l.live_correct ? "Correct" : "Incorrect"}</td>
+            <td><a href="#/compare?id=${esc(l.id)}">Compare live</a></td></tr>`).join("")}</tbody>
         </table></div>
       </section>
 
@@ -886,7 +1133,15 @@ function route() {
   const titles = { overview: "TrialGraph", compare: "Compare", ask: "Ask the graph", amendments: "Protocol amendments", check: "Protocol check", benchmark: "Benchmark" };
   document.title = name === "overview" ? "TrialGraph: protocol questions answered from a graph, with citations" : `${titles[name]}: TrialGraph`;
   if (name === "overview" && !loaded.overview) { loaded.overview = true; loadOverview(); }
-  if (name === "amendments" && !loaded.amend) { loaded.amend = true; loadTrials().catch((err) => { $("#redline").hidden = false; $("#redline").innerHTML = errorHtml(err, "The trial list could not be read."); }); }
+  if (name === "amendments" && !loaded.amend) {
+    loaded.amend = true;
+    loadTrials().catch((err) => {
+      loaded.amend = false;  // visiting the page again retries
+      document.querySelectorAll("#view-amendments .controls select, #view-amendments .controls input, #run-diff").forEach((c) => { c.disabled = true; });
+      $("#redline").hidden = false;
+      $("#redline").innerHTML = errorHtml(err, "The trial list could not be read, so amendments cannot be shown.");
+    });
+  }
   if (name === "benchmark" && !loaded.bench) { loaded.bench = true; loadBench(); }
   if (name === "compare") {
     const params = new URLSearchParams(query || "");

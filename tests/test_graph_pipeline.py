@@ -196,7 +196,7 @@ def test_qa_singleton_opens_one_graph_under_concurrent_first_calls(monkeypatch):
             await asyncio.sleep(0.01)
             return self
 
-    monkeypatch.setattr(ingest, "open_graph", lambda settings: opened.append(1) or G())
+    monkeypatch.setattr(ingest, "open_graph", lambda settings, **kw: opened.append(1) or G())
     monkeypatch.setattr(llm_mod, "LiteLLM", lambda settings: FakeLLM("x"))
     monkeypatch.setattr(gr, "_default", None)
     monkeypatch.setattr(gr, "_default_lock", asyncio.Lock())

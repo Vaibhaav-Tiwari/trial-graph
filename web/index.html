@@ -72,12 +72,14 @@
           <textarea id="compare-question" rows="3" required></textarea>
           <button type="submit" class="button primary">Compare</button>
         </div>
+        <p class="key-note small" role="status" hidden>Answers are off: this server has no language model key configured.</p>
         <div class="presets" role="group" aria-label="Example questions">
           <span class="muted">Examples:</span>
           <button type="button" class="link-button" data-compare-id="653d8a1dc9af87b2">Intervention types in both outcome groups</button>
           <button type="button" class="link-button" data-compare-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Adult eligibility of two trials</button>
         </div>
       </form>
+      <div id="compare-status" class="compare-status" hidden></div>
       <p id="compare-gold" class="gold" hidden></p>
       <div id="compare-columns" class="columns" hidden>
         <article class="column" id="col-hybrid" aria-labelledby="col-hybrid-title">
@@ -104,6 +106,7 @@
           <textarea id="question" rows="3" required placeholder="For example: which trials use a Device intervention, and what is each trial's minimum age?"></textarea>
           <button type="submit" class="button primary">Ask</button>
         </div>
+        <p class="key-note small" role="status" hidden>Answers are off: this server has no language model key configured.</p>
         <div class="field-inline">
           <label for="query-asof">Answer as the protocol stood on</label>
           <input id="query-asof" type="date">

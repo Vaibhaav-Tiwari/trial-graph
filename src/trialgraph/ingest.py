@@ -589,11 +589,11 @@ async def ingest_documents(
     return totals
 
 
-def open_graph(settings: Settings):
+def open_graph(settings: Settings, **driver_options):
     from selfgraph import SelfGraph
 
     return SelfGraph(
-        make_store(settings),
+        make_store(settings, **driver_options),
         namespace=settings.namespace,
         schema=build_schema(),
         schema_mode="strict",

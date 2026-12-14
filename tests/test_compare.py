@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from trialgraph.api import BenchmarkOptions, create_app
-from trialgraph.compare import HybridBaseline, RequestGuard
+from trialgraph.compare import INDEX_FAILED, INDEX_WARMING, HybridBaseline, RequestGuard
 from trialgraph.config import Settings
 from trialgraph.llm import LLMReply
 from trialgraph.models import Citation, GraphAnswer
@@ -124,7 +124,8 @@ def test_503_while_the_index_warms_and_health_stays_up():
     hybrid = HybridBaseline(slow_build, SlowLLM)
     with TestClient(make_app(hybrid=hybrid)) as client:
         r = client.post("/compare", json={"question": QUESTION})
-        assert r.status_code == 503 and "still building" in r.json()["detail"]
+        assert r.status_code == 503 and r.headers["X-Compare-Index"] == "warming"
+        assert r.json()["detail"] == INDEX_WARMING
         t = time.perf_counter()
         health = client.get("/health")
         assert time.perf_counter() - t < 2
@@ -143,7 +144,8 @@ def test_503_names_the_error_when_the_index_fails():
     assert hybrid.ready.wait(5)
     with TestClient(make_app(hybrid=hybrid)) as client:
         r = client.post("/compare", json={"question": QUESTION})
-    assert r.status_code == 503 and "eval_results.json is missing" in r.json()["detail"]
+    assert r.status_code == 503 and r.json()["detail"] == INDEX_FAILED  # cause logged, no file paths shown
+    assert r.headers["X-Compare-Index"] == "failed"  # a real failure, so the UI shows it instead of waiting
 
 
 def test_rate_limit_applies_to_compare_and_query():
@@ -153,7 +155,7 @@ def test_rate_limit_applies_to_compare_and_query():
         assert client.post("/compare", json={"question": QUESTION}).status_code == 200
         assert client.post("/query", json={"question": QUESTION}).status_code == 200
         r = client.post("/query", json={"question": QUESTION})
-        assert r.status_code == 429 and "rate limit" in r.json()["detail"]
+        assert r.status_code == 429 and "rate limit" in r.json()["detail"] and "TRIALGRAPH" not in r.json()["detail"]
         assert client.post("/compare", json={"question": QUESTION}).status_code == 429
         now[0] = 61.0  # the window has passed
         assert client.post("/compare", json={"question": QUESTION}).status_code == 200
@@ -165,7 +167,7 @@ def test_spend_cap_counts_both_answers():
         assert client.post("/compare", json={"question": QUESTION}).status_code == 200
         assert guard.spent_usd == pytest.approx(0.005)  # graph 0.003 + Baseline B 0.002
         r = client.post("/compare", json={"question": QUESTION})
-        assert r.status_code == 429 and "spend cap" in r.json()["detail"]
+        assert r.status_code == 429 and "spending limit" in r.json()["detail"] and "TRIALGRAPH" not in r.json()["detail"]
         assert client.get("/health").json()["spend_usd"] == pytest.approx(0.005)
 
 

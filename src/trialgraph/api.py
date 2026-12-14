@@ -22,19 +22,26 @@ from datetime import time as dtime
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
+from selfgraph.errors import NotFoundError, ValidationError
 
 from trialgraph.benchmark_api import EvalResults
 from trialgraph.benchmark_api import make_router as benchmark_router
 from trialgraph.compare import HybridBaseline, RequestGuard
 from trialgraph.compare import register as register_compare
-from trialgraph.config import REPO_ROOT, Settings, make_store
+from trialgraph.config import REPO_ROOT, Settings, make_store, serve_driver_options
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
+from trialgraph.public_errors import (
+    QuerySlots,
+    answer_timeout_s,
+    check_question_length,
+    public_error,
+    raise_public,
+)
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +64,32 @@ SECTION_BY_REL = {
     "HAS_STUDY_DESIGN": "Design",
     "SPONSORED_BY": "Sponsor",
 }
+
+
+HEALTH_TIMEOUT_S = 3.0
+
+
+def read_only_mode() -> bool:
+    """Public deployment (TRIALGRAPH_READ_ONLY=1, as in the deploy compose file): hide internals from /health."""
+    return os.environ.get("TRIALGRAPH_READ_ONLY", "0") == "1"
+
+
+async def _until_disconnect(request: Request, aw):
+    """Await ``aw``; cancel it if the client goes away first, so abandoned requests stop holding the graph."""
+    task = asyncio.ensure_future(aw)
+
+    async def watch():
+        while not task.done():
+            if await request.is_disconnected():
+                task.cancel()
+                return
+            await asyncio.sleep(0.5)
+
+    watcher = asyncio.ensure_future(watch())
+    try:
+        return await task
+    finally:
+        watcher.cancel()
 
 
 def _parse_as_of(value: str | None) -> datetime | None:
@@ -162,7 +195,7 @@ class Graphs:
         from trialgraph.schema import build_schema
 
         return SelfGraph(
-            make_store(self.settings),
+            make_store(self.settings, **serve_driver_options()),
             namespace=namespace,
             schema=build_schema(),
             schema_mode="strict",
@@ -400,6 +433,7 @@ def create_app(
     guard: RequestGuard | None = None,
     answer_stream_fn: Any | None = None,
     draft_check_fn: Any | None = None,
+    slots: QuerySlots | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
@@ -411,6 +445,10 @@ def create_app(
         backend = getattr(answer_fn, "backend", "injected")
         answer_stream_fn = answer_stream_fn or _stream_from_answer_fn(answer_fn)
     warm_graph = answer_fn is _graph_rag_answer
+    from trialgraph.graph_rag import serve_aggregate_routing, serve_settings
+
+    # What /query and /compare answer from (TrialGraph v2 by default); the other endpoints read settings.namespace.
+    served = {"answer_namespace": serve_settings().namespace, "aggregate_routing": serve_aggregate_routing()}
     if isinstance(options_lookup, BenchmarkOptions):
         bench_options = options_lookup
     elif options_lookup is not None:
@@ -419,14 +457,19 @@ def create_app(
         bench_options = BenchmarkOptions.from_settings(settings)
     hybrid = hybrid or HybridBaseline.from_settings(settings)
     guard = guard or RequestGuard.from_env()
+    slots = slots or QuerySlots.from_env()
     history = _history_index(settings.data_dir)
     charts_dir = settings.reports_dir / "charts"
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         bench_options.start()  # read the tier_a answer options in the background
+        # Both warm-ups are on by default for local and deploy runs. With TRIALGRAPH_COMPARE_WARMUP=0 the first
+        # /compare starts the index build and waits for it (the UI shows "Preparing the comparison index").
         if os.environ.get("TRIALGRAPH_COMPARE_WARMUP", "1") != "0":
-            hybrid.start()  # build the Baseline B index in the background; with 0, the first /compare starts it
+            hybrid.start()  # build the hybrid RAG index in the background
+        else:
+            log.warning("TRIALGRAPH_COMPARE_WARMUP=0: the comparison index builds on the first /compare")
         warm_task = None
         if warm_graph and os.environ.get("TRIALGRAPH_GRAPH_WARMUP", "1") != "0":
             from trialgraph.graph_rag import warm
@@ -436,19 +479,41 @@ def create_app(
             warm_task.add_done_callback(
                 lambda t: t.cancelled() or t.exception() is None
                 or log.warning("graph cache warm-up failed: %s", t.exception()))
+        elif warm_graph:
+            log.warning("TRIALGRAPH_GRAPH_WARMUP=0: the first questions read the graph cold")
         yield
         if warm_task is not None and not warm_task.done():
             warm_task.cancel()
 
     app = FastAPI(title="TrialGraph", version="0.1.0", lifespan=lifespan)
 
+    @app.exception_handler(Exception)
+    async def unhandled(_request, exc: Exception):
+        """Any failure not mapped by an endpoint: a plain message (503 when the graph is down), never internals."""
+        status, detail, kind = public_error(exc)
+        log.warning("request failed (%s): %r", kind, exc)
+        return JSONResponse({"detail": detail}, status_code=status, headers={"X-Error-Kind": kind})
+
     @app.get("/health")
     async def health() -> dict[str, Any]:
+        """Never hangs: the graph probe has HEALTH_TIMEOUT_S, and a slow or failed probe reports degraded."""
         graph_ok, detail = True, None
         try:
-            await graphs.eval.entities.list(type="Trial", limit=1)
-        except (SelfGraphError, OSError) as exc:  # report, do not crash the health check
-            graph_ok, detail = False, str(exc)
+            await asyncio.wait_for(graphs.eval.entities.list(type="Trial", limit=1), HEALTH_TIMEOUT_S)
+        except TimeoutError:
+            graph_ok, detail = False, f"The graph database did not answer within {HEALTH_TIMEOUT_S:.0f} s."
+        except Exception as exc:  # noqa: BLE001 - report any failure, do not crash the health check
+            log.warning("health probe failed: %r", exc)
+            graph_ok, detail = False, public_error(exc)[1]
+        public = {
+            "status": "ok" if graph_ok else "degraded",
+            "hydradb": graph_ok,
+            "hydradb_error": detail,
+            "llm_key_present": bool(settings.llm_api_key),
+            "compare_index": hybrid.status,
+        }
+        if read_only_mode():  # public deployment: no namespaces, backends or limits
+            return public
         return {
             "status": "ok" if graph_ok else "degraded",
             "hydradb": graph_ok,
@@ -456,12 +521,15 @@ def create_app(
             "namespace": settings.namespace,
             "review_namespace": review_ns,
             "answer_backend": backend,
+            **(served if backend == "graph_rag" else {}),
             "llm_key_present": bool(settings.llm_api_key),
             "compare_index": hybrid.status,
-            "compare_index_error": hybrid.error,
+            "compare_index_error": "the index could not be built (see the server log)" if hybrid.error else None,
             "spend_usd": round(guard.spent_usd, 6),
             "spend_cap_usd": guard.max_spend_usd,
             "rate_limit_per_min": guard.rate_per_min,
+            "answers_running": slots.in_use,
+            "answer_slots": slots.size,
         }
 
     @app.get("/trials")
@@ -483,9 +551,10 @@ def create_app(
         return out
 
     @app.post("/query")
-    async def query(body: QueryIn) -> dict[str, Any]:
+    async def query(body: QueryIn, request: Request) -> dict[str, Any]:
         if not body.question.strip():
-            raise HTTPException(422, "question is empty")
+            raise HTTPException(422, "Type a question first.")
+        check_question_length(body.question)
         if body.options:
             options, options_source, options_status = body.options, "request", "request"
         else:
@@ -493,7 +562,14 @@ def create_app(
             options_source = "benchmark:tier_a" if options else None
         as_of = _parse_as_of(body.as_of)
         guard.check()
-        result = await answer_fn(body.question, as_of=as_of, options=options)
+        async with slots.slot():
+            try:
+                result = await _until_disconnect(request, asyncio.wait_for(
+                    answer_fn(body.question, as_of=as_of, options=options), answer_timeout_s()))
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - mapped to a plain message
+                raise_public(exc)
         guard.add(result.cost_usd)
         return _graph_payload(result, options, options_source, options_status)
 
@@ -503,7 +579,8 @@ def create_app(
         ``text`` ({delta}) as the model writes, then ``done`` with the same payload /query returns, or
         ``error`` ({detail})."""
         if not body.question.strip():
-            raise HTTPException(422, "question is empty")
+            raise HTTPException(422, "Type a question first.")
+        check_question_length(body.question)
         if body.options:
             options, options_source, options_status = body.options, "request", "request"
         else:
@@ -513,18 +590,24 @@ def create_app(
         guard.check()
 
         async def events():
+            # The slot is taken inside the stream so a client that disconnects (Starlette cancels this generator)
+            # always releases it, and the cancellation stops the graph and model work with it.
             try:
-                async for event in answer_stream_fn(body.question, as_of=as_of, options=options):
-                    if event[0] == "stage":
-                        yield _sse("stage", {"name": event[1], "status": event[2]})
-                    elif event[0] == "text":
-                        yield _sse("text", {"delta": event[1]})
-                    elif event[0] == "answer":
-                        guard.add(event[1].cost_usd)
-                        yield _sse("done", _graph_payload(event[1], options, options_source, options_status))
-            except Exception as exc:
-                log.exception("streamed query failed")
-                yield _sse("error", {"detail": f"The answer failed: {exc}"})
+                async with slots.slot(), asyncio.timeout(answer_timeout_s()):
+                    async for event in answer_stream_fn(body.question, as_of=as_of, options=options):
+                        if event[0] == "stage":
+                            yield _sse("stage", {"name": event[1], "status": event[2]})
+                        elif event[0] == "text":
+                            yield _sse("text", {"delta": event[1]})
+                        elif event[0] == "answer":
+                            guard.add(event[1].cost_usd)
+                            yield _sse("done", _graph_payload(event[1], options, options_source, options_status))
+            except HTTPException as exc:  # no slot: the UI retries
+                yield _sse("error", {"detail": exc.detail, "kind": "busy" if exc.status_code == 503 else "http"})
+            except Exception as exc:  # noqa: BLE001 - mapped to a plain message
+                _status, detail, kind = public_error(exc)
+                log.warning("streamed query failed (%s): %r", kind, exc)
+                yield _sse("error", {"detail": detail, "kind": kind})
 
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -544,7 +627,7 @@ def create_app(
         }
 
     register_compare(app, answer_fn=answer_fn, bench_options=bench_options, hybrid=hybrid, guard=guard,
-                     graph_payload=_graph_payload, parse_as_of=_parse_as_of)
+                     graph_payload=_graph_payload, parse_as_of=_parse_as_of, slots=slots)
 
     @app.get("/path")
     async def path(
@@ -697,14 +780,14 @@ def create_app(
     async def eval_summary() -> str:
         path = settings.reports_dir / "eval_summary.md"
         if not path.is_file():
-            raise HTTPException(404, "reports/eval_summary.md does not exist yet; run make eval")
+            raise HTTPException(404, "Benchmark results have not been produced on this server yet.")
         return path.read_text()
 
     @app.get("/reports/eval_results.json")
     async def eval_results_file() -> FileResponse:
         path = settings.reports_dir / "eval_results.json"
         if not path.is_file():
-            raise HTTPException(404, "reports/eval_results.json does not exist yet; run make eval")
+            raise HTTPException(404, "Benchmark results have not been produced on this server yet.")
         return FileResponse(path, media_type="application/json")
 
     @app.get("/reports/charts")

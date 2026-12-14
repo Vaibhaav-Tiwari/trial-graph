@@ -124,7 +124,7 @@ A separate, disclosed rerun after the published run; the published TrialGraph ro
 | Path | What |
 |---|---|
 | `src/trialgraph/` | `schema.py` ontology, `ingest.py` ingestion, `graph_rag.py` TrialGraph, `vector_rag.py` baselines, `grader.py`, `eval_runner.py`, `llm.py`, `llm_cache.py` replay, `api.py` web API |
-| `web/` | The web app (`make ui`) |
+| `web/` | The web app (`make ui`); Ask and Compare serve TrialGraph v2 (`trialgraph_eval_v2`, aggregate routing on; `as_of` questions take the normal path) |
 | `data/ctgov/` | Frozen CT.gov records (`snapshots/`) and version histories (`history/`) |
 | `data/qa/tier_a.json` | Frozen benchmark questions and answers (CC BY 4.0) for offline re-grading |
 | `data/llm_cache/` | The prompt-hash LLM cache for `make eval-replay` |

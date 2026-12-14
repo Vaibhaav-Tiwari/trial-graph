@@ -5,7 +5,8 @@ read-only). This module is only the HTTP edge: it validates the request, calls t
 ``DraftCheckResponse`` as is. Tests inject another function with ``create_app(draft_check_fn=...)``.
 
 Errors: an empty draft is 422; an unknown indication (``KeyError``/``LookupError``) is 404; ``ValueError`` from the
-check is 422; an unreachable or unconfigured indication graph (``OSError``, ``SelfGraphError``) is 503; a
+check is 422; an unreachable or unconfigured indication graph (``OSError``, ``SelfGraphError``) is 503 (cause
+logged, not shown); a
 ``RuntimeError`` (W3.2's guard against counts that disagree, e.g. while the indication graph is
 being rebuilt) is 503 with its message; a draft over 50 kB or 200 lines is 413.
 """
@@ -76,11 +77,11 @@ def make_router(draft_check_fn: DraftCheckFn | None = None) -> APIRouter:
         except (OSError, SelfGraphError) as exc:  # the indication graph is down or not configured
             log.warning("draft check could not reach the indication graph: %s", exc)
             raise HTTPException(503, "The precedent graph for this indication is not reachable, so the draft "
-                                     f"was not checked. Start it with make up-ind, then try again. Detail: {exc}") from exc
+                                     "was not checked. Try again in a minute.") from exc
         except RuntimeError as exc:  # W3.2's consistency guard: counts disagreed between its queries
             log.warning("draft check refused inconsistent counts: %s", exc)
             raise HTTPException(503, "The precedent data returned inconsistent counts (it may be changing while "
-                                     f"it is rebuilt), so no result is shown. Try again. Detail: {exc}") from exc
+                                     "it is rebuilt), so no result is shown. Try again in a minute.") from exc
         return result.model_dump(mode="json")
 
     return router
