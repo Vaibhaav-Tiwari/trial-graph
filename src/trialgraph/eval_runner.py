@@ -576,6 +576,29 @@ async def lightrag_system(settings: Settings, llm: LLM):
 MERGE_RUNNERS = {"sql": sql_system, "lightrag": lightrag_system}
 
 
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+def _budget_guard(fn, max_cost: float):
+    """Wrap a per-question function: once the summed reported cost reaches `max_cost`, later questions do not
+    start. Questions already running finish, so the overshoot is at most one batch of `--concurrency` calls."""
+    if not max_cost:
+        return fn
+    spent = [0.0]
+
+    async def guarded(item: QAItem):
+        if spent[0] >= max_cost:
+            raise BudgetExceeded(f"spend reached ${spent[0]:.2f}")
+        res = await fn(item)
+        cost = res.get("cost_usd") if isinstance(res, dict) else None
+        if cost is not None and not math.isnan(cost):
+            spent[0] += cost
+        return res
+
+    return guarded
+
+
 async def run_merge(args: argparse.Namespace, settings: Settings, llm: LLM, items: list[QAItem],
                     lines: dict[str, set[str]]) -> int:
     """Run only `args.systems` (from MERGEABLE) and add them to the existing eval_results.json.
@@ -599,11 +622,18 @@ async def run_merge(args: argparse.Namespace, settings: Settings, llm: LLM, item
         fn, info = await MERGE_RUNNERS[system](settings, llm)
         close = info.pop("close", None)
         print(f"{LABELS[system]}: {len(items)} questions")
+        guarded = _budget_guard(fn, getattr(args, "max_cost", 0.0))
         try:
-            results = await _gather(items, fn, args.concurrency)
+            results = await _gather(items, guarded, args.concurrency)
         finally:
             if close is not None:
                 await close()
+        over = sum(isinstance(r, BudgetExceeded) for r in results)
+        if over:
+            spent = sum(c for r in results if isinstance(r, dict) and (c := r.get("cost_usd")) is not None
+                        and not math.isnan(c))
+            raise SystemExit(f"{system}: stopped at the --max-cost limit (${args.max_cost:.2f}) after spending "
+                             f"${spent:.2f}; {over} questions not run; eval_results.json not changed")
         for item, res in zip(items, results, strict=True):
             await finish(item, system, res)
         merged[system] = {
@@ -791,6 +821,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="run with a model that rejects temperature 0 (not an official run)")
     p.add_argument("--merge", action="store_true",
                    help="run only --systems (sql, lightrag) and add them to the existing eval_results.json")
+    p.add_argument("--max-cost", type=float, default=0.0,
+                   help="with --merge: stop (and write nothing) once the run's summed cost reaches this many USD")
     p.add_argument("--sample", type=int, default=0,
                    help="with --merge: a seeded, stratified sample of N questions (for systems over budget)")
     p.add_argument("--seed", type=int, default=13)

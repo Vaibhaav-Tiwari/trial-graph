@@ -226,3 +226,13 @@ def test_token_cap_keeps_the_most_recent_results():
     assert [c.nct_id for c in items.values()] == ["NCT00000002"]
     _, items2, note2 = result_context([old], token_cap=300)  # one large result: rows trimmed, not dropped
     assert note2["rows_dropped"] > 0 and 0 < len(items2) < 20
+
+
+def test_merge_stops_at_max_cost_and_writes_nothing(reports, monkeypatch):
+    settings, path, _ = reports
+    before = path.read_text()
+    monkeypatch.setitem(eval_runner.MERGE_RUNNERS, "sql", _fake_sql_runner({"a": "ANSWER: Drug", "b": "ANSWER: Drug"}))
+    args = argparse.Namespace(systems="sql", concurrency=1, max_cost=0.003)  # each question costs 0.004
+    with pytest.raises(SystemExit, match="max-cost"):
+        asyncio.run(eval_runner.run_merge(args, settings, ScriptLLM([]), _items(), {}))
+    assert path.read_text() == before
