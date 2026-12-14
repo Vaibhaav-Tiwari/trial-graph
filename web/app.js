@@ -509,7 +509,11 @@ async function waitForCompareIndex(limitMs = 180000) {
   }
 }
 
+let compareRun = 0;  // a newer comparison (an example clicked while one waits) supersedes an older one
+
 async function runCompare({ id = null, question = null } = {}) {
+  const run = ++compareRun;
+  const stale = () => run !== compareRun;
   const form = $("#compare-form");
   const btn = form.querySelector("button[type=submit]");
   compareStatus("");
@@ -547,9 +551,11 @@ async function runCompare({ id = null, question = null } = {}) {
         const elapsed = $("#compare-status .elapsed");
         const tick = setInterval(() => { elapsed.textContent = `${Math.round((performance.now() - t0) / 1000)} s`; }, 500);
         try { await waitForCompareIndex(); } finally { clearInterval(tick); }
+        if (stale()) return;
         compareStatus("");
       }
     }
+    if (stale()) return;
     let verdict = { graph: null, hybrid: null };
     if (r.gold != null) {
       try {
@@ -558,6 +564,7 @@ async function runCompare({ id = null, question = null } = {}) {
       } catch { /* grading is optional; the answers still show */ }
     }
     stops.forEach((s) => s());
+    if (stale()) return;
     if (r.gold != null) {
       $("#compare-gold").innerHTML = `<strong>Benchmark answer:</strong> ${esc(r.gold)}. ` +
         `<span class="muted">Correct and incorrect are graded with the same rules as the benchmark run.</span>`;
@@ -579,11 +586,12 @@ async function runCompare({ id = null, question = null } = {}) {
     }
   } catch (err) {
     stops.forEach((s) => s());
+    if (stale()) return;
     $("#compare-columns").hidden = true;
     compareStatus(errorHtml(err, err.status === 429 ? "The comparison limit was reached."
       : "The comparison did not finish."), "failed");
   } finally {
-    btn.disabled = false;
+    if (!stale()) btn.disabled = false;
   }
 }
 
