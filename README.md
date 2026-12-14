@@ -33,7 +33,7 @@ with the real grader and checks the 41 claims in [`claims.json`](claims.json) ag
 - Guide for AI reviewers: [`AGENTS.md`](AGENTS.md) (rubric map, file:line references, limits) and [`llms.txt`](llms.txt)
 - Evidence: [`reports/eval_results.json`](reports/eval_results.json), [`reports/eval_summary.md`](reports/eval_summary.md), [`docs/x_article.md`](docs/x_article.md)
 - Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache covers the four original systems (dense, hybrid, TrialGraph, full corpus); the SQL agent and LightRAG rows were added later and are not replayed. The cache was built from the published 2026-12-13 run (committed in `e36bfad`). A full replay with the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`, PR #24 before its rebase) matched all 1388 records ([`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md)). A full `make eval-replay` from a fresh clone at `a24e6e7`, the same code as main's `c8fff15`, also matched all 1388 with 0 cache misses ([`reports/eval_replay_a24e6e7.md`](reports/eval_replay_a24e6e7.md)). For a quick check, `make eval-replay-smoke` replays 20 questions per system. `make setup` installs the exact versions in `requirements.lock`; with them, a fresh clone at `0feac02` matched 80/80 (smoke) and 1388/1388 (full) with 0 cache misses ([`reports/eval_replay_0feac02.md`](reports/eval_replay_0feac02.md)).
-- Indication corpus without scraping or extraction spend: `make fetch-data DATA_VERSION=<v>` downloads the release asset `data-<v>` (or reads it from `DATA_FROM=<dir>`), checks its SHA-256 sums and unpacks it into `data/`. Then `make up-ind && make ingest-indication IND=ckd` writes the trial records, and `python -m trialgraph.criteria_ingest --indication ckd --criteria data/cache/criteria/ckd_criteria_v3.json` writes the normalized criteria. The version histories in the asset are for the amendment work and no ingest reads them yet. The published `trialgraph_ckd` graph was built with SelfGraph 0.3.0 plus a local keyed-seek patch (commit `11a2417122`, not upstream); `make setup` installs stock 0.3.0, which timed out at this namespace's size when the graph was repaired, so a full rebuild with the stock build is untested.
+- Indication graph (CKD, `trialgraph_ckd`): see [Indication data](#indication-data). The recommended path restores the verified graph from a release snapshot (`make fetch-graph`); rebuilding it from the frozen inputs is optional.
 - Live demo: not deployed yet; run `make ui` locally
 
 Status: runtime and dataset verification, schema and tier_a ingestion, retrieval, the vector baselines,
@@ -60,6 +60,39 @@ The tier_a split has 347 questions over 13 trials. Every system uses the same LL
 - `trialgraph_v2` is a separate, later run (`reports/eval_v2_results.json`, `reports/eval_v2_compare.json`, `scripts/eval_v2.py`), not a replacement for the TrialGraph row. Its templates were written on the dev half (`reports/split/dev.json`); the test half (`reports/split/test.json`) is its headline: 96.0% (166/173), against 93.1% (161/173) for the SQL agent and 89.0% (154/173) for published TrialGraph. Against published TrialGraph, 24 questions flipped from wrong to right and 1 from right to wrong. 163 questions took a template. Those answers cite computed template rows, not protocol text, so they have no checkable protocol citation; on the other path, 181 of 182 answers (99.5%) pass the verbatim citation check. The rerun cost $2.43. The LLM replay cache does not cover it: `make eval-replay` replays the four original systems only.
 - `make verify` checks the `trialgraph_v2` claims against `eval_v2_results.json` and `eval_v2_compare.json` as stored. It does not re-grade the v2 records. `fill_article.py --check` recomputes the dev/test/all figures for published TrialGraph, the SQL agent and `trialgraph_v2` from the records and fails if `eval_v2_compare.json` disagrees.
 - `python scripts/fill_article.py --check` fails if a number in this section or in the article is not in `eval_results.json` (or, for the `trialgraph_v2` row, in `eval_v2_results.json` or the dev/test figures it recomputes from the records), or if a data-dependent sentence in the article no longer holds. It checks that each number exists in the results. It does not check which cell a number sits in.
+
+## Indication data
+
+The CKD indication graph runs on its own HydraDB node (`make up-ind`, Bolt 7688). Both paths read a GitHub
+release `data-<v>` of this repository; nothing is scraped from CT.gov and no LLM is called. No release has
+been published yet.
+
+**Recommended: restore the verified graph.** `make fetch-graph DATA_VERSION=<v>` downloads
+`trialgraph-graph-<v>.tar.gz`, checks it against `SHA256SUMS-graph`, **stops the indication node**
+(`make down-ind`), restores its store into `INDICATION_HYDRADB_DATA_DIR` (an existing store is refused;
+`REPLACE=1` moves it aside instead of deleting it), starts the node and checks the trial, entity and source
+counts against the snapshot's manifest. `GRAPH_FROM=<dir>` reads a local copy instead of downloading.
+
+**Optional: rebuild from the frozen inputs**, in this order:
+
+| Step | Command | What it writes | Measured time |
+|---|---|---|---|
+| 1 | `make setup` | the locked environment, with SelfGraph 0.3.0 patched to `0.3.0+seek-11a2417122` (see below) | about a minute |
+| 2 | `make fetch-data DATA_VERSION=<v>` | the frozen records, histories, `ckd_criteria_v3.json` and the extraction cache under `data/` | seconds (15 MB) |
+| 3 | `make up-ind && make ingest-indication IND=ckd` | the trial records | 20 trials: 37 s. 250 trials: 224 s (`reports/write_path_seek_batch100.json`) |
+| 4 | `make ingest-criteria IND=ckd` | the normalized criteria (`data/cache/criteria/ckd_criteria_v3.json`) | 20 trials: 23 s |
+
+Cost: $0. Neither step calls an LLM; the criteria come normalized in the release. Write time per trial
+grows with the namespace (2.65x from 25 to 250 trials in the measurement above), so a linear estimate
+understates the full 876 trials. The full 876-trial rebuild has not been rerun end to end with the released
+inputs. The version histories in the release are for the amendment work; no ingest reads them yet.
+
+**Why SelfGraph is patched.** The published graph was written with SelfGraph 0.3.0 plus a keyed-seek
+change to `HydraDBStore.match_nodes` (one keyed seek per value instead of an `IN` label scan); stock 0.3.0
+timed out at this namespace's size. `make setup` applies
+[`patches/selfgraph-0.3.0-keyed-seek.patch`](patches/selfgraph-0.3.0-keyed-seek.patch) (Apache-2.0, with
+its modification notice) and checks the file's SHA-256 before and after; it refuses on any mismatch. Each
+ingested source records the build in its metadata (`selfgraph_install`).
 
 ## Quick start
 

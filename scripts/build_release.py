@@ -94,9 +94,10 @@ def release_notes(version: str, indication: str, manifest: dict, tar_name: str, 
         f"The frozen `{indication}` indication corpus, so a fresh clone can rebuild `trialgraph_{indication}` with "
         "no CT.gov requests and no extraction spend: `make fetch-data DATA_VERSION=" + version + "`, then "
         f"`make up-ind && make ingest-indication IND={indication}` (trial records), then "
-        f"`python -m trialgraph.criteria_ingest --indication {indication} --criteria "
-        f"data/cache/criteria/{manifest['dates']['criteria_file']}` (normalized criteria). No ingest reads the "
-        "version histories yet. The graph build these inputs were verified with is listed below.",
+        f"`make ingest-criteria IND={indication} CRITERIA=data/cache/criteria/{manifest['dates']['criteria_file']}` "
+        "(normalized criteria). No ingest reads the version histories yet. `make setup` patches SelfGraph to the "
+        "build listed below. To restore the verified graph instead of rebuilding it, use `make fetch-graph` "
+        "with the graph snapshot asset of the same release.",
         "",
         "## Source and attribution",
         "",
