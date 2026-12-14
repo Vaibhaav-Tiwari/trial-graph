@@ -399,12 +399,22 @@ def check_numbers(text: str, results: dict[str, Any], where: str) -> list[str]:
     return bad
 
 
+def section(text: str, heading: str, where: str) -> str:
+    """The '## <heading>' section of a markdown file, up to the next '## ' heading."""
+    m = re.search(rf"^## {re.escape(heading)}\n.*?(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    if not m:
+        raise ValueError(f"{where} has no '## {heading}' section")
+    return m.group(0)
+
+
 def readme_results(readme: str) -> str:
     """The README's '## Results' section, up to the next '## ' heading."""
-    m = re.search(r"^## Results.*?(?=^## |\Z)", readme, re.MULTILINE | re.DOTALL)
-    if not m:
-        raise ValueError("README.md has no '## Results' section")
-    return m.group(0)
+    return section(readme, "Results", "README.md")
+
+
+def benchmark_results(doc: str) -> str:
+    """docs/benchmark.md's '## Results in full': the full table and notes that moved out of the README."""
+    return section(doc, "Results in full", "docs/benchmark.md")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -413,10 +423,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--template", type=Path, default=ROOT / "docs/x_article.template.md")
     ap.add_argument("--out", type=Path, default=ROOT / "docs/x_article.md")
     ap.add_argument("--readme", type=Path, default=ROOT / "README.md")
+    ap.add_argument("--benchmark-doc", type=Path, default=ROOT / "docs/benchmark.md")
     ap.add_argument(
         "--check",
         action="store_true",
-        help="only check: fail on any article number, README Results cell, or fixed sentence that does not match",
+        help="only check: fail on any article number, README Results or docs/benchmark.md Results in full cell, or fixed "
+             "sentence that does not match",
     )
     args = ap.parse_args(argv)
     if not args.results.exists():
@@ -441,6 +453,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.readme.exists():
         try:
             stale += check_numbers(readme_results(args.readme.read_text()), results, "README.md ## Results")
+        except ValueError as exc:
+            stale.append(str(exc))
+    if args.benchmark_doc.exists():
+        try:
+            stale += check_numbers(benchmark_results(args.benchmark_doc.read_text()), results,
+                                   "docs/benchmark.md ## Results in full")
         except ValueError as exc:
             stale.append(str(exc))
     if args.check:

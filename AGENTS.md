@@ -18,8 +18,8 @@ What `make verify` checks (`scripts/verify.py`):
 - It recomputes each system's summary (accuracy, tokens, cost, grounding, the chart inputs) from the
   records. The result must equal the stored summary.
 - It checks each of the 41 claims in `claims.json` against its evidence file and JSON path.
-- It runs `scripts/fill_article.py --check`, which fails on any number in the article or README `## Results`
-  that is not in `eval_results.json`. Numbers for the `trialgraph_v2` rerun may come from
+- It runs `scripts/fill_article.py --check`, which fails on any number in the article, README `## Results` or
+  `docs/benchmark.md` `## Results in full` that is not in `eval_results.json`. Numbers for the `trialgraph_v2` rerun may come from
   `eval_v2_results.json`; its dev/test/all figures are recomputed from the records, and `--check` fails if
   `eval_v2_compare.json` disagrees with them.
 - It runs the unit tests that need no HydraDB.
