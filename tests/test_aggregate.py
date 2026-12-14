@@ -8,7 +8,7 @@ import re
 from datetime import date
 
 import pytest
-from conftest import drop_entities, hydradb_up, scratch_namespace
+from conftest import drop_entities, hydradb_up, indication_up, scratch_namespace, write_settings
 
 from trialgraph import aggregate as agg
 from trialgraph.config import Settings, make_store
@@ -25,6 +25,8 @@ from trialgraph.contracts import (
 )
 
 live = pytest.mark.skipif(not hydradb_up(), reason="HydraDB not reachable on 127.0.0.1:7687")
+# Scratch writes go to the indication node only (PR #27); `make up-ind` starts it.
+writes = pytest.mark.skipif(not indication_up(), reason="indication node not running (make up-ind)")
 
 
 def test_templates_are_read_only_and_namespaced():
@@ -105,7 +107,7 @@ def scratch():
 
     async def setup():
         ns = scratch_namespace("w3agg")
-        graph = SelfGraph(make_store(Settings.from_env()), namespace=ns)
+        graph = SelfGraph(make_store(write_settings()), namespace=ns)
         await graph.__aenter__()
         ents, rels = _fixture()
         for i in range(0, len(rels), 25):  # ingest.WRITE_BATCH
@@ -122,7 +124,7 @@ def scratch():
 
 
 @pytest.mark.integration
-@live
+@writes
 def test_every_row_lists_members(scratch):
     loop, graph = scratch
     share = loop.run_until_complete(agg.variable_share(graph, "egfr", "inclusion", before=None))
@@ -136,7 +138,7 @@ def test_every_row_lists_members(scratch):
 
 
 @pytest.mark.integration
-@live
+@writes
 def test_before_excludes_trials_first_posted_on_or_after(scratch):
     loop, graph = scratch
     assert loop.run_until_complete(agg.trials_in_scope(graph, before=date(2015, 6, 1))) == ["NCT00000001"]
