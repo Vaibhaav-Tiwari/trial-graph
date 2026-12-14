@@ -1,0 +1,248 @@
+{
+  "about": "Every headline number in README.md and docs/x_article.md, with the file and JSON path that holds it. `make verify` checks each value against its evidence file and that the display string is the value as shown. Paths starting with 'derived.' are computed from eval_results.json records by scripts/fill_article.py:derived().",
+  "claims": [
+    {
+      "id": "tg_accuracy",
+      "claim": "TrialGraph answers 89.6% of the 347 tier_a questions correctly.",
+      "display": "89.6%",
+      "value": 0.8962536023054755,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "tg_correct",
+      "claim": "TrialGraph gets 311 of 347 questions right.",
+      "display": "311",
+      "value": 311,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.correct",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hybrid_accuracy",
+      "claim": "Baseline B (token-matched hybrid RAG) scores 16.4%.",
+      "display": "16.4%",
+      "value": 0.1642651296829971,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.hybrid.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "dense_accuracy",
+      "claim": "Baseline A (dense top-10) scores 8.1%.",
+      "display": "8.1%",
+      "value": 0.08069164265129683,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.dense.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "longctx_accuracy",
+      "claim": "Reference C (all 13 documents in the prompt) scores 82.1%.",
+      "display": "82.1%",
+      "value": 0.8213256484149856,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.longctx.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "questions",
+      "claim": "The benchmark run covers 347 questions.",
+      "display": "347",
+      "value": 347,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "meta.questions",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "corpus_trials",
+      "claim": "The corpus is 13 trials.",
+      "display": "13",
+      "value": 13,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "meta.corpus_trials",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "tg_tokens",
+      "claim": "TrialGraph reads 1649 tokens per question on average.",
+      "display": "1649",
+      "value": 1648.9337175792507,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.avg_retrieved_tokens",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hybrid_tokens",
+      "claim": "Baseline B reads 1637 tokens per question on average (target 1649).",
+      "display": "1637",
+      "value": 1637.1873198847263,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.hybrid.avg_retrieved_tokens",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hybrid_target",
+      "claim": "Baseline B's token target is 1649.",
+      "display": "1649",
+      "value": 1649,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "meta.hybrid_target_tokens",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "longctx_tokens",
+      "claim": "Reference C reads 25987 tokens per question.",
+      "display": "25987",
+      "value": 25987.0,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.longctx.avg_retrieved_tokens",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "tg_abstained",
+      "claim": "TrialGraph abstains on 2 questions.",
+      "display": "2",
+      "value": 2,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.abstained",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "tg_grounding",
+      "claim": "100.0% of TrialGraph's answers cite only real protocol lines.",
+      "display": "100.0%",
+      "value": 1.0,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.citation_grounding_rate",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hybrid_trials_in_context",
+      "claim": "Baseline B has chunks from 7.2 of 13 trials in context on average.",
+      "display": "7.2",
+      "value": 7.204610951008646,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.hybrid.mean_trials_in_context",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "tg_subset",
+      "claim": "TrialGraph scores 100.0% on Subset Reasoning.",
+      "display": "100.0%",
+      "value": 1.0,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.by_question_type.Subset Reasoning.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hybrid_subset",
+      "claim": "Baseline B scores 0.0% on Subset Reasoning.",
+      "display": "0.0%",
+      "value": 0.0,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.hybrid.by_question_type.Subset Reasoning.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "loss_synthesis_c",
+      "claim": "Reference C wins Evidence Synthesis with 86.5%.",
+      "display": "86.5%",
+      "value": 0.8645833333333334,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.longctx.by_question_type.Evidence Synthesis.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "loss_synthesis_tg",
+      "claim": "TrialGraph scores 81.2% on Evidence Synthesis.",
+      "display": "81.2%",
+      "value": 0.8125,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.by_question_type.Evidence Synthesis.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "loss_latency",
+      "claim": "TrialGraph is the slowest system, p50 15912 ms.",
+      "display": "15912 ms",
+      "value": 15911.9666669867,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.latency_p50_ms",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hybrid_latency",
+      "claim": "Baseline B's p50 latency is 6938 ms.",
+      "display": "6938 ms",
+      "value": 6938.018582994118,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.hybrid.latency_p50_ms",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "tg_cost",
+      "claim": "TrialGraph costs $0.01172 per question in LLM tokens.",
+      "display": "$0.01172",
+      "value": 0.011717731988472624,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.trialgraph.cost_per_question_usd",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "loss_baseline_right",
+      "claim": "On 6 questions a baseline is right and TrialGraph is wrong.",
+      "display": "6",
+      "value": 6,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "derived.baseline_right_tg_wrong",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hint_abstain_a",
+      "claim": "168 of Baseline A's 285 abstentions say posted results were missing.",
+      "display": "168",
+      "value": 168,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "derived.posted_abstain_a",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "hint_abstain_b",
+      "claim": "133 of Baseline B's 210 abstentions say posted results were missing.",
+      "display": "133",
+      "value": 133,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "derived.posted_abstain_b",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "graph_entities",
+      "claim": "The graph holds 819 entities.",
+      "display": "819",
+      "value": 819,
+      "evidence_file": "reports/lint_report.json",
+      "json_path": "counts.entities",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "graph_relations",
+      "claim": "The graph holds 1076 current relations.",
+      "display": "1076",
+      "value": 1076,
+      "evidence_file": "reports/lint_report.json",
+      "json_path": "counts.relations",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "graph_critical_lint",
+      "claim": "SelfGraph lint reports 0 critical issues.",
+      "display": "0",
+      "value": 0,
+      "evidence_file": "reports/lint_report.json",
+      "json_path": "critical_issue_count",
+      "verify_command": "make verify"
+    }
+  ]
+}

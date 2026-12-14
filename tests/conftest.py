@@ -22,6 +22,8 @@ import uuid
 
 
 def hydradb_up(port: int = 7687) -> bool:
+    if os.environ.get("TRIALGRAPH_OFFLINE") == "1":  # make verify: never touch a local node
+        return False
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=1):
             return True
