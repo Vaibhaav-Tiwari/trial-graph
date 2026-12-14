@@ -1,0 +1,61 @@
+Modification notice (Apache License 2.0, section 4(b))
+
+This patch modifies SelfGraph (https://github.com/hydra-db/selfgraph), Copyright the SelfGraph authors,
+licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+
+- Upstream version: selfgraph 0.3.0 from PyPI, identical to upstream commit b85526aa ("Release 0.3.0").
+- Changed file: src/selfgraph/stores/hydradb.py (installed as selfgraph/stores/hydradb.py).
+  sha256 before: f466c0c454531e2f2b19afbdfa3a78b744909ea040ceff98992350314cc12716
+  sha256 after:  c4b8b99c140be10d06c4194b383b61440c29d9bede6192a72d2890b826ab6813
+- What changed: HydraDBStore.match_nodes, for a single any_of key other than "id", runs one keyed node-pattern
+  seek per value and merges and pages the rows itself, instead of one `n.key IN $list` query. Adds _dedup().
+- Why: HydraDB scans every node of the label for `n.key IN $list` but seeks on a property held in the node
+  pattern. On the CKD indication namespace (876 trials, 39,092 entities) the scan made stock 0.3.0 time out;
+  the published trialgraph_ckd graph was written with this build.
+- Source: commit 11a2417122d735f29e8f67268767757737661c17 on a local SelfGraph checkout (not upstream).
+- Modified by the TrialGraph authors, 2026-12-14. Applied by scripts/patch_selfgraph.py (make setup), which
+  checks both hashes and refuses on any mismatch. The installed build reports as 0.3.0+seek-11a2417122.
+
+diff --git a/src/selfgraph/stores/hydradb.py b/src/selfgraph/stores/hydradb.py
+index 4691248a..ec09e0f4 100644
+--- a/src/selfgraph/stores/hydradb.py
++++ b/src/selfgraph/stores/hydradb.py
+@@ -143,6 +143,10 @@ def _removes(alias: str, keys: tuple[str, ...]) -> str:
+     return ", ".join(f"{alias}.`{require_identifier(k)}`" for k in keys)
+ 
+ 
++def _dedup(values: list) -> list:
++    return list(dict.fromkeys(values))
++
++
+ def _doc(props: Mapping[str, Any]) -> str:
+     return json.dumps(dict(props), default=str)
+ 
+@@ -892,6 +896,27 @@ class HydraDBStore(AutoCommitStore):
+                 reads=[_label_key(label)],
+             )
+             return docs(res.rows)
++        if any_of and "id" not in any_of and len(any_of) == 1:
++            # HydraDB seeks on a property held in the node pattern but scans every node of the label for
++            # `n.key IN $list`, so one keyed seek per value replaces the label scan; rows merge and page here.
++            ((key, values),) = any_of.items()
++            ob = "sid" if order_by == "id" else require_identifier(order_by, "order_by")
++            rows: list[dict] = []
++            for value in _dedup(values):
++                params = {"ns": ns, "skip": 0, "limit": skip + limit}
++                pattern = _keyed("n", label, {**(equals or {}), key: value}, params)
++                where = [_same("n", "ns", "ns")]
++                where_after("n.sid", id_gt, where, params)
++                res = await self._run(
++                    f"MATCH ({pattern}) WHERE {' AND '.join(where)} "
++                    f"RETURN n.doc AS doc, n.sid AS stored_id, n.ns AS stored_ns, n.`{ob}` AS __ob"
++                    f" ORDER BY __ob SKIP $skip LIMIT $limit",
++                    params,
++                    reads=[_label_key(label)],
++                )
++                rows += res.rows
++            rows.sort(key=lambda r: (r["__ob"] is None, r["__ob"] if r["__ob"] is not None else ""))
++            return docs(rows[skip : skip + limit])
+         params = {"ns": ns, "label": label, "skip": skip, "limit": limit}
+         ids = (any_of or {}).get("id")
+         if ids is not None:

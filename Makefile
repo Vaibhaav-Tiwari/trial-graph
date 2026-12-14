@@ -13,9 +13,10 @@ S3_CONTAINER := trialgraph-s3
 # Installs the exact versions in requirements.lock, so a fresh clone gets the environment the published run
 # replays with (an embedding-library upgrade changes dense/hybrid retrieval and misses the LLM cache).
 setup:
-	uv venv -p 3.11 .venv
+	uv venv -p 3.11 --allow-existing .venv
 	uv pip sync -p .venv requirements.lock
 	uv pip install -p .venv --no-deps -e .
+	$(PY) scripts/patch_selfgraph.py
 
 # Regenerate requirements.lock after changing dependencies in pyproject.toml.
 lock:

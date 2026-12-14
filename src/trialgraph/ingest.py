@@ -547,6 +547,9 @@ def selfgraph_install() -> str:
 
     dist = distribution("selfgraph")
     raw = dist.read_text("direct_url.json")
+    marker = dist.locate_file("selfgraph/_trialgraph_build.json")  # written by scripts/patch_selfgraph.py
+    if not raw and marker.exists():
+        return f"index {dist.version} patched: {json.loads(marker.read_text())['build']}"
     if not raw:
         return f"index {dist.version}"
     info = json.loads(raw)
