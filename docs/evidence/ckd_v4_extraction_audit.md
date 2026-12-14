@@ -73,3 +73,15 @@ The rest are correctly left unparsed: consent and administrative text, lead-in l
 **Notes (not errors).**
 - NCT05832931 and NCT05836220 carry identical iPTH changes (sister protocols). Both are real.
 - NCT07029503 v1→v2 eGFR <10 → "<20 (first cohort) / <10 (remainder)" is stored as both bounds with the cohort scope lost, the same subgroup-scope issue as in the clause audit.
+
+# Re-audit: new ckd_criteria_v4.json (PR #52 head 4140791) and ckd_amendments_v2.json
+- **Known errors #52, #82 and #131: PASS.** All three are now unparsed (refused), so no wrong data remains.
+- **Free-text threshold class: PARTIAL, 19 → 14.** The ALT/AST and aPTT ULN cases are gone. Still stored as text values with `<`/`>` operators:
+  - "lower limit of normal" / "LLN" for folate and B12: NCT02586402, NCT03799627, NCT04621331, NCT04707768.
+  - "two times upper reference levels" for transaminases: NCT02284230.
+  - Child-Pugh "B" is a legitimate ordinal and not an error.
+- **Fresh seeded sample of 30 parsed clauses (seed 20261216): 30/30 correct, Wilson 95% [88.6, 100].**
+- **10 of the 364 "scoped (cohort or subgroup)" unparsed clauses: scoping is right 10/10.** Each sits under a cohort, study-part or phase heading ("Exclusion Criteria for Study Part 1", "Additional criteria for Conversion cohort", "double-blind phase") or in an "any of / one of the following" alternatives list, where storing it as a hard criterion would be wrong. One item is a re-screening note, not a criterion; harmless.
+- **Amendments v2: 15 seeded counted changes, 13/15 = 86.7%, Wilson 95% [62.1, 96.3].** Values, units and direction are right on all 13 real changes. The 2 errors repeat the v1 classes:
+  - **NCT01222884 v6→v11, ferritin "added" (inclusion < 800).** v6 already had exclusion "Serum ferritin > 800 ng/ml". This is a section move with flipped polarity, not an addition.
+  - **NCT07645300 v0→v1, eGFR < 45 "removed".** v1 still has "GFR … CKD-EPI formula < 45 ml/min/1.73 m2 but 15 mL/min/1.73m2". The clause was reworded and expanded, not removed.

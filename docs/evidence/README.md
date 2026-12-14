@@ -6,8 +6,9 @@ screenshot folders) refer to the machine they ran on; screenshots are not includ
 
 | File | What it is | Produced by, when |
 |---|---|---|
-| [`ckd_v4_extraction_audit.md`](ckd_v4_extraction_audit.md) | Independent precision audit of the CKD criteria extraction (`ckd_criteria_v4.json`): 147/150 = 98.0% [94.3, 99.3], every error listed, unparsed-recall gap (24/50) | trial-graph-7, 2026-12-15 |
+| [`ckd_v4_extraction_audit.md`](ckd_v4_extraction_audit.md) | Independent precision audit of the CKD criteria extraction (`ckd_criteria_v4.json`): 147/150 = 98.0% [94.3, 99.3], every error listed, unparsed-recall gap (24/50); re-audit of the final file: fresh sample 30/30 = 100% [88.6, 100], known errors refused, scoped clauses 10/10; amendment-change check 13/15 on an earlier build | trial-graph-7, 2026-12-15 |
 | [`ckd_v4_audit_sample.json`](ckd_v4_audit_sample.json) | The seeded audit sample with every field judged | same |
+| [`ckd_criteria_v4_changed_trials.json`](ckd_criteria_v4_changed_trials.json) | Trials whose parsed criteria (variable, operator, value, unit, kind) changed from v3 to v4: 123 (93 more differ in display only); for `ckd_criteria_v4.json` sha256 `be2c8075...`, normalizer commit `c99d441`, the file the CKD graph is written from | trial-graph-6, 2026-12-15 |
 | [`serve-v2-verification-report.md`](serve-v2-verification-report.md) | Live app against the benchmark (347/347 agree), the 11-state failure matrix (70/70), property-based fuzz runs | trial-graph-4, PR #50, 2026-12-15 |
 | [`draft-check-evidence-ckd-v3.md`](draft-check-evidence-ckd-v3.md) | Protocol check worked examples on 203 CKD trials with the **v3** criteria (before the PR #52 fixes) | trial-graph-3, 2026-12-14 |
 | [`ckd-graph-verification/`](ckd-graph-verification/) | CKD graph repair and verification, summarized below | trial-graph-2, 2026-12-14 to 15 |
