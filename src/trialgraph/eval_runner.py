@@ -29,12 +29,16 @@ from trialgraph.data_loader import QAItem, history_trials, load_history, load_qa
 from trialgraph.grader import grade
 from trialgraph.llm import LLM, final_answer
 
-SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx")
-COMPETITORS = ("dense", "hybrid", "trialgraph")  # longctx is a reference ceiling, not a competitor
+SYSTEMS = ("dense", "hybrid", "trialgraph", "longctx", "sql", "lightrag")
+COMPETITORS = ("dense", "hybrid", "trialgraph", "sql", "lightrag")  # longctx is a reference ceiling
+MERGEABLE = ("sql", "lightrag")  # systems --merge adds to an existing eval_results.json
 LABELS = {"dense": "Baseline A: dense top-10", "hybrid": "Baseline B: hybrid RRF, token-matched",
-          "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)"}
-SHORT = {"dense": "A", "hybrid": "B", "trialgraph": "TrialGraph", "longctx": "C (ceiling)"}
-COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100"}
+          "trialgraph": "TrialGraph", "longctx": "Reference C: full corpus in context (ceiling)",
+          "sql": "Text-to-SQL agent", "lightrag": "LightRAG"}
+SHORT = {"dense": "A", "hybrid": "B", "trialgraph": "TrialGraph", "longctx": "C (ceiling)", "sql": "SQL agent",
+         "lightrag": "LightRAG"}
+COLORS = {"dense": "#2a78d6", "hybrid": "#eb6834", "trialgraph": "#1baf7a", "longctx": "#eda100", "sql": "#e87ba4",
+          "lightrag": "#008300"}
 
 
 # Checked 2026-12-13 against https://platform.claude.com/docs/en/about-claude/pricing
@@ -107,6 +111,37 @@ def _pct(values: list[float], q: float) -> float:
     return s[lo] + (s[hi] - s[lo]) * (idx - lo)
 
 
+def _grounding_rate(answered: list[dict[str, Any]]) -> float | None:
+    """Share of answered questions whose citations are verbatim protocol text; None when it does not apply."""
+    checked = [r for r in answered if r.get("grounded") is not None]
+    if not checked:
+        return None if answered and all(r.get("grounded") is None for r in answered) else 0.0
+    return sum(bool(r["grounded"]) for r in checked) / len(checked)
+
+
+def _extras(rs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Fields only some systems record (SQL agent steps, all-call token totals)."""
+    out: dict[str, Any] = {}
+    if any("sql_steps" in r for r in rs):
+        ok = [r for r in rs if not r.get("error")]
+        answered = [r for r in ok if not r["abstained"]]
+        out |= {
+            "mean_sql_steps": statistics.fmean(r["sql_steps"] for r in ok) if ok else 0.0,
+            "final_sql_error_rate": sum(r["sql_final_error"] for r in ok) / len(ok) if ok else 0.0,
+            "no_sql_result_rate": sum(r["sql_rows"] is None for r in ok) / len(ok) if ok else 0.0,
+            "cited_rows_valid_rate": (sum(r["cited_rows_valid"] for r in answered) / len(answered)
+                                      if answered else 0.0),
+            "mean_schema_tokens": statistics.fmean(r["schema_tokens"] for r in ok) if ok else 0.0,
+        }
+    if any("llm_calls" in r for r in rs):
+        ok = [r for r in rs if not r.get("error")]
+        out |= {
+            "mean_llm_calls": statistics.fmean(r["llm_calls"] for r in ok) if ok else 0.0,
+            "mean_total_llm_tokens": statistics.fmean(r["input_tokens"] + r["output_tokens"] for r in ok) if ok else 0.0,
+        }
+    return out
+
+
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for system in SYSTEMS:
@@ -128,7 +163,7 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "abstained": sum(r["abstained"] for r in rs),
             "errors": sum(bool(r.get("error")) for r in rs),
             "avg_retrieved_tokens": statistics.fmean(r["retrieved_tokens"] for r in rs),
-            "citation_grounding_rate": (sum(r["grounded"] for r in answered) / len(answered)) if answered else 0.0,
+            "citation_grounding_rate": _grounding_rate(answered),
             "cost_per_question_usd": statistics.fmean(costs) if costs else None,
             "cost_priced_questions": len(costs),
             "latency_p50_ms": _pct([r["latency_ms"] for r in rs], 0.5),
@@ -138,12 +173,22 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             "cache_read_tokens": sum(r.get("cache_read_tokens", 0) for r in rs),
             "cache_write_tokens": sum(r.get("cache_write_tokens", 0) for r in rs),
             "mean_trials_in_context": statistics.fmean(r.get("trials_in_context", 0) for r in rs),
+            **_extras(rs),
         }
         for qt, entry in by_type.items():
             sub = [r for r in rs if r["question_type"] == qt]
             entry["mean_trials_in_context"] = statistics.fmean(r.get("trials_in_context", 0) for r in sub)
             entry["abstained"] = sum(r["abstained"] for r in sub)
     return out
+
+
+def _bt(summary: dict[str, Any], system: str, qt: str) -> dict[str, Any] | None:
+    """One system's entry for a question type, or None when its run did not cover that type (a --limit run)."""
+    return summary[system]["by_question_type"].get(qt)
+
+
+def _rate(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.1%}"
 
 
 def _price(meta: dict[str, Any], key: str) -> str:
@@ -172,8 +217,8 @@ def why_baselines_miss(summary: dict[str, Any], qtypes: list[str], records: list
          "| Question type | " + " | ".join(f"{LABELS[s]}: trials / abstained" for s in systems) + " |",
          "|---|" + "---:|" * len(systems)]
     for qt in qtypes:
-        cells = [f"{summary[s]['by_question_type'][qt]['mean_trials_in_context']:.1f} / "
-                 f"{summary[s]['by_question_type'][qt]['abstained']}" for s in systems]
+        cells = [f"{e['mean_trials_in_context']:.1f} / {e['abstained']}" if (e := _bt(summary, s, qt)) else "—"
+                 for s in systems]
         L.append(f"| {qt} | " + " | ".join(cells) + " |")
     L.append("| All | " + " | ".join(f"{summary[s]['mean_trials_in_context']:.1f} / {summary[s]['abstained']}"
                                      for s in systems) + " |")
@@ -236,6 +281,41 @@ def limits(meta: dict[str, Any], summary: dict[str, Any], records: list[dict[str
     return L
 
 
+def _merged_index_rows(meta: dict[str, Any]) -> list[str]:
+    """One-time indexing rows for systems added with --merge (kept out of their per-question cost)."""
+    merged = meta.get("merged_systems") or {}
+    rows = []
+    if "sql" in merged:
+        rows.append(f"| Text-to-SQL database (`{merged['sql'].get('database')}`) | $0: built from the CT.gov snapshots, "
+                    "no LLM calls |")
+    if "lightrag" in merged:
+        idx = merged["lightrag"].get("index") or {}
+        rows.append(f"| LightRAG index ({idx.get('lightrag_version')}, {idx.get('mode')} mode) | "
+                    f"${idx.get('extract_cost_usd', 0):.2f} in extraction calls, {idx.get('index_seconds', 0):.0f} s, "
+                    f"{idx.get('entities')} entities, {idx.get('relations')} relations, {idx.get('chunks')} chunks |")
+    return rows
+
+
+def _reads(systems: list[str]) -> list[str]:
+    """What each system reads; every one starts from the same frozen CT.gov records."""
+    md = [SHORT[s] for s in ("dense", "hybrid", "longctx", "lightrag") if s in systems]
+    out = []
+    if md:
+        out.append(f"- {', '.join(md)} read the markdown `ingest.build_document` renders from the frozen CT.gov "
+                   "records.")
+    if "trialgraph" in systems:
+        out.append("- TrialGraph reads the HydraDB graph `make ingest` builds from the same records (facts and "
+                   "the same rendered passages).")
+    if "sql" in systems:
+        out.append("- The SQL agent reads SQLite tables `build_database` builds from the same frozen records.")
+    return out
+
+
+def _embedding_users(systems: list[str]) -> str:
+    users = [SHORT[s] for s in ("dense", "hybrid", "lightrag") if s in systems]
+    return " and ".join([", ".join(users[:-1]), users[-1]] if len(users) > 1 else users)
+
+
 def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
                    records: list[dict[str, Any]] | None = None) -> None:
     records = records or []
@@ -258,14 +338,14 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
         r = summary[s]
         cost = "n/a" if r["cost_per_question_usd"] is None else f"${r['cost_per_question_usd']:.5f}"
         L.append(f"| {LABELS[s]} | {r['accuracy']:.1%} | {r['correct']}/{r['n']} | {r['abstained']} | "
-                 f"{r['avg_retrieved_tokens']:.0f} | {r['citation_grounding_rate']:.1%} | {cost} | "
+                 f"{r['avg_retrieved_tokens']:.0f} | {_rate(r['citation_grounding_rate'])} | {cost} | "
                  f"{r['latency_p50_ms']:.0f} ms | {r['latency_p95_ms']:.0f} ms |")
     L += ["", "## Accuracy by question type", "",
           "| Question type | n | " + " | ".join(LABELS[s] for s in systems) + " |",
           "|---|---:|" + "---:|" * len(systems)]
     for qt in qtypes:
         n = summary[systems[0]]["by_question_type"].get(qt, {}).get("n", 0)
-        cells = [f"{summary[s]['by_question_type'][qt]['accuracy']:.1%}" for s in systems]
+        cells = [f"{e['accuracy']:.1%}" if (e := _bt(summary, s, qt)) else "—" for s in systems]
         L.append(f"| {qt} | {n} | " + " | ".join(cells) + " |")
     if "longctx" in summary:
         c = summary["longctx"]
@@ -277,12 +357,12 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
                    f"was {c_cost} (cache reads {c['cache_read_tokens']:,} tokens, "
                    f"cache writes {c['cache_write_tokens']:,} tokens, ${c['total_cost_usd']:.2f} for the run).")]
     competitors = [s for s in COMPETITORS if s in summary]
-    L += ["", "## Where each system wins (A, B, TrialGraph)", ""]
+    L += ["", f"## Where each system wins ({', '.join(SHORT[s] for s in competitors)})", ""]
     if "trialgraph" in summary:
         for qt in qtypes:
-            acc = {s: summary[s]["by_question_type"][qt]["accuracy"] for s in competitors}
+            acc = {s: e["accuracy"] for s in competitors if (e := _bt(summary, s, qt))}
             best = max(acc.values())
-            winners = [LABELS[s] for s in competitors if acc[s] == best]
+            winners = [LABELS[s] for s in acc if acc[s] == best]
             L.append(f"- {qt}: {' and '.join(winners)} ({best:.1%})"
                      + (" (tie)" if len(winners) > 1 else ""))
     L += why_baselines_miss(summary, qtypes, records)
@@ -290,7 +370,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
     tg_tokens = summary.get("trialgraph", {}).get("avg_retrieved_tokens")
     hy_tokens = summary.get("hybrid", {}).get("avg_retrieved_tokens")
     L += ["", "## Fairness and method", "",
-          "- All systems read the markdown `ingest.build_document` renders from the same frozen CT.gov records.",
+          *_reads(systems),
           ("- Tokens are counted with tiktoken `cl100k_base` over the full numbered context each system passes to "
           "the LLM."),
           f"- Baseline B token target: {meta.get('hybrid_target_tokens')} (TrialGraph's mean over questions that "
@@ -300,8 +380,12 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
           (f"- LLM prices: ${_price(meta, 'input')} / Mtok input, ${_price(meta, 'output')} / Mtok output "
            "(litellm's table; matches Anthropic's published pricing page on 2026-12-13)."),
           ("- Dense embeddings: local `BAAI/bge-small-en-v1.5` (fastembed), the only embedding model in the run, used "
-           "by both baselines. TrialGraph's PPR seeding uses synonym matching and makes no embedding call. "
-           "Query-time cost is LLM tokens only."),
+           f"by {_embedding_users(systems)}. TrialGraph's PPR seeding uses synonym matching and makes no embedding "
+           "call." + (" The SQL agent uses no embeddings." if "sql" in systems else "")
+           + " Query-time cost is LLM tokens only."),
+          *(["- LightRAG is not token-matched: its context size is set by its own retrieval, not by TrialGraph's "
+             "mean. Its one-time indexing (LLM extraction calls) is reported separately below, not in its "
+             "per-question cost."] if "lightrag" in systems else []),
           ("- Citation grounding: share of non-abstained answers that cite at least one `[n]`, where every cited item "
           "exists and its text is verbatim lines of that trial's protocol (current record or a stored version)."),
           (f"- Questions ran with concurrency {meta['concurrency']}; latency is wall time per question and includes "
@@ -313,6 +397,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
           "| Graph ingestion (`make ingest`) | $0 in LLM calls: facts come from structured CT.gov fields |",
           (f"| Vector index build | {meta.get('vector_index_seconds', float('nan')):.1f} s, {meta.get('vector_chunks')} "
           "chunks, $0 (local embeddings) |"),
+          *_merged_index_rows(meta),
           ""]
     path.write_text("\n".join(L))
 
@@ -334,13 +419,16 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
     groups = ["Overall"] + qtypes
     width = 0.8 / len(systems)
     for i, s in enumerate(systems):
-        vals = [summary[s]["accuracy"]] + [summary[s]["by_question_type"][qt]["accuracy"] for qt in qtypes]
+        vals = [summary[s]["accuracy"]] + [e["accuracy"] if (e := _bt(summary, s, qt)) else float("nan")
+                                           for qt in qtypes]
         xs = [g + (i - (len(systems) - 1) / 2) * width for g in range(len(groups))]
         bars = ax.bar(xs, [v * 100 for v in vals], width * 0.92, color=COLORS[s], label=LABELS[s])
         for b, v in zip(bars, vals, strict=True):
+            if math.isnan(v):
+                continue
             ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{v:.0%}", ha="center", va="bottom",
                     fontsize=7.5, color="#3d3d3a")
-    ns = [summary[systems[0]]["n"]] + [summary[systems[0]]["by_question_type"][qt]["n"] for qt in qtypes]
+    ns = [summary[systems[0]]["n"]] + [max(e["n"] for s in systems if (e := _bt(summary, s, qt))) for qt in qtypes]
     ax.set_xticks(range(len(groups)), [f"{g.replace(' ', chr(10))}\n(n={n})" for g, n in zip(groups, ns, strict=True)])
     ax.set_ylabel("Accuracy (%)")
     ax.set_ylim(0, 110)
@@ -500,6 +588,207 @@ def render_only(settings: Settings) -> int:
     return 0
 
 
+def stratified_sample(items: list[QAItem], n: int, seed: int) -> list[QAItem]:
+    """`n` questions, allocated to each question_type in proportion (largest remainder), chosen with `seed`.
+
+    Kept in file order, so a sample is reproducible from (n, seed) alone.
+    """
+    import random
+
+    if n >= len(items):
+        return list(items)
+    groups: dict[str, list[QAItem]] = {}
+    for it in items:
+        groups.setdefault(it.question_type, []).append(it)
+    quota = {qt: n * len(g) / len(items) for qt, g in groups.items()}
+    take = {qt: int(q) for qt, q in quota.items()}
+    for qt in sorted(quota, key=lambda q: (-(quota[q] - take[q]), q))[: n - sum(take.values())]:
+        take[qt] += 1
+    rng = random.Random(seed)
+    chosen = {it.id for qt, g in sorted(groups.items()) for it in rng.sample(g, take[qt])}
+    return [it for it in items if it.id in chosen]
+
+
+def make_recorder(records: list[dict[str, Any]], llm: LLM | None, lines: dict[str, set[str]]):
+    """`finish(item, system, result)`: grade one system's result and append its record.
+
+    A result may carry `grounded` (None when the verbatim-text check does not apply, as for SQL rows) and
+    `extra` (system-specific fields copied into the record).
+    """
+
+    def record(item: QAItem, system: str, **kw) -> dict[str, Any]:
+        rec = {"id": item.id, "question": item.question, "question_type": item.question_type,
+               "qa_template": item.qa_template, "gold": item.answer, "system": system, **kw}
+        records.append(rec)
+        return rec
+
+    async def finish(item: QAItem, system: str, res, extra=None) -> None:
+        if isinstance(res, Exception):
+            record(item, system, reply="", predicted="", correct=False, kind="", abstained=False, grounded=False,
+                   retrieved_tokens=0, latency_ms=0.0, cost_usd=None, judged_by_llm=False,
+                   error=f"{type(res).__name__}: {res}")
+            return
+        g = await grade(item, res["reply"], judge=llm)
+        cited = res["cited"]
+        record(item, system, reply=res["reply"], predicted=final_answer(res["reply"]) if res["reply"] else "",
+               correct=g.correct, kind=g.kind, grade_detail=g.detail, judged_by_llm=g.judged_by_llm,
+               abstained=res["abstained"], abstain_reason=res.get("abstain_reason"),
+               cited=cited, grounded=res["grounded"] if "grounded" in res else grounded(cited, res["items"], lines),
+               retrieved_tokens=res["tokens"], latency_ms=res["latency_ms"], cost_usd=res["cost_usd"],
+               input_tokens=res.get("input_tokens", 0), output_tokens=res.get("output_tokens", 0),
+               cache_read_tokens=res.get("cache_read_tokens", 0), cache_write_tokens=res.get("cache_write_tokens", 0),
+               trials_in_context=len({c.nct_id for c in res["items"].values() if c.nct_id}),
+               **(extra or {}), **res.get("extra", {}))
+
+    return finish
+
+
+async def sql_system(settings: Settings, llm: LLM):
+    """(per-question function, meta) for the Text-to-SQL agent."""
+    from trialgraph.llm import cited_numbers
+    from trialgraph.sql_agent import (
+        CONTEXT_ROWS,
+        CONTEXT_TOKEN_CAP,
+        MAX_SQL_STEPS,
+        QUERY_TIMEOUT_S,
+        TABLES,
+        SQLAgent,
+        build_database,
+    )
+
+    db = build_database(settings)
+    agent = SQLAgent(db, llm)
+
+    async def fn(item: QAItem) -> dict[str, Any]:
+        r = await agent.answer(item.question, item.possible_answers)
+        cited = cited_numbers(r.answer)
+        return {"reply": r.answer, "cited": cited, "items": r.items, "abstained": r.abstained,
+                "tokens": r.retrieved_tokens, "latency_ms": r.latency_ms, "cost_usd": r.cost_usd,
+                "input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "grounded": None,
+                "extra": {"sql_steps": r.sql_steps, "llm_calls": r.llm_calls, "sql_final_error": r.final_error,
+                          "final_sql": r.final_sql, "sql_queries": r.queries, "sql_rows": r.result_rows,
+                          "schema_tokens": r.schema_tokens, "sql_context": r.context_note,
+                          "cited_rows_valid": bool(cited) and all(k in r.items for k in cited)}}
+
+    return fn, {"database": db.name, "tables": list(TABLES), "max_sql_steps": MAX_SQL_STEPS,
+                "query_timeout_s": QUERY_TIMEOUT_S, "context_row_cap": CONTEXT_ROWS,
+                "context": f"every successful query's rows, oldest first, numbered across results; above "
+                           f"{CONTEXT_TOKEN_CAP} tokens the oldest results are dropped first",
+                "context_token_cap": CONTEXT_TOKEN_CAP,
+                "leakage": "schema and prompts built from the CT.gov snapshots only; the dataset's sql_query, "
+                           "sql_response, gold answers and questions are never read for them",
+                "grounding": "n/a: context items are SQL result rows, not protocol text; cited_rows_valid_rate "
+                             "reports whether every cited [n] is a row of the final result"}
+
+
+async def lightrag_system(settings: Settings, llm: LLM):
+    """(per-question function, meta) for LightRAG retrieval (mix mode) with the shared answer prompt.
+
+    `LightRAGBaseline.open` loads the index from `$TRIALGRAPH_LIGHTRAG_DIR` (or `data/cache/lightrag`) and
+    builds it only when absent. Its cost per question includes LightRAG's keyword-extraction call.
+    """
+    from trialgraph.lightrag_baseline import LightRAGBaseline
+    from trialgraph.llm import cited_numbers
+
+    base = await LightRAGBaseline.open(settings)
+
+    async def fn(item: QAItem) -> dict[str, Any]:
+        v = await base.answer(llm, item.question, item.possible_answers)
+        return {"reply": v.answer, "cited": cited_numbers(v.answer), "items": v.items, "abstained": v.abstained,
+                "tokens": v.retrieved_tokens, "latency_ms": v.latency_ms, "cost_usd": v.cost_usd,
+                "input_tokens": v.input_tokens, "output_tokens": v.output_tokens}
+
+    return fn, {"index": base.stats.as_dict(), "close": base.close,
+                "grounding": "LightRAG entity and relation descriptions are LLM-written, so citing them fails the "
+                             "verbatim check; cited raw chunks pass it",
+                "token_matched": False}
+
+
+MERGE_RUNNERS = {"sql": sql_system, "lightrag": lightrag_system}
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+def _budget_guard(fn, max_cost: float):
+    """Wrap a per-question function: once the summed reported cost reaches `max_cost`, later questions do not
+    start. Questions already running finish, so the overshoot is at most one batch of `--concurrency` calls."""
+    if not max_cost:
+        return fn
+    spent = [0.0]
+
+    async def guarded(item: QAItem):
+        if spent[0] >= max_cost:
+            raise BudgetExceeded(f"spend reached ${spent[0]:.2f}")
+        res = await fn(item)
+        cost = res.get("cost_usd") if isinstance(res, dict) else None
+        if cost is not None and not math.isnan(cost):
+            spent[0] += cost
+        return res
+
+    return guarded
+
+
+async def run_merge(args: argparse.Namespace, settings: Settings, llm: LLM, items: list[QAItem],
+                    lines: dict[str, set[str]]) -> int:
+    """Run only `args.systems` (from MERGEABLE) and add them to the existing eval_results.json.
+
+    Records and summary entries of every other system are copied unchanged; a re-merged system replaces its
+    own earlier rows. Run details go under `meta.merged_systems.<system>`.
+    """
+    path = settings.reports_dir / "eval_results.json"
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing; --merge adds systems to an existing make eval result")
+    new_systems = [s for s in args.systems.split(",") if s]
+    bad = [s for s in new_systems if s not in MERGEABLE]
+    if bad or not new_systems:
+        raise SystemExit(f"--merge runs only {', '.join(MERGEABLE)}; got {args.systems!r}")
+    data = json.loads(path.read_text())
+    records: list[dict[str, Any]] = []
+    finish = make_recorder(records, llm, lines)
+    merged = data["meta"].setdefault("merged_systems", {})
+    for system in new_systems:
+        start = time.perf_counter()
+        fn, info = await MERGE_RUNNERS[system](settings, llm)
+        close = info.pop("close", None)
+        print(f"{LABELS[system]}: {len(items)} questions")
+        guarded = _budget_guard(fn, getattr(args, "max_cost", 0.0))
+        try:
+            results = await _gather(items, guarded, args.concurrency)
+        finally:
+            if close is not None:
+                await close()
+        over = sum(isinstance(r, BudgetExceeded) for r in results)
+        if over:
+            spent = sum(c for r in results if isinstance(r, dict) and (c := r.get("cost_usd")) is not None
+                        and not math.isnan(c))
+            raise SystemExit(f"{system}: stopped at the --max-cost limit (${args.max_cost:.2f}) after spending "
+                             f"${spent:.2f}; {over} questions not run; eval_results.json not changed")
+        for item, res in zip(items, results, strict=True):
+            await finish(item, system, res)
+        merged[system] = {
+            **info,
+            "questions": len(items),
+            "sample": getattr(args, "sample_note", None),
+            "run_seconds": round(time.perf_counter() - start, 1),
+            "llm_model": llm.model,
+            "llm_temperature": getattr(llm, "temperature", None),
+            "llm_price_per_mtok_usd": llm_prices(llm.model),
+            "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+    data["records"] = [r for r in data["records"] if r["system"] not in new_systems] + records
+    data["summary"] = {k: v for k, v in data["summary"].items() if k not in new_systems} | summarize(records)
+    path.write_text(json.dumps(data, indent=2, default=str) + "\n")
+    write_markdown(settings.reports_dir / "eval_summary.md", data["meta"], data["summary"], data["records"])
+    write_charts(settings.reports_dir / "charts", data["summary"])
+    for s in new_systems:
+        r = data["summary"][s]
+        print(f"{LABELS[s]}: accuracy {r['accuracy']:.1%}, tokens {r['avg_retrieved_tokens']:.0f}, "
+              f"p50 {r['latency_p50_ms']:.0f} ms, cost ${r['total_cost_usd']:.2f}")
+    return 0
+
+
 async def run(args: argparse.Namespace) -> int:
     from trialgraph.graph_rag import TrialGraphQA
     from trialgraph.ingest import open_graph
@@ -528,33 +817,19 @@ async def run(args: argparse.Namespace) -> int:
         items.extend(load_qa(split, settings))
     if args.limit:
         items = items[: args.limit]
+    if getattr(args, "sample", 0):
+        if not args.merge:
+            raise SystemExit("--sample applies to --merge runs only; the published systems run on every question")
+        items = stratified_sample(items, args.sample, args.seed)
+        args.sample_note = {"n": len(items), "seed": args.seed, "method": "stratified by question_type"}
     nct_ids = sorted(p.stem for p in (settings.data_dir / "ctgov" / "snapshots").glob("NCT*.json"))
     lines = protocol_lines(settings, nct_ids)
+    if args.merge:
+        assert llm is not None
+        return await run_merge(args, settings, llm, items, lines)
     records: list[dict[str, Any]] = []
 
-    def record(item: QAItem, system: str, **kw) -> dict[str, Any]:
-        rec = {"id": item.id, "question": item.question, "question_type": item.question_type,
-               "qa_template": item.qa_template, "gold": item.answer, "system": system, **kw}
-        records.append(rec)
-        return rec
-
-    async def finish(item: QAItem, system: str, res, extra=None) -> None:
-        if isinstance(res, Exception):
-            record(item, system, reply="", predicted="", correct=False, kind="", abstained=False, grounded=False,
-                   retrieved_tokens=0, latency_ms=0.0, cost_usd=None, judged_by_llm=False,
-                   error=f"{type(res).__name__}: {res}")
-            return
-        g = await grade(item, res["reply"], judge=llm)
-        cited = res["cited"]
-        record(item, system, reply=res["reply"], predicted=final_answer(res["reply"]) if res["reply"] else "",
-               correct=g.correct, kind=g.kind, grade_detail=g.detail, judged_by_llm=g.judged_by_llm,
-               abstained=res["abstained"], abstain_reason=res.get("abstain_reason"),
-               cited=cited, grounded=grounded(cited, res["items"], lines),
-               retrieved_tokens=res["tokens"], latency_ms=res["latency_ms"], cost_usd=res["cost_usd"],
-               input_tokens=res.get("input_tokens", 0), output_tokens=res.get("output_tokens", 0),
-               cache_read_tokens=res.get("cache_read_tokens", 0), cache_write_tokens=res.get("cache_write_tokens", 0),
-               trials_in_context=len({c.nct_id for c in res["items"].values() if c.nct_id}),
-               **(extra or {}))
+    finish = make_recorder(records, llm, lines)
 
     from trialgraph.llm import cited_numbers
 
@@ -722,6 +997,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retrieval-only", action="store_true", help="no LLM calls; print token/latency figures")
     p.add_argument("--allow-default-temperature", action="store_true",
                    help="run with a model that rejects temperature 0 (not an official run)")
+    p.add_argument("--merge", action="store_true",
+                   help="run only --systems (sql, lightrag) and add them to the existing eval_results.json")
+    p.add_argument("--max-cost", type=float, default=0.0,
+                   help="with --merge: stop (and write nothing) once the run's summed cost reaches this many USD")
+    p.add_argument("--sample", type=int, default=0,
+                   help="with --merge: a seeded, stratified sample of N questions (for systems over budget)")
+    p.add_argument("--seed", type=int, default=13)
     p.add_argument("--render-only", action="store_true",
                    help="rebuild eval_summary.md and charts from the existing eval_results.json")
     p.add_argument("--record-cache", metavar="RESULTS_JSON",
