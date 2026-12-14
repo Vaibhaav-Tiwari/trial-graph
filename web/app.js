@@ -563,13 +563,14 @@ function compareStatus(html, kind = "info") {
 
 // Waits until /health reports the comparison index ready. Throws on a build failure or after `limitMs`.
 // Resolves when /health reports the graph reachable; shows the real cause meanwhile. Throws after `limitMs`.
-async function waitForGraph(run, limitMs = 300000) {
+async function waitForGraph(run, onWait = () => {}, limitMs = 300000) {
   const t0 = performance.now();
   for (let first = true; ; first = false) {
     let h = null;
     try { h = await api("/health"); } catch { /* server restarting: keep waiting */ }
     if (h && h.hydradb) return;
     if (first) {
+      onWait();
       $("#compare-columns").hidden = true;
       compareStatus(`<p class="loading" role="status"><span class="step">The graph database is not responding,
         so the comparison cannot run yet. It is sent as soon as the graph is back.</span></p>`, "failed");
@@ -631,8 +632,7 @@ async function runCompare({ id = null, question = null } = {}) {
   lock(true);
   let stops = [];
   try {
-    lock(false);
-    await waitForGraph(stale);
+    await waitForGraph(stale, () => lock(false));  // the button is free only while actually waiting
     if (!stale()) lock(true);
     if (stale()) return;
     compareStatus("");
