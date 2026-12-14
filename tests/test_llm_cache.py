@@ -145,3 +145,30 @@ def test_replay_compare_rejects_results_from_another_checkout():
            "summary": {"dense": {}, "hybrid": {}, "trialgraph": {}, "longctx": {}}}
     assert rc.fresh_run(new) is False
     assert rc.fresh_run({"meta": {}, "summary": {}}) is False
+
+
+def test_replay_compare_skips_published_systems_the_replay_did_not_run(tmp_path, monkeypatch, capsys):
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("rc", root / "scripts/replay_compare.py")
+    rc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rc)
+    monkeypatch.setattr(rc, "fresh_run", lambda new: True)
+    rec = {"system": "dense", "id": "q1", "reply": "ANSWER: X", "correct": True, "kind": "exact", "abstained": False,
+           "grounded": True, "cited": [], "retrieved_tokens": 10, "trials_in_context": 1}
+    summ = {"accuracy": 1.0, "correct": 1, "avg_retrieved_tokens": 10.0}
+    meta = {"hybrid_target_tokens": 1, "corpus_context_tokens": 2, "questions": 1}
+    pub = {"meta": meta, "summary": {"dense": summ, "sql": summ},
+           "records": [rec, {**rec, "system": "sql"}]}
+    new = {"meta": meta, "summary": {"dense": summ}, "records": [rec]}
+    (tmp_path / "pub.json").write_text(json.dumps(pub))
+    (tmp_path / "new.json").write_text(json.dumps(new))
+    assert rc.main([str(tmp_path / "new.json"), "--published", str(tmp_path / "pub.json")]) == 0
+    out = capsys.readouterr().out
+    assert "not replayed" in out and "sql" in out and "MATCH" in out
+    new["records"] = [{**rec, "reply": "ANSWER: Y"}]
+    (tmp_path / "new.json").write_text(json.dumps(new))
+    assert rc.main([str(tmp_path / "new.json"), "--published", str(tmp_path / "pub.json")]) == 1

@@ -4,7 +4,7 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[c]));
-const COLORS = { trialgraph: "#0b5cad", longctx: "#566272", hybrid: "#8a6a1f", dense: "#9a7a2e" };
+const COLORS = { sql: "#2f6b4f", trialgraph: "#0b5cad", longctx: "#566272", lightrag: "#7a4f86", hybrid: "#8a6a1f", dense: "#9a7a2e" };
 const TOTAL_TRIALS = 13;
 
 async function api(path, opts = {}) {
@@ -405,6 +405,17 @@ function resultRowsHtml(summary) {
     </div>`).join("");
 }
 
+/* The honest headline when another system scores higher than TrialGraph on this benchmark. */
+function leaderHtml(s) {
+  const graph = s.systems.find((x) => x.key === "trialgraph");
+  const sql = s.systems.find((x) => x.key === "sql");
+  if (!graph || !sql || sql.accuracy <= graph.accuracy) return "";
+  return `A text-to-SQL agent scores higher on this benchmark, ${pct(sql.accuracy)} against ${pct(graph.accuracy)}: ` +
+    `every benchmark answer was produced by a SQL query over structured trial tables. The benchmark does not score ` +
+    `what TrialGraph is built for: precedent checks over free-text eligibility criteria with typed thresholds, ` +
+    `citations, abstention and amendment history. `;
+}
+
 /* ---------- Overview ---------- */
 
 async function loadOverview() {
@@ -418,7 +429,7 @@ async function loadOverview() {
       `and the same prompt. Run of ${readableDate(s.generated_at)}. A system that abstains is scored wrong.`;
     const hybrid = s.systems.find((x) => x.key === "hybrid");
     const graph = s.systems.find((x) => x.key === "trialgraph");
-    $("#overview-loses").innerHTML = `<strong>Where it loses.</strong> TrialGraph is slower: its median answer takes ` +
+    $("#overview-loses").innerHTML = `<strong>Where it loses.</strong> ${leaderHtml(s)}TrialGraph is also slower: its median answer takes ` +
       `${ms(graph.latency_p50_ms)}, ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's ${ms(hybrid.latency_p50_ms)}. ` +
       `It is wrong on ${s.losses.length} question${s.losses.length === 1 ? "" : "s"} that a vector baseline gets right, ` +
       `mostly rankings of how often each outcome designation occurs. <a href="#/benchmark">See them in the benchmark</a>.`;
@@ -698,7 +709,7 @@ async function loadBench() {
 
       <section class="bench-section" aria-labelledby="b-loss">
         <h2 id="b-loss">Where TrialGraph loses</h2>
-        <p>${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph is wrong.
+        <p>${leaderHtml(s)}${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph is wrong.
           TrialGraph's median latency is ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Questions TrialGraph gets wrong table"><table>
           <thead><tr><th>Question</th><th>Right</th><th>Benchmark answer</th><th>TrialGraph answered</th><th><span class="visually-hidden">Compare</span></th></tr></thead>

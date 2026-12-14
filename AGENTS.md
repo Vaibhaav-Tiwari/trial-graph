@@ -12,17 +12,17 @@ make verify    # no API key, no Docker, no network
 ```
 
 What `make verify` checks (`scripts/verify.py`):
-- It re-grades all 1388 stored replies in `reports/eval_results.json` with the real grader
+- It re-grades all 2082 stored replies (six systems) in `reports/eval_results.json` with the real grader
   (`src/trialgraph/grader.py`) against the frozen benchmark answers in `data/qa/tier_a.json`. Every verdict
   must match.
 - It recomputes each system's summary (accuracy, tokens, cost, grounding, the chart inputs) from the
   records. The result must equal the stored summary.
-- It checks each of the 27 claims in `claims.json` against its evidence file and JSON path.
+- It checks each of the 31 claims in `claims.json` against its evidence file and JSON path.
 - It runs `scripts/fill_article.py --check`, which fails on any number in the article or README `## Results`
   that is not in `eval_results.json`.
 - It runs the unit tests that need no HydraDB.
 
-The last line reads `PASS: 36/36 checks passed in N s`.
+The last line reads `PASS: 42/42 checks passed in N s`.
 
 ## Full reproduction
 
@@ -31,20 +31,23 @@ The last line reads `PASS: 36/36 checks passed in N s`.
 | Replay: the full pipeline, LLM replies from cache | Docker (HydraDB), no API key, $0 | `make setup && make up && make ingest && make eval-replay` |
 | Fresh run: new LLM calls | Docker, `LLM_API_KEY`, about $16 | `make setup && make up && make ingest && make eval` |
 
-`make eval-replay` reruns retrieval for all four systems against HydraDB. It serves each LLM
+`make eval-replay` reruns retrieval for the four systems in the cache (dense, hybrid, TrialGraph,
+Reference C) against HydraDB. The text-to-SQL agent and LightRAG rows were added to the published file
+later (PR #16, `eval_runner --merge`); the cache has no replies for them, so the replay does not run them and
+`replay_compare.py` names them as not replayed. It serves each LLM
 call from `data/llm_cache/tier_a.json.gz`, keyed by a SHA-256 of (model, temperature, system prompt, user
 prompt), then compares the result with the published run (`scripts/replay_compare.py`). A cache miss fails
 that question; replay never calls the API. Latency is wall-clock time and is not compared.
 
 The cache was built from, and matches, the published run. `make llm-cache` reran the pipeline against
-HydraDB and answered each prompt with the published reply for that question. All 1388 prompts were rebuilt
+HydraDB and answered each prompt with the published reply for that question (the four cached systems). All 1388 prompts were rebuilt
 with the published context, and every record and every non-latency summary number matched (1388/1388).
 A full `make eval-replay` from the committed cache with the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`: PR #24 before its rebase onto PR #28) matched the results committed in `e36bfad` on all 1388 records, with 0
 cache misses: [`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md). A full `make eval-replay` from a fresh clone at
 `a24e6e7`, the same code as main's `c8fff15`, also matched all 1388 records with 0 cache misses:
 [`reports/eval_replay_a24e6e7.md`](reports/eval_replay_a24e6e7.md). On main, `make eval-replay-smoke` replays the
 first 20 questions per system with Baseline B held at the published token target; from a fresh clone it matched
-80/80 records with 0 cache misses.
+80/80 records with 0 cache misses. These replays ran before PR #16 merged; none has run on main since.
 
 A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip a few verdicts.
 
@@ -52,7 +55,7 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 
 | Criterion | Where to look |
 |---|---|
-| Accuracy against a fair baseline | `reports/eval_summary.md`, `reports/eval_results.json` (`summary.*`), `claims.json` |
+| Accuracy against fair baselines (six systems) | `reports/eval_summary.md`, `reports/eval_results.json` (`summary.*`), `claims.json` |
 | Fairness: token-matched baseline, same LLM, prompt and grader | `src/trialgraph/vector_rag.py:220` (`retrieve_hybrid`, filled to TrialGraph's token count), `src/trialgraph/llm.py` (`SYSTEM_PROMPT`, `build_user_prompt`), `src/trialgraph/grader.py:101` |
 | Structural work a vector index cannot do | Set questions over every trial through the fact table: `src/trialgraph/graph_rag.py:244`; trace `653d8a1dc9af87b2` in `docs/x_article.md` |
 | Reproducibility | `make verify`, `make eval-replay`, `make eval`; README "Rerunning the benchmark" |
@@ -74,9 +77,17 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 
 ## Where TrialGraph loses or is limited
 
+- The text-to-SQL agent scores higher: 92.8% against TrialGraph's 89.6%. The benchmark's answers were
+  produced by SQL over tables of the same shape as the agent's, so this benchmark favours it. It wins
+  Evidence Synthesis (94.8% against 81.2%), ties Multi-Hop and Subset Reasoning, and TrialGraph leads
+  Cross-Comparison (90.1% against 89.0%). Code: `src/trialgraph/sql_agent.py`.
+- LightRAG, a generic LLM-extracted graph, scores 62.5% with 34.9% citation grounding
+  (`src/trialgraph/lightrag_baseline.py`). That supports the schema-first design, not graphs in general.
+- The benchmark does not score what TrialGraph is built for: precedent checks over free-text eligibility
+  criteria parsed into typed thresholds, with citations, abstention and amendment history.
 - Evidence Synthesis: Reference C (whole corpus in the prompt) scores 86.5%, TrialGraph 81.2%.
 - On 6 questions a baseline is right and TrialGraph is wrong; most are "most common designation" rankings.
-- TrialGraph is the slowest system (p50 15912 ms against 6938 ms for Baseline B).
+- TrialGraph is the slowest system (p50 15912 ms against 6938 ms for Baseline B and 6085 ms for the SQL agent).
 - The fact table lists every trial and grows linearly with trial count. It is tested on 13 trials only.
 - Field selection uses keyword lists written for this ontology.
 - The graph comes from structured CT.gov fields; free-text protocols would need LLM extraction.

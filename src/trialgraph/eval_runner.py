@@ -383,9 +383,9 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
            f"by {_embedding_users(systems)}. TrialGraph's PPR seeding uses synonym matching and makes no embedding "
            "call." + (" The SQL agent uses no embeddings." if "sql" in systems else "")
            + " Query-time cost is LLM tokens only."),
-          *(["- LightRAG is not token-matched: its context size is set by its own retrieval, not by TrialGraph's "
+          *([("- LightRAG is not token-matched: its context size is set by its own retrieval, not by TrialGraph's "
              "mean. Its one-time indexing (LLM extraction calls) is reported separately below, not in its "
-             "per-question cost."] if "lightrag" in systems else []),
+             "per-question cost.")] if "lightrag" in systems else []),
           ("- Citation grounding: share of non-abstained answers that cite at least one `[n]`, where every cited item "
           "exists and its text is verbatim lines of that trial's protocol (current record or a stored version)."),
           (f"- Questions ran with concurrency {meta['concurrency']}; latency is wall time per question and includes "

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LEADING_COMMENT = re.compile(r"\A\s*<!--.*?-->\s*", re.DOTALL)  # template note, kept out of the output
 PLACEHOLDER = re.compile(r"\{\{\s*([a-z0-9_]+)\s*\}\}")
 
-SYSTEMS = {"a": "dense", "b": "hybrid", "tg": "trialgraph", "c": "longctx"}
+SYSTEMS = {"a": "dense", "b": "hybrid", "tg": "trialgraph", "c": "longctx", "sql": "sql", "lr": "lightrag"}
 QUESTION_TYPES = {
     "cross": "Cross-Comparison",
     "synth": "Evidence Synthesis",
@@ -125,6 +125,10 @@ def build_mapping() -> dict[str, tuple[str, Any]]:
         "baseline_right_tg_wrong": ("derived.baseline_right_tg_wrong", _int),
         "trace_question": ("derived.trace_question", _str),
         "trace_gold": ("derived.trace_gold", _str),
+        "lr_extract_calls": ("meta.merged_systems.lightrag.index.extract_calls", _int),
+        "lr_extract_cost": ("meta.merged_systems.lightrag.index.extract_cost_usd", lambda v: f"${float(v):.2f}"),
+        "lr_entities": ("meta.merged_systems.lightrag.index.entities", _int),
+        "lr_relations": ("meta.merged_systems.lightrag.index.relations", _int),
     }
     for short in ("b", "tg", "c"):
         for field, fmt in (("trials", _int), ("tokens", _int), ("cited", _int), ("answer", _str), ("reply", _str)):
@@ -157,6 +161,19 @@ def check_claims(results: dict[str, Any]) -> list[str]:
     c_wins = [q for q in tg if c[q]["accuracy"] > tg[q]["accuracy"]]
     if c_wins != ["Evidence Synthesis"]:
         bad.append(f"'Evidence Synthesis is the one category Reference C wins' is false: C wins {c_wins}")
+    if "sql" in s and "lightrag" in s:
+        acc = {k: v["accuracy"] for k, v in s.items()}
+        order = sorted(acc, key=acc.get, reverse=True)
+        if order[:4] != ["sql", "trialgraph", "longctx", "lightrag"]:
+            bad.append(f"'SQL agent, TrialGraph, Reference C, LightRAG' order is false: {order}")
+        sq = s["sql"]["by_question_type"]
+        if not (sq["Evidence Synthesis"]["accuracy"] > tg["Evidence Synthesis"]["accuracy"]
+                and tg["Cross-Comparison"]["accuracy"] > sq["Cross-Comparison"]["accuracy"]
+                and all(sq[q]["accuracy"] == tg[q]["accuracy"] for q in ("Multi-Hop Reasoning", "Subset Reasoning"))):
+            bad.append("'SQL wins Evidence Synthesis, ties Multi-Hop and Subset, TrialGraph leads Cross-Comparison' "
+                       "no longer holds")
+        if max(v["latency_p50_ms"] for v in s.values()) != s["trialgraph"]["latency_p50_ms"]:
+            bad.append("'TrialGraph is the slowest system' is false")
     by_id: dict[str, dict[str, Any]] = {}
     for r in results["records"]:
         by_id.setdefault(r["id"], {})[r["system"]] = r

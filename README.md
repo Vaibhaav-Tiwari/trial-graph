@@ -8,9 +8,13 @@ baselines that read the same protocol text and use the same LLM.
 
 ## For reviewers in a hurry
 
-On 347 tier_a questions over 13 trials, TrialGraph answers 89.6% correctly. Hybrid RAG reading the same
-number of tokens scores 16.4%, dense RAG 8.1%, and the whole corpus in the prompt 82.1%. TrialGraph loses
-Evidence Synthesis to the full-corpus run and is the slowest system.
+On 347 tier_a questions over 13 trials, a text-to-SQL agent scores highest at 92.8%. TrialGraph answers
+89.6% correctly, the whole corpus in the prompt 82.1%, LightRAG 62.5%, hybrid RAG reading the same number
+of tokens as TrialGraph 16.4%, and dense RAG 8.1%. Every answer in this benchmark comes from a SQL query
+over structured trial tables, so a SQL agent fits it best. TrialGraph is the slowest system. Its case is
+the product the benchmark does not score: precedent checks over free-text eligibility criteria parsed
+into typed thresholds, with citations, abstention and amendment history. LightRAG's 62.5% against
+TrialGraph's 89.6% shows a fixed schema beating a generic LLM-extracted graph on these records.
 
 Check every published number offline, with no API key, Docker or network:
 
@@ -18,12 +22,12 @@ Check every published number offline, with no API key, Docker or network:
 make setup && make verify
 ```
 
-The last line should read `PASS: 36/36 checks passed in N s`. It re-grades all 1388 stored replies with the
-real grader and checks the 27 claims in [`claims.json`](claims.json) against their evidence files.
+The last line should read `PASS: 42/42 checks passed in N s`. It re-grades all 2082 stored replies (six systems)
+with the real grader and checks the 31 claims in [`claims.json`](claims.json) against their evidence files.
 
 - Guide for AI reviewers: [`AGENTS.md`](AGENTS.md) (rubric map, file:line references, limits) and [`llms.txt`](llms.txt)
 - Evidence: [`reports/eval_results.json`](reports/eval_results.json), [`reports/eval_summary.md`](reports/eval_summary.md), [`docs/x_article.md`](docs/x_article.md)
-- Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache was built from the published 2026-12-13 run (committed in `e36bfad`). A full replay with the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`, PR #24 before its rebase) matched all 1388 records ([`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md)). A full `make eval-replay` from a fresh clone at `a24e6e7`, the same code as main's `c8fff15`, also matched all 1388 with 0 cache misses ([`reports/eval_replay_a24e6e7.md`](reports/eval_replay_a24e6e7.md)). For a quick check, `make eval-replay-smoke` replays 20 questions per system.
+- Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache covers the four original systems (dense, hybrid, TrialGraph, full corpus); the SQL agent and LightRAG rows were added later and are not replayed. The cache was built from the published 2026-12-13 run (committed in `e36bfad`). A full replay with the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`, PR #24 before its rebase) matched all 1388 records ([`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md)). A full `make eval-replay` from a fresh clone at `a24e6e7`, the same code as main's `c8fff15`, also matched all 1388 with 0 cache misses ([`reports/eval_replay_a24e6e7.md`](reports/eval_replay_a24e6e7.md)). For a quick check, `make eval-replay-smoke` replays 20 questions per system. These replays ran before the SQL agent and LightRAG rows merged.
 - Indication corpus without scraping or extraction spend: `make fetch-data DATA_VERSION=<v>` downloads the release asset `data-<v>`, checks its SHA-256 sums and unpacks it into `data/`; then `make up-ind && make ingest-indication IND=ckd`.
 - Live demo: not deployed yet; run `make ui` locally
 
@@ -38,11 +42,15 @@ The tier_a split has 347 questions over 13 trials. Every system uses the same LL
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Baseline A (dense top-10) | 8.1% | 5.2% | 12.2% | 0.0% | 6.2% | 981 | $0.00775 | 5140 ms |
 | Baseline B (hybrid RRF, token-matched) | 16.4% | 24.0% | 18.2% | 0.0% | 6.2% | 1637 | $0.01122 | 6938 ms |
-| TrialGraph | **89.6%** | 81.2% | 90.1% | 100.0% | 100.0% | 1649 | $0.01172 | 15912 ms |
+| TrialGraph | 89.6% | 81.2% | 90.1% | 100.0% | 100.0% | 1649 | $0.01172 | 15912 ms |
 | Reference C (full corpus in context, ceiling) | 82.1% | 86.5% | 81.8% | 74.1% | 87.5% | 25987 | $0.01553 | 8977 ms |
+| Text-to-SQL agent | **92.8%** | 94.8% | 89.0% | 100.0% | 100.0% | 298 | $0.01264 | 6085 ms |
+| LightRAG (mix mode, not token-matched) | 62.5% | 62.5% | 70.7% | 46.3% | 25.0% | 20785 | $0.08244 | 12414 ms |
 
 - Baseline B reads as many tokens as TrialGraph. Reference C puts the whole corpus in every prompt, so its prompt grows with each trial added.
-- TrialGraph loses Evidence Synthesis to Reference C and has the slowest p50 latency.
+- The text-to-SQL agent queries SQLite tables built from the same records. The benchmark's ground truth was produced by SQL over tables of the same shape; the agent never reads those queries, the answers or the questions. It beats TrialGraph on Evidence Synthesis and overall; TrialGraph leads on Cross-Comparison.
+- LightRAG reads the same markdown as the vector baselines and builds an LLM-extracted entity graph (one-time index cost not in its per-question cost). 34.9% of its answers pass the verbatim citation check, against 100.0% for TrialGraph.
+- TrialGraph loses Evidence Synthesis to Reference C and the SQL agent, and has the slowest p50 latency.
 - `python scripts/fill_article.py --check` fails if a number in this section or in the article is not in `eval_results.json`, or if a data-dependent sentence in the article no longer holds. It checks that each number exists in the results. It does not check which cell a number sits in.
 
 ## Quick start

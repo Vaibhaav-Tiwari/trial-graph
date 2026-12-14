@@ -47,6 +47,42 @@
       "verify_command": "make verify"
     },
     {
+      "id": "sql_accuracy",
+      "claim": "The text-to-SQL agent answers 92.8% of the 347 tier_a questions correctly, the highest of the six systems.",
+      "display": "92.8%",
+      "value": 0.9279538904899135,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.sql.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "sql_correct",
+      "claim": "The text-to-SQL agent gets 322 of 347 questions right.",
+      "display": "322",
+      "value": 322,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.sql.correct",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "lightrag_accuracy",
+      "claim": "LightRAG (LLM-extracted entity graph, mix mode) scores 62.5%.",
+      "display": "62.5%",
+      "value": 0.6253602305475504,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.lightrag.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "lightrag_grounding",
+      "claim": "34.9% of LightRAG's non-abstained answers pass the verbatim citation check.",
+      "display": "34.9%",
+      "value": 0.34935897435897434,
+      "evidence_file": "reports/eval_results.json",
+      "json_path": "summary.lightrag.citation_grounding_rate",
+      "verify_command": "make verify"
+    },
+    {
       "id": "questions",
       "claim": "The benchmark run covers 347 questions.",
       "display": "347",

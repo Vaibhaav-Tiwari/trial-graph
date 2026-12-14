@@ -21,16 +21,20 @@ log = logging.getLogger(__name__)
 
 # Display names for the systems in eval_results.json, in the order the UI lists them.
 SYSTEMS = {
+    "sql": "Text-to-SQL agent",
     "trialgraph": "TrialGraph",
     "longctx": "Full corpus in context",
+    "lightrag": "LightRAG",
     "hybrid": "Hybrid RAG, token-matched",
     "dense": "Dense vector RAG",
 }
 SYSTEM_NOTES = {
+    "sql": "Writes SQL over tables built from the same records; this benchmark's answers came from SQL",
     "trialgraph": "Graph answer over SelfGraph on HydraDB",
     "longctx": "All 13 protocols in every prompt; a ceiling, not a retrieval system",
     "hybrid": "BM25 + dense, reciprocal rank fusion, matched to TrialGraph's token count",
     "dense": "Top-10 chunks by embedding similarity",
+    "lightrag": "LLM-extracted entity graph plus chunks (mix mode); not token-matched",
 }
 
 
