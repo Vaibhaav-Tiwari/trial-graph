@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import drop_entities, indication_up, scratch_namespace, write_settings
+from conftest import drop_entities, integration_node_up, scratch_namespace, write_settings
 from selfgraph import Schema, SelfGraph
 
 from trialgraph.config import Settings, make_store
@@ -148,7 +148,7 @@ def test_recover_nct_ids_from_sql_evidence():
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not indication_up(), reason="the indication HydraDB node (make up-ind) is not on 7688")
+@pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
 def test_strict_ingest_round_trip_on_hydradb():
     """Write one trial into a fresh namespace in strict mode, retrieve with citations, then delete it."""
     settings = write_settings()

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import drop_entities, indication_up, scratch_namespace, write_settings
+from conftest import drop_entities, integration_node_up, scratch_namespace, write_settings
 
 from trialgraph.config import Settings
 from trialgraph.contracts import Indication
@@ -61,7 +61,7 @@ def test_ingest_indication_writes_to_the_indication_node(monkeypatch):
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not indication_up(), reason="the indication HydraDB node (make up-ind) is not on 7688")
+@pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
 def test_ingest_indication_is_idempotent():
     key = scratch_namespace("ind")
     ind = Indication.model_construct(key=key, label="Test", conditions=["x"])

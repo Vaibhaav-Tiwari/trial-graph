@@ -12,7 +12,7 @@ from collections import Counter
 from types import SimpleNamespace
 
 import pytest
-from conftest import drop_entities, indication_up, scratch_namespace, write_settings
+from conftest import drop_entities, integration_node_up, scratch_namespace, write_settings
 
 from trialgraph.contracts import parse_constraint_name
 from trialgraph.criteria_ingest import ingest_criteria, variable_consistency
@@ -20,7 +20,7 @@ from trialgraph.ingest import open_graph
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not indication_up(), reason="the indication HydraDB node (make up-ind) is not on 7688"),
+    pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689"),
 ]
 
 NCT = "NCT09999901"
