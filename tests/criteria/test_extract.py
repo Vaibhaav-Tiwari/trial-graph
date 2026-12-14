@@ -232,10 +232,18 @@ class Failing(FakeLLM):
         return await super().generate_with_cost(system=system, user=user, output=output)
 
 
-def _instructor_retry_error():
+def _instructor_retry_error(cause=None):
+    """What instructor raises after its last attempt: the real error is chained as ``__cause__``."""
     from instructor.v2.core.errors import InstructorRetryException
 
-    return InstructorRetryException("reply never validated", n_attempts=1, total_usage=0)
+    if cause is None:
+        try:
+            BatchOut.model_validate({"r": "not a list"})
+        except pydantic.ValidationError as exc:
+            cause = exc
+    err = InstructorRetryException("final attempt failed", n_attempts=1, total_usage=0)
+    err.__cause__ = cause
+    return err
 
 
 def test_instructor_schema_failure_unparses_and_caches_with_reason(tmp_path):
@@ -273,3 +281,42 @@ def test_slow_sibling_is_cached_when_another_batch_fails(tmp_path):
                                 cache=ExtractCache(tmp_path / "c.json"), price=_price(0.0), batch_size=1,
                                 retry_delay=0))
     assert clause_key(DIABETES, "exclusion") in ExtractCache(tmp_path / "c.json")
+
+
+
+def test_wrapped_provider_error_is_retried_not_cached_as_schema(tmp_path):
+    # A rate limit or timeout reaches us wrapped in InstructorRetryException, a subclass of InstructorError.
+    wrapped = _instructor_retry_error(cause=TimeoutError("rate limited"))
+    llm = Failing({DIABETES: [_crit("type_1_diabetes", "present")]}, [TRANSPLANT], wrapped)
+    stats: dict = {}
+    out = asyncio.run(extract_clauses([_item(DIABETES), _item(TRANSPLANT)], llm=llm,
+                                      cache=ExtractCache(tmp_path / "c.json"), price=_price(0.0), batch_size=1,
+                                      stats=stats, retry_delay=0))
+    assert out[1][0].parse_status == "unparsed"
+    assert sum(TRANSPLANT in u for u in llm.calls) == 3
+    assert clause_key(TRANSPLANT, "exclusion") not in ExtractCache(tmp_path / "c.json")
+    assert stats["failed_batches"][0].startswith("provider: InstructorRetryException <- TimeoutError")
+
+
+def test_schema_failure_records_error_and_cause(tmp_path):
+    llm = Failing({}, [TRANSPLANT], _instructor_retry_error())
+    asyncio.run(extract_clauses([_item(TRANSPLANT)], llm=llm, cache=ExtractCache(tmp_path / "c.json"),
+                                price=_price(0.0), retry_delay=0))
+    entry = ExtractCache(tmp_path / "c.json").get(clause_key(TRANSPLANT, "exclusion"))
+    assert entry["reason"] == "schema: InstructorRetryException"
+    assert (entry["error"], entry["cause"]) == ("InstructorRetryException", "ValidationError")
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("exc", "kind"),
+    [
+        (TimeoutError("slow"), "provider"),
+        (json.JSONDecodeError("bad", "x", 0), "schema"),
+    ],
+)
+def test_classify_failure(exc, kind):
+    from trialgraph.criteria.extract import classify_failure
+
+    assert classify_failure(exc) == kind
+    assert classify_failure(_instructor_retry_error(cause=exc)) == kind

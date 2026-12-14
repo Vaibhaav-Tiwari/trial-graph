@@ -221,13 +221,39 @@ _SLUG = re.compile(r"^[a-z][a-z0-9_]*$")
 _NUM = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?")
 
 
-def _schema_errors() -> tuple[type[BaseException], ...]:
-    """Instructor's own errors for a reply that never validated (retries exhausted)."""
+def _parse_error_types() -> tuple[type[BaseException], ...]:
+    """Errors that mean the model's reply didn't parse or validate (instructor's retryable parse errors)."""
+    types: list[type[BaseException]] = [PydanticValidationError, json.JSONDecodeError]
     try:
-        from instructor.v2.core.errors import InstructorError
+        from instructor.v2.core import errors as ie
+
+        types += [t for t in (getattr(ie, "ValidationError", None), getattr(ie, "ResponseParsingError", None),
+                              getattr(ie, "AsyncValidationError", None)) if t is not None]
     except ImportError:  # pragma: no cover - older instructor
-        from instructor.exceptions import InstructorError  # type: ignore[no-redef]
-    return (InstructorError,)
+        pass
+    return tuple(types)
+
+
+def _root_cause(exc: BaseException) -> BaseException:
+    """The innermost exception: instructor wraps every final failure, API errors included, in
+    ``InstructorRetryException`` and chains the real error as ``__cause__``."""
+    seen = {id(exc)}
+    while exc.__cause__ is not None and id(exc.__cause__) not in seen:
+        exc = exc.__cause__
+        seen.add(id(exc))
+    return exc
+
+
+def classify_failure(exc: BaseException) -> str:
+    """"schema" when the reply didn't parse or validate; "provider" for everything else (rate limits,
+    timeouts, 5xx), which is retried and never cached."""
+    parse = _parse_error_types()
+    if isinstance(_root_cause(exc), parse):
+        return "schema"
+    attempts = getattr(exc, "failed_attempts", None) or []
+    if exc.__cause__ is None and attempts and all(isinstance(a.exception, parse) for a in attempts):
+        return "schema"
+    return "provider"
 
 
 def _numbers_in(text: str) -> set[float]:
@@ -355,6 +381,7 @@ async def extract_clauses(
             cost = None
             reply: BatchOut | None = None
             reason = None
+            failure: dict[str, str] = {}
             for attempt in range(PROVIDER_ATTEMPTS):
                 try:
                     if hasattr(llm, "generate_with_cost"):
@@ -363,21 +390,24 @@ async def extract_clauses(
                         raw = await llm.generate(system=SYSTEM_PROMPT, user=user, output=BatchOut)
                     reply = BatchOut.model_validate(raw, from_attributes=True)
                     break
-                except (PydanticValidationError, *_schema_errors()) as exc:
-                    reason = f"schema: {type(exc).__name__}"
-                    break
-                except Exception as exc:  # noqa: BLE001 - provider errors: retry, then unparsed with a reason
-                    reason = f"provider: {type(exc).__name__}: {str(exc)[:200]}"
+                except Exception as exc:  # noqa: BLE001 - classified below; nothing escapes a batch
+                    kind_of = classify_failure(exc)
+                    root = _root_cause(exc)
+                    reason = f"{kind_of}: {type(exc).__name__}"
+                    failure = {"error": type(exc).__name__, "cause": type(root).__name__,
+                               "message": str(root)[:200]}
+                    if kind_of == "schema":
+                        break
                     if attempt + 1 < PROVIDER_ATTEMPTS:
                         await asyncio.sleep(retry_delay * 2**attempt)
             if cost is not None and not math.isnan(cost):
                 state["spent"] += cost - reserve
             if reply is None:
-                state["failed"].append(reason)
+                state["failed"].append(f"{reason} <- {failure.get('cause')}: {failure.get('message')}")
                 if reason and reason.startswith("provider"):
                     return  # not cached: a later run retries these clauses
                 for text, kind in batch:
-                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason})
+                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason, **failure})
                 return
             by_index = {c.index: c for c in reply.clauses}
             for i, (text, kind) in enumerate(batch):
