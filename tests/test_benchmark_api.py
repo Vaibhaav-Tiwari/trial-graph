@@ -109,7 +109,7 @@ def test_summary_missing_file_is_404_with_direction(app_env):
     app_env.path.unlink()
     r = app_env.client.get("/benchmark/summary")
     assert r.status_code == 404
-    assert "make eval" in r.json()["detail"]
+    assert "not been produced" in r.json()["detail"]
 
 
 def test_question_view(app_env):

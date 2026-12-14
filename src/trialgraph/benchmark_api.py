@@ -92,7 +92,7 @@ def _losses(by_id: dict[str, dict[str, dict[str, Any]]]) -> list[dict[str, Any]]
 def summary_view(results: EvalResults) -> dict[str, Any]:
     data = results.data()
     if data is None:
-        raise HTTPException(404, "No benchmark results yet. Run make eval to produce reports/eval_results.json.")
+        raise HTTPException(404, "Benchmark results have not been produced on this server yet.")
     meta, summary = data["meta"], data["summary"]
     systems = []
     for key, label in SYSTEMS.items():

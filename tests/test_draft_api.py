@@ -116,7 +116,7 @@ def test_inconsistent_counts_are_503_with_the_guard_message():
 
     with TestClient(make(guard)) as c:
         r = c.post("/draft-check", json={"indication": "ckd", "text": "Age 18 or older"})
-    assert r.status_code == 503 and "37 comparable trials exceed 36" in r.json()["detail"]
+    assert r.status_code == 503 and "inconsistent counts" in r.json()["detail"] and "exceed" not in r.json()["detail"]
 
 
 def test_unreachable_indication_graph_is_503_never_a_stub():

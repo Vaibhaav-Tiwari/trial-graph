@@ -106,7 +106,7 @@ def test_query_and_compare_carry_the_computed_rows(routed_qa):
 
 
 INTERNAL = re.compile(r"Baseline [AB]\b|\btier_a\b|trialgraph_eval|\bW\d(\.\d)?\b|selfgraph\b|\bPPR\b|"
-                      r"graph_rag\b|_v2\b")
+                      r"graph_rag\b|_v2\b|neo4j://|bolt://|\bmake [a-z]|LLM_API_KEY|\.env\b")
 
 
 def _user_strings_in_js(text: str) -> list[str]:
@@ -126,7 +126,7 @@ def test_no_internal_names_in_user_facing_text():
     for f in ("app.js", "strip.js", "graph.js"):
         hits += [s for s in _user_strings_in_js((ROOT / "web" / f).read_text()) if INTERNAL.search(s)]
     # API error details a user can see.
-    for f in ("compare.py", "draft_api.py", "api.py", "benchmark_api.py"):
+    for f in ("compare.py", "draft_api.py", "api.py", "benchmark_api.py", "public_errors.py"):
         src = (ROOT / "src/trialgraph" / f).read_text()
         for detail in re.findall(r"HTTPException\(\s*\d+,\s*(f?\"[^\n]*)", src):
             if INTERNAL.search(detail):

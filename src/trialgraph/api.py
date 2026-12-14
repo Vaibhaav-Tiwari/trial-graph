@@ -504,7 +504,7 @@ def create_app(
             **(served if backend == "graph_rag" else {}),
             "llm_key_present": bool(settings.llm_api_key),
             "compare_index": hybrid.status,
-            "compare_index_error": hybrid.error,
+            "compare_index_error": "the index could not be built (see the server log)" if hybrid.error else None,
             "spend_usd": round(guard.spent_usd, 6),
             "spend_cap_usd": guard.max_spend_usd,
             "rate_limit_per_min": guard.rate_per_min,
@@ -758,14 +758,14 @@ def create_app(
     async def eval_summary() -> str:
         path = settings.reports_dir / "eval_summary.md"
         if not path.is_file():
-            raise HTTPException(404, "reports/eval_summary.md does not exist yet; run make eval")
+            raise HTTPException(404, "Benchmark results have not been produced on this server yet.")
         return path.read_text()
 
     @app.get("/reports/eval_results.json")
     async def eval_results_file() -> FileResponse:
         path = settings.reports_dir / "eval_results.json"
         if not path.is_file():
-            raise HTTPException(404, "reports/eval_results.json does not exist yet; run make eval")
+            raise HTTPException(404, "Benchmark results have not been produced on this server yet.")
         return FileResponse(path, media_type="application/json")
 
     @app.get("/reports/charts")
