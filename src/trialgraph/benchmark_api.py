@@ -105,6 +105,9 @@ def live_view(reports_dir: Path) -> dict[str, Any] | None:
         "routed": v2["meta"].get("routed_to_templates"), "generated_at": v2["meta"].get("generated_at"),
         "total_cost_usd": s.get("total_cost_usd"),
         "citation_grounding_rate": s.get("citation_grounding_rate"),
+        # Same subset as the rate (answered, checkable): how many quote protocol text, and how many verbatim.
+        "grounded_checked": sum(1 for r in v2["records"] if r.get("grounded") is not None and not r.get("abstained")),
+        "grounded_ok": sum(1 for r in v2["records"] if r.get("grounded") and not r.get("abstained")),
         "correct_by_id": {r["id"]: r["correct"] for r in v2["records"]},
     }
 

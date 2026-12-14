@@ -19,3 +19,6 @@ data/ctgov/history/
 data/llm_cache/*.partial.jsonl
 release/
 /dist/
+
+# Vendored front-end libraries (MIT); re-included in case a global gitignore drops vendor/
+!web/vendor/

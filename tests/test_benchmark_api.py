@@ -196,3 +196,13 @@ def test_question_list_for_the_picker():
     assert len(qs) == 347 and len({q["id"] for q in qs}) == 347
     assert all(set(q) == {"id", "question", "question_type"} and q["question"] for q in qs)
     assert 0.99 < summary_view(results)["live"]["citation_grounding_rate"] <= 1
+
+
+def test_live_grounding_counts_match_the_published_rate():
+    from pathlib import Path
+
+    from trialgraph.benchmark_api import EvalResults, summary_view
+
+    live = summary_view(EvalResults(Path(__file__).resolve().parents[1] / "reports" / "eval_results.json"))["live"]
+    assert (live["grounded_ok"], live["grounded_checked"]) == (181, 182)
+    assert abs(live["grounded_ok"] / live["grounded_checked"] - live["citation_grounding_rate"]) < 1e-9

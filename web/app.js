@@ -93,7 +93,7 @@ const GLOSSARY = {
   hybrid: "Hybrid RAG finds protocol passages by keyword (BM25) and by embedding similarity, merges the two rankings, and gives the model as many tokens as TrialGraph reads. It is the strongest vector baseline in the benchmark.",
   as_of: "Answers from each protocol as it stood at the end of that day, using its amendment history. Leave it empty for the current record. A dated question is answered from retrieved, cited facts; the counting queries read current records only.",
   redline: "The differences between two versions of a protocol: clauses added, revised (similar text, shown word by word) and retired.",
-  precedent: "The 876 chronic kidney disease trials on ClinicalTrials.gov that TrialGraph has parsed. Each eligibility clause became a typed threshold (variable, operator, value, unit), linked to the protocol line it came from.",
+  precedent: "The 876 chronic kidney disease trials on ClinicalTrials.gov that TrialGraph has read. Eligibility clauses with a clear variable, operator and value became typed thresholds, linked to the protocol line they came from; the rest are listed as not parsed, never guessed.",
   before: "Only trials first posted before this date count as precedents, so you see what a designer could have known then. Leave it empty to use all 876.",
   comparable: "A threshold on the same variable, in the same direction and unit as yours (for example another lower bound on eGFR in mL/min/1.73m2). Each trial counts once, at its tightest threshold.",
   egfr: "eGFR, the estimated glomerular filtration rate, is the standard measure of kidney function, in mL/min/1.73m2. Lower means worse function; CKD trials set lower and upper bounds on it.",
@@ -620,8 +620,9 @@ function accuracyChart(s) {
   const rows = s.systems.map((x) => ({ label: x.key === "trialgraph" ? "TrialGraph v1 (published run)" : x.label, acc: x.accuracy, note: `${x.correct} of ${x.n} correct, published run`,
     graph: x.key === "trialgraph" }));
   if (s.live) {
-    rows.push({ label: "TrialGraph v2 (later rerun; the live app)", acc: s.live.full.correct / s.live.full.n, graph: true, v2: true,
-      note: `${s.live.full.correct} of ${s.live.full.n} correct on all ${s.live.full.n}; held-out half ${s.live.test.accuracy.toFixed(1)}%` });
+    rows.push({ label: `TrialGraph v2 (later rerun; all ${s.live.full.n}, includes the dev half its queries were written on)`,
+      acc: s.live.full.correct / s.live.full.n, graph: true, v2: true,
+      note: `${s.live.full.correct} of ${s.live.full.n} correct; on the held-out half ${s.live.test.accuracy.toFixed(1)}% against ${s.live.sql_test.accuracy.toFixed(1)}% for the SQL agent` });
   }
   rows.sort((a, b) => b.acc - a.acc);
   const bars = rows.map((r) => `<li class="bar-row${r.graph ? " is-graph" : ""}${r.v2 ? " is-v2" : ""}" tabindex="0"
@@ -633,9 +634,11 @@ function accuracyChart(s) {
     </li>`).join("");
   return `<figure class="accuracy-chart" id="bench-chart">
       <figcaption><strong>Accuracy on ${s.questions} benchmark questions</strong>, same model and prompt for every system.
-        Blue is TrialGraph. The outlined v2 bar is a later, disclosed rerun (its templates were written on a dev half;
-        held-out half: ${s.live ? `${s.live.test.accuracy.toFixed(1)}%` : "n/a"}). Hover or focus a bar for its count; the
-        table below has every number.</figcaption>
+        Blue is TrialGraph. The outlined v2 bar is a later, disclosed rerun whose counting queries were written on a
+        dev half of these questions, so its all-347 score is not a clean comparison. ${s.live ? `On the held-out half
+        only: <strong>TrialGraph v2 ${s.live.test.accuracy.toFixed(1)}%</strong>, the SQL agent
+        ${s.live.sql_test.accuracy.toFixed(1)}%, published TrialGraph ${s.live.published_test.accuracy.toFixed(1)}%
+        (${s.live.test.n} questions).` : ""} Hover or focus a bar for its count; the table below has every number.</figcaption>
       <ol class="bars" aria-label="Accuracy by system, highest first">${bars}</ol>
       <div class="bar-axis" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
     </figure>`;
@@ -687,8 +690,8 @@ async function loadOverview() {
       $('[data-stat="test"]').textContent = `${s.live.test.accuracy.toFixed(1)}%`;
       $('[data-stat-label="test"]').textContent = `correct on the held-out half of the ${s.questions}-question ` +
         `benchmark (${s.live.test.correct} of ${s.live.test.n}), TrialGraph v2`;
-      if (s.live.citation_grounding_rate != null) {
-        $('[data-stat="grounded"]').textContent = `${(s.live.citation_grounding_rate * 100).toFixed(1)}%`;
+      if (s.live.grounded_checked) {
+        $('[data-stat="grounded"]').textContent = `${s.live.grounded_ok} of ${s.live.grounded_checked}`;
       }
     }
     trialsReady.then(() => api("/trials")).then((ts) => {
@@ -1325,7 +1328,7 @@ const TOUR = [
   { route: "#/", el: "#overview-title", title: "What TrialGraph is",
     text: "It checks a draft protocol's eligibility criteria against real trials and answers questions across trials, citing the protocol line behind every fact. Six steps; skip any time." },
   { route: "#/check", el: "#check-preset", title: "Protocol check",
-    text: "Click Use a CKD draft, then Check draft. Each criterion shows how many of 876 kidney-disease trials use it and where your threshold sits; click a dot to see those trials." },
+    text: "Click Use a CKD draft, then Check draft. Each parsed criterion shows how many of the 876 kidney-disease trials use it and where your threshold sits; click a dot to see those trials. Clauses it cannot parse are listed." },
   { route: "#/amendments", el: "#view-amendments .controls", title: "Amendments",
     text: "Pick a trial and two dates, then Show redline: the clauses added, revised and retired between them." },
   { route: "#/ask", el: "#view-ask .chips", title: "Ask",
@@ -1335,12 +1338,17 @@ const TOUR = [
   { route: "#/benchmark", el: "#bench", title: "Benchmark",
     text: "Accuracy for every system on 347 questions, then cost, speed and the questions TrialGraph gets wrong." },
 ];
+let activeTour = null, tourNavigating = false;
+// A route change the tour did not make (a nav link, a feature card) ends the tour, so no popover is left blocking
+// clicks on another page.
+window.addEventListener("hashchange", () => { if (activeTour && !tourNavigating) activeTour.destroy(); });
 function startTour() {
   const make = window.driver && window.driver.js && window.driver.js.driver;
   if (!make) return;
   const go = (hash) => new Promise((ok) => {
-    if (location.hash.split("?")[0] !== hash && !(hash === "#/" && !location.hash.replace("#/", ""))) location.hash = hash;
-    setTimeout(ok, 400);
+    const here = location.hash.split("?")[0] || "#/";
+    if (here !== hash && !(hash === "#/" && here === "#")) { tourNavigating = true; location.hash = hash; }
+    setTimeout(() => { tourNavigating = false; ok(); }, 400);
   });
   const tour = make({
     showProgress: true, allowClose: true, overlayOpacity: 0.45, stagePadding: 6, popoverClass: "tg-tour",
@@ -1358,8 +1366,12 @@ function startTour() {
       await go(TOUR[i - 1].route);
       tour.movePrevious();
     },
-    onDestroyed: () => { try { localStorage.setItem("tg-tour-done", "1"); } catch { /* private mode */ } },
+    onDestroyed: () => {
+      activeTour = null;
+      try { localStorage.setItem("tg-tour-done", "1"); } catch { /* private mode */ }
+    },
   });
+  activeTour = tour;
   go(TOUR[0].route).then(() => tour.drive());
 }
 document.querySelectorAll("#tour-start, [data-tour-start]").forEach((b) => b.addEventListener("click", startTour));

@@ -348,3 +348,32 @@ def test_question_picker_searches_all_benchmark_questions(browser):
     page.wait_for_selector("#metrics:not(.hidden)", timeout=20000)
     assert state["calls"] == 1
     server.should_exit = True
+
+
+def test_tour_ends_when_the_visitor_navigates_away(browser):
+    """QA on #61: a tour left open survived a route change and blocked clicks on the next page."""
+    url, _state, server = serve()
+    page = page_at(browser, f"{url}/#/")
+    page.click("#tour-start")
+    page.wait_for_selector(".driver-popover")
+    page.evaluate("location.hash = '#/compare'")  # a nav link or a feature card, not the tour's Next
+    page.wait_for_timeout(500)
+    assert page.locator(".driver-popover").count() == 0
+    page.click("#compare-form button[type=submit]", timeout=3000)  # the page is clickable again
+    server.should_exit = True
+
+
+def test_overview_numbers_and_chart_say_exactly_what_they_measure(browser):
+    """QA on #61: no overclaims. The grounding stat is a count from the records; the v2 bar says it includes the
+    dev half, and the caption gives the held-out comparison."""
+    url, _state, server = serve()
+    page = page_at(browser, f"{url}/#/")
+    page.wait_for_function("document.querySelector('[data-stat=\"grounded\"]').textContent === '181 of 182'")
+    assert "where the text allows" in page.inner_text("#overview-stats")
+    page.goto(f"{url}/#/benchmark")
+    page.wait_for_selector("#bench-chart .bar-row")
+    v2 = [t for t in page.locator("#bench-chart .bar-label").all_inner_texts() if t.startswith("TrialGraph v2")]
+    assert v2 and "includes the dev half" in v2[0]
+    caption = page.inner_text("#bench-chart figcaption")
+    assert "held-out half" in caption and "96.0%" in caption and "93.1%" in caption
+    server.should_exit = True

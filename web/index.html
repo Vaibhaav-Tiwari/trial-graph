@@ -34,8 +34,9 @@
         <h1 id="overview-title">Check a draft's eligibility criteria against 876 real kidney-disease trials, with
           every fact cited.</h1>
         <p class="lede-text">TrialGraph reads ClinicalTrials.gov protocols into a typed graph. Paste your inclusion and
-          exclusion criteria and see, for each one, how many precedent trials use it, where their thresholds sit and
-          where yours falls; open any number to read the protocol line behind it. You can also ask questions across
+          exclusion criteria and see, for each criterion it can parse, how many precedent trials use it, where their
+          thresholds sit and where yours falls; clauses it cannot parse are listed, not guessed. Open any number to
+          see the trials behind it. You can also ask questions across
           trials and see how a protocol changed between two dates.</p>
         <div class="hero-actions">
           <a class="button primary" href="#/check">Check a CKD draft</a>
@@ -45,11 +46,12 @@
 
       <div class="stats" id="overview-stats" aria-label="Headline numbers">
         <div class="stat"><span class="stat-value">876</span><span class="stat-label">chronic kidney disease
-          trials in the Protocol check, each criterion parsed into a typed threshold</span></div>
+          trials in the Protocol check; eligibility clauses are parsed into typed thresholds where the text allows,
+          and the rest are listed as not parsed</span></div>
         <div class="stat"><span class="stat-value" data-stat="test">96.0%</span><span class="stat-label"
           data-stat-label="test">correct on the held-out half of a 347-question benchmark (TrialGraph v2)</span></div>
-        <div class="stat"><span class="stat-value" data-stat="grounded">99.5%</span><span class="stat-label">of
-          retrieved answers cite protocol text that appears verbatim in the record</span></div>
+        <div class="stat"><span class="stat-value" data-stat="grounded">181 of 182</span><span class="stat-label"
+          data-stat-label="grounded">answers that quote protocol text quote it verbatim (TrialGraph v2)</span></div>
         <div class="stat"><span class="stat-value" data-stat="versions">5</span><span class="stat-label"
           data-stat-label="versions">benchmark trials with their full amendment history, readable as of any date</span></div>
       </div>
@@ -58,7 +60,7 @@
         <h2 id="features-title">What you can do</h2>
         <div class="feature-grid">
           <a class="feature" href="#/check"><strong>Protocol check</strong><span>Paste a draft's eligibility
-            criteria; see how 876 CKD precedent trials set each threshold, and which trials they are.</span></a>
+            criteria; see how the 876 CKD precedent trials set each parsed threshold, and which trials they are.</span></a>
           <a class="feature feature-usp" href="#/amendments"><strong>Amendments</strong><span>Read a protocol as it
             stood on any date and redline two versions: added, revised and retired clauses.</span></a>
           <a class="feature" href="#/ask"><strong>Ask</strong><span>Ask a question across the benchmark trials; every
