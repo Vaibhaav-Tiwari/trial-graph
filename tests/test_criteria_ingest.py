@@ -71,3 +71,11 @@ def test_facts_stay_on_schema():
                                        _clause(1, "be pregnant", kind="inclusion", status="unparsed")])
     assert {e["type"] for e in facts["entities"]} <= {e.name for e in schema.entities}
     assert {r["type"] for r in facts["relations"]} <= {r.type for r in schema.relations}
+
+
+def test_rendered_text_quotes_every_clause_and_names_the_version():
+    from trialgraph.criteria_ingest import render_criteria
+
+    text = render_criteria(NCT, [_clause(0, TEXT), _clause(1, "be  18\nor older", kind="inclusion")], "v9")
+    assert "(v9)" in text and f"- {TEXT}" in text and "- be 18 or older" in text
+    assert text.index("## Inclusion") < text.index("## Exclusion")

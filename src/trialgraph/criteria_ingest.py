@@ -5,7 +5,10 @@ with the verbatim text, kind, parse status, reason and its CriterionProps. For e
     Trial -[HAS_CONSTRAINT]-> Constraint, Trial -[INCLUDES_VARIABLE | EXCLUDES_VARIABLE]-> Variable,
     EligibilityCriterion -[CONSTRAINS]-> Constraint -[OF_VARIABLE]-> Variable,
     EligibilityCriterion -[HAS_PARSE_STATUS]-> ParseStatus, and Trial -[REQUIRES_CRITERION]-> EligibilityCriterion,
-each quoting the clause text, under the source ``criteria:<NCT>``. Clause nodes get the content-hash id
+each quoting the clause text, under the stable source ``criteria:<NCT>``. The source's text renders the clauses and
+names the criteria version, and the last write of a trial passes replace_source, so a new version retires the
+relations it no longer states (a changed threshold or a dropped criterion) instead of leaving them current next to
+the new ones. The version is also recorded as the clause property ``criteria_version``. Clause nodes get the content-hash id
 ``ingest`` gives them, so the structure attaches to the clause nodes the trial's document already wrote.
 Unparsed clauses get only HAS_PARSE_STATUS (and REQUIRES_CRITERION). No LLM call.
 """
@@ -46,7 +49,23 @@ def clause_entity_id(nct_id: str, kind: str, text: str, occurrence: int) -> str:
     return base if occurrence == 1 else f"{base}-{occurrence}"
 
 
-def build_criteria_facts(nct_id: str, clauses: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+def criteria_source_id(nct_id: str) -> str:
+    """One source per trial across criteria versions, so replace_source can retire what a new version drops."""
+    return f"criteria:{nct_id}"
+
+
+def render_criteria(nct_id: str, clauses: list[dict[str, Any]], version: str) -> str:
+    """The source text for one trial's criteria version; every relation's evidence quote is a line of it."""
+    lines = [f"# {nct_id} eligibility criteria ({version})", ""]
+    for kind in ("inclusion", "exclusion"):
+        quotes = [_one_line(c["text"]) for c in sorted(clauses, key=lambda c: c["index"]) if c["kind"] == kind]
+        if quotes:
+            lines += [f"## {kind.capitalize()}", "", *(f"- {q}" for q in quotes), ""]
+    return "\n".join(lines)
+
+
+def build_criteria_facts(nct_id: str, clauses: list[dict[str, Any]],
+                         version: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """SelfGraph facts for one trial's normalized clauses, in clause-index order."""
     trial = f"trial:{nct_id.lower()}"
     entities: dict[str, dict[str, Any]] = {}
@@ -75,7 +94,8 @@ def build_criteria_facts(nct_id: str, clauses: list[dict[str, Any]]) -> dict[str
             clause_entity_id(nct_id, c["kind"], c["text"], seen[key]), "EligibilityCriterion",
             quote if len(quote) <= _MAX_NAME else quote[: _MAX_NAME - 3].rstrip() + "...",
             **{**display, "kind": c["kind"], "trial": nct_id, "parse_status": c["parse_status"],
-               "parse_path": c.get("path"), "parse_reason": c.get("reason"), "clause_index": c["index"]},
+               "parse_path": c.get("path"), "parse_reason": c.get("reason"), "clause_index": c["index"],
+               "criteria_version": version},
         )
         relate(trial, "REQUIRES_CRITERION", clause, quote)
         relate(clause, "HAS_PARSE_STATUS",
@@ -108,24 +128,53 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
 
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"criteria ingest never writes to {BENCHMARK_NAMESPACE}")
-    out = {"trials": 0, "entities": 0, "relations": 0}
+    out = {"trials": 0, "entities": 0, "relations": 0, "retired": 0}
     start = time.perf_counter()
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
         for i, nct in enumerate(ncts, 1):
-            facts = build_criteria_facts(nct, criteria.get(nct, []))
+            clauses = criteria.get(nct, [])
+            facts = build_criteria_facts(nct, clauses, version)
+            text = render_criteria(nct, clauses, version)
             rels = facts["relations"]
-            for j in range(0, max(len(rels), 1), batch):
-                res = await graph.insert.facts(
-                    {"entities": facts["entities"] if j == 0 else [], "relations": rels[j:j + batch]},
-                    source_id=f"criteria:{nct}:{version}",
+            chunks = [rels[j:j + batch] for j in range(0, len(rels), batch)] or [[]]
+            for j, chunk in enumerate(chunks):
+                # Only the last call replaces: by then every relation of this version is attached to the source.
+                res = await graph.insert.text(
+                    text, source_id=criteria_source_id(nct), metadata={"nct_id": nct, "criteria_version": version},
+                    chunking="markdown", facts={"entities": facts["entities"] if j == 0 else [], "relations": chunk},
+                    replace_source=j == len(chunks) - 1,
                 )
                 out["entities"] += len(res.entities)
                 out["relations"] += len(res.relations)
+                if res.source_diff is not None:
+                    out["retired"] += len(res.source_diff.retired)
             out["trials"] += 1
             if progress_every and i % progress_every == 0:
                 print(f"  {i}/{len(ncts)} trials, {out['relations']} relations, {time.perf_counter() - start:.0f} s",
                       flush=True)
     return out
+
+
+async def variable_consistency(graph) -> dict[tuple[str, str], tuple[set[str], set[str]]]:
+    """Per (variable, kind), the trials reached via current HAS_CONSTRAINT -> OF_VARIABLE and via the current
+    INCLUDES_VARIABLE / EXCLUDES_VARIABLE edge. The two sets must be equal; any difference is a mismatch."""
+    from trialgraph.contracts import parse_constraint_name
+
+    ns = graph.namespace
+    rows = (await graph.run_cypher(
+        "MATCH (t)-[h:RELATES]->(c)-[o:RELATES]->(v) WHERE h.etype = 'HAS_CONSTRAINT' AND o.etype = 'OF_VARIABLE' "
+        "AND NOT h.ns <> $ns AND h.is_current = true AND o.is_current = true "
+        "RETURN DISTINCT t.sid AS t, c.name AS c, v.sid AS v", {"ns": ns})).rows
+    per: dict[tuple[str, str], tuple[set[str], set[str]]] = defaultdict(lambda: (set(), set()))
+    for r in rows:
+        per[(r["v"], parse_constraint_name(r["c"])[1])][0].add(r["t"])
+    for kind, rel in KIND_VARIABLE_RELATION.items():
+        rows = (await graph.run_cypher(
+            "MATCH (t)-[r:RELATES]->(v) WHERE r.etype = $rel AND NOT r.ns <> $ns AND r.is_current = true "
+            "RETURN DISTINCT t.sid AS t, v.sid AS v", {"rel": rel, "ns": ns})).rows
+        for r in rows:
+            per[(r["v"], kind)][1].add(r["t"])
+    return dict(per)
 
 
 async def _main(args: argparse.Namespace) -> int:
@@ -140,7 +189,7 @@ async def _main(args: argparse.Namespace) -> int:
     t = time.perf_counter()
     out = await ingest_criteria(settings, ind, criteria, ncts, version=meta["version"], batch=args.batch)
     print(f"{ind.namespace}: criteria for {out['trials']} trials ({out['entities']} entity writes, "
-          f"{out['relations']} relation writes) in {time.perf_counter() - t:.0f} s")
+          f"{out['relations']} relation writes, {out['retired']} retired) in {time.perf_counter() - t:.0f} s")
     scoped = dataclasses.replace(settings.for_indication(), namespace=ind.namespace)
     async with open_graph(scoped) as graph:
         report = await run_lint(graph, scoped, filename=f"lint_{ind.key}.json")
