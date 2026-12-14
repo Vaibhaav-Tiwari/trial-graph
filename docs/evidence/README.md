@@ -33,5 +33,8 @@ screenshot folders) refer to the machine they ran on; screenshots are not includ
 - `v4_1_delta_run-20261215.md`: the rewrite to the final criteria file. 260 trials were rewritten from v4, then the 3 trials that differ in v4.1 (sha256 `229d6f01...` asserted before writing). It covers the per-trial results, the 2 relation ids deleted for NCT06939816 and why, 1,534 (variable, kind) groups with 0 mismatches, and eGFR in 168 inclusion and 30 exclusion trials.
 - `v4_of_variable_classification-20261215.json`: v3-only `OF_VARIABLE` edges in the 27 trials the rewrite flagged. 71 still-current rows are 62 distinct shared Constraint->Variable edges, each still stated by at least one v4.1 trial (0 stated by none); 31 rows (31 edges) were retired.
 
-The files above this list verify the graph as written with the **v3** criteria; the last two cover the rewrite to v4.1. PR #52's fixed `ckd_criteria_v4.json` changes 76
-trials; the graph is to be rewritten from it and re-verified.
+`repair_summary`, `dedupe_interventions`, `final_verify.txt` and `verify_final.txt` cover the earlier graph,
+written with the **v3** criteria. The rewrite to the final criteria (260 trials from v4, then the 3-trial v4.1
+delta) is done and recorded in `v4_1_delta_run-20261215.md` and `v4_of_variable_classification-20261215.json`.
+A full completeness check of all 876 trials against v4.1 is still to come; its output will replace
+`final_verify.txt` and `verify_final.txt` at the same paths.
