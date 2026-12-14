@@ -77,6 +77,14 @@ def test_build_is_deterministic(release: Path, tmp_path: Path) -> None:
     assert (release / "SHA256SUMS").read_text() == first
 
 
+def test_manifest_has_no_build_time(release: Path) -> None:
+    import tarfile
+    with tarfile.open(release / "trialgraph-data-t1.tar.gz") as t:
+        manifest = json.loads(t.extractfile("MANIFEST.json").read())
+    assert "packaged_at" not in manifest["dates"]
+    assert "- Packaged: " in (release / "RELEASE_NOTES.md").read_text()
+
+
 def test_fetch_extracts_into_data(release: Path, tmp_path: Path) -> None:
     dest = tmp_path / "clone"
     written = fetch_data.fetch("t1", dest=dest, download=fetch_data.local_download(release))

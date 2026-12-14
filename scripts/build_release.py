@@ -80,11 +80,12 @@ def _dates(corpus_dir: Path, criteria_file: Path) -> dict[str, str]:
     criteria_meta = json.loads(criteria_file.read_text())
     return {"corpus_frozen": corpus_dir.name,
             "criteria_generated_at": str(criteria_meta.get("generated_at", "unknown")),
-            "criteria_version": str(criteria_meta.get("version", criteria_file.stem)),
-            "packaged_at": datetime.now(UTC).replace(microsecond=0).isoformat()}
+            "criteria_version": str(criteria_meta.get("version", criteria_file.stem))}
 
 
-def release_notes(version: str, indication: str, manifest: dict, tar_name: str, tar_sha: str) -> str:
+def release_notes(version: str, indication: str, manifest: dict, tar_name: str, tar_sha: str,
+                  packaged_at: str) -> str:
+    """The notes sit outside the tarball, so the packaging time here does not change its checksum."""
     c, d = manifest["counts"], manifest["dates"]
     return "\n".join([
         f"# TrialGraph data {version}",
@@ -101,7 +102,7 @@ def release_notes(version: str, indication: str, manifest: dict, tar_name: str, 
         "",
         f"- Corpus frozen from ClinicalTrials.gov: {d['corpus_frozen']}",
         f"- Criteria file `{d['criteria_version']}` generated: {d['criteria_generated_at']}",
-        f"- Packaged: {d['packaged_at']}",
+        f"- Packaged: {packaged_at}",
         "",
         "## Contents",
         "",
@@ -156,7 +157,8 @@ def build_release(version: str, *, indication: str, corpus_dir: Path, history_di
             _add_bytes(tar, dest, src.read_bytes())
     tar_sha = sha256_file(tar_path)
     (out_dir / "SHA256SUMS").write_text(f"{tar_sha}  {tar_name}\n")
-    (out_dir / "RELEASE_NOTES.md").write_text(release_notes(version, indication, manifest, tar_name, tar_sha))
+    (out_dir / "RELEASE_NOTES.md").write_text(release_notes(version, indication, manifest, tar_name, tar_sha,
+                                                                    datetime.now(UTC).replace(microsecond=0).isoformat()))
     return tar_path
 
 
