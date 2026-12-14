@@ -41,11 +41,13 @@ from trialgraph.contracts import (
 
 OperatorFamily = Literal["lower", "upper", "equal"]
 
-# Dated scope: trials whose FirstPosted name sorts before $before. Undated scope (before=None): every trial, with
-# no FirstPosted join, so a trial missing that edge still counts when no date filter is asked for.
+# One scope for every query: trials with a current FIRST_POSTED edge whose date sorts before $before (no date
+# filter -> NO_BEFORE, after every date). Ingest writes FIRST_POSTED for every documented trial, so a bare Trial
+# node left by an interrupted criteria run (constraints but no document) is out of scope for every query alike;
+# share, thresholds and position always come from the same trial set.
+NO_BEFORE = "9999-12-31"
 _DATED = ("MATCH (fp:FirstPosted)<-[f:RELATES]-(t:Trial){tail} "
           "WHERE f.ns = $ns AND f.etype = 'FIRST_POSTED' AND f.is_current = true AND fp.name < $before{extra}")
-_UNDATED = "MATCH (t:Trial){tail} WHERE t.ns = $ns{extra}"
 
 _SHARE = ("-[r:RELATES]->(v:Variable {sid: $variable_id})", " AND r.etype = $kind_rel AND r.is_current = true")
 _DIST = ("-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_id})",
@@ -65,7 +67,6 @@ _SCOPED: dict[str, tuple[tuple[str, str], str]] = {
 
 TEMPLATES: dict[str, str] = {
     **{qid: _DATED.format(tail=tail, extra=extra) + ret for qid, ((tail, extra), ret) in _SCOPED.items()},
-    **{f"{qid}@all": _UNDATED.format(tail=tail, extra=extra) + ret for qid, ((tail, extra), ret) in _SCOPED.items()},
     # Benchmark (trialgraph_eval): no FirstPosted nodes there, so no before filter.
     "bench.trials.members": "MATCH (t:Trial) WHERE t.ns = $ns RETURN DISTINCT t.sid AS t",
     "bench.intervention_type.members": (
@@ -84,14 +85,11 @@ def _nct(sid: str) -> str:
     return sid.split(":", 1)[1].upper() if ":" in sid else sid
 
 
-def _before(before: date | None) -> str | None:
-    return before.isoformat() if before else None
+def _before(before: date | None) -> str:
+    return before.isoformat() if before else NO_BEFORE
 
 
 async def _run(graph, query_id: str, params: dict[str, Any]) -> list[dict[str, Any]]:
-    if "before" in params and params["before"] is None:  # undated: the variant without the FirstPosted join
-        params = {k: v for k, v in params.items() if k != "before"}
-        query_id = f"{query_id}@all"
     query = TEMPLATES[query_id]
     if _WRITE.search(query):  # templates are fixed, but never run anything that writes
         raise ValueError(f"{query_id} is not read-only")
