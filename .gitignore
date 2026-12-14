@@ -10,3 +10,4 @@ node_modules/
 # CT.gov watch-set snapshots (bulk, regenerated daily); the 13 committed tier_a records stay tracked
 data/ctgov/snapshots/*/
 data/ctgov/snapshots/latest.json
+.hydradb-ind/

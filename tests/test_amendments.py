@@ -18,15 +18,14 @@ import dataclasses
 from datetime import UTC, datetime
 
 import pytest
-from conftest import drop_entities, hydradb_up, scratch_namespace
+from conftest import drop_entities, indication_up, scratch_namespace, write_settings
 
-from trialgraph.config import Settings
 from trialgraph.data_loader import fetch_study, load_history
 from trialgraph.ingest import ingest_documents, open_graph, trial_documents
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not hydradb_up(), reason="HydraDB is not listening on 127.0.0.1:7687"),
+    pytest.mark.skipif(not indication_up(), reason="the indication HydraDB node (make up-ind) is not on 7688"),
 ]
 
 
@@ -64,7 +63,7 @@ async def _retired_ids(graph, since: datetime, until: datetime) -> set[str]:
 
 def test_real_amendments_via_as_of_and_diff():
     # A fresh namespace per run: see tests/conftest.py for why a reused one fails.
-    settings = dataclasses.replace(Settings.from_env(), namespace=scratch_namespace("trialgraph_test_amendments"))
+    settings = dataclasses.replace(write_settings(), namespace=scratch_namespace("trialgraph_test_amendments"))
 
     async def run():
         async with open_graph(settings) as graph:

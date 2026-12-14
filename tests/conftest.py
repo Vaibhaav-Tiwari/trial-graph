@@ -1,4 +1,8 @@
-"""Helpers for tests that write to the shared HydraDB node.
+"""Helpers for tests that write to HydraDB.
+
+Write tests go to the indication node (`make up-ind`, 127.0.0.1:7688), never the benchmark node: HydraDB's full
+edge scans read every namespace on a node, and each test run leaves source records SelfGraph 0.3.0 cannot delete,
+so test residue on the benchmark node slows every benchmark query. They skip when the indication node is down.
 
 Every worktree's `make test` talks to the same node, so a write test must never reuse a namespace:
 - two concurrent runs clearing and writing one namespace collide;
@@ -17,12 +21,24 @@ import socket
 import uuid
 
 
-def hydradb_up() -> bool:
+def hydradb_up(port: int = 7687) -> bool:
     try:
-        with socket.create_connection(("127.0.0.1", 7687), timeout=1):
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
             return True
     except OSError:
         return False
+
+
+def indication_up() -> bool:
+    """Whether the indication node (docker-compose.ind.yml) is listening; write tests need it."""
+    return hydradb_up(7688)
+
+
+def write_settings():
+    """Settings for tests that write: the indication node, never the benchmark node."""
+    from trialgraph.config import Settings
+
+    return Settings.from_env().for_indication()
 
 
 def scratch_namespace(prefix: str) -> str:
