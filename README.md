@@ -35,7 +35,7 @@ every trial in the set, so TrialGraph stores ClinicalTrials.gov records as typed
 [HydraDB](https://github.com/hydra-db/hydradb) graph built with [SelfGraph](https://github.com/hydra-db/selfgraph),
 each fact tied to the protocol line it came from and the date it took effect.
 
-<!-- ARCHITECTURE FIGURE: swap in the diagram from trial-graph-4 (docs/assets/architecture.png) -->
+![TrialGraph architecture: build the graph with SelfGraph on HydraDB, then Ask/Compare and Protocol check](docs/assets/architecture.svg)
 
 ## Try it
 
