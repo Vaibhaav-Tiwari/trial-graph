@@ -504,11 +504,29 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
 # The other parts are not represented; the whole clause stays in the evidence quote.
 
 _COMPONENT_REFUSE = re.compile(
+    # Negation turns the requirement around ("must not have an eGFR < 45"): never read the eGFR part alone.
+    r"\b(?:not|no|never|none|neither|nor|without|absence|absent|free of|excluding)\b|n't\b|"
     r"\b(?:if|unless|when|where|whereas|allowed|permitted|except|either|one of|following|history|prior|previous|"
     r"(?:for|in) (?:participants|patients|subjects) with|for (?:children|adults|women|men|those|participants|patients|"
     r"subjects)|once|cohorts?|groups?|part [a-z])\b|declin|decreas|reduction|change|variab|slope|drop|\bloss\b|increas",
     re.IGNORECASE,
 )
+# A negation whose object is dialysis, renal replacement or transplant ("not on dialysis", "no expected need for
+# dialysis") scopes over that object, not over eGFR; it is removed before the refusal check. Any other negation
+# still refuses the clause.
+_NEGATED_RRT = re.compile(
+    r"\b(?:not|no|without)\b(?:\s+(?:yet|currently|been|expected|receiving|requiring|required|require|on|in|need|"
+    r"for|to|start|starting|undergoing|chronic|maintenance|regular|any))*\s+(?:renal\s+|kidney\s+)?(?:dialy\w*|"
+    r"hemodialy\w*|haemodialy\w*|renal replacement therapy|rrt|kidney transplant\w*|transplant\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def _refused(text: str) -> bool:
+    """True when a clause-level word makes reading the eGFR part alone unsafe (see _COMPONENT_REFUSE)."""
+    return bool(_COMPONENT_REFUSE.search(_NEGATED_RRT.sub(" ", text)))
+
+
 _TRAILING_CONNECTOR = re.compile(r"\b(?:or|and|and/or)\s*[:;,.]?\s*$", re.IGNORECASE)
 _STAGE_LIST = re.compile(
     r"\b(?:stages?\s+)?(?:g?[0-9][ab]?|[ivx]+)\s*(?:,\s*(?:g?[0-9][ab]?|[ivx]+)\s*)*(?:,?\s*(?:or|and|to)\s+)"
@@ -534,7 +552,7 @@ def _unit_follows(rest: str) -> bool:
 def parse_egfr_component(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProps] | None:
     """The eGFR part of a compound clause, when it holds on its own (see above); None otherwise."""
     t = _clean(text)
-    if _COMPONENT_REFUSE.search(t) or _TRAILING_CONNECTOR.search(t):
+    if _refused(t) or _TRAILING_CONNECTOR.search(t):
         return None
     best: tuple[int, int, list[CriterionProps]] | None = None
     for s, e, var in _mentions(t):

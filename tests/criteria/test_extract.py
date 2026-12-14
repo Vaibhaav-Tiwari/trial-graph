@@ -437,6 +437,9 @@ STAGE34 = "Meet the diagnostic criteria for CKD stage 3-4 (15 ≤eGFR<60 ml/(min
         # GFR without "estimated", "eGFR" or an equation
         ("CKD stages 3 or 4 (GFR:15-59 ml/min/1.73 m2)", "inclusion",
          ("15-59 ml/min/1.73 m2", [_b(">=", 15, "ml/min/1.73 m2"), _b("<=", 59, "ml/min/1.73 m2")]), None),
+        # negated clause: the model path refuses it too (review P1)
+        ("Subjects must not have an eGFR < 45 mL/min/1.73m2", "inclusion",
+         ("eGFR < 45 mL/min/1.73m2", [_b("<", 45)]), None),
         # span not verbatim
         (STAGE34, "inclusion", ("15 <= eGFR < 60", [_b(">=", 15), _b("<", 60)]), None),
         # a number in the span unused (the bound 60 dropped)

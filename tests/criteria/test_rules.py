@@ -155,6 +155,19 @@ E = "mL/min/1.73m2"
          "kg/m2"), "inclusion", [("egfr", ">=", 15.0, E), ("egfr", "<=", 60.0, E)]),
         ("CKD stages 1-3 (eGFR ≥30 mL/min/1.73m2) for children ≥1 year to <18 years of age", "inclusion", None),
         ("Male and female subjects with eGFR between 25-65 mL/min/1.73m2 (if aged 18 to55)", "inclusion", None),
+        # negation turns the requirement around: never read alone (review P1)
+        ("Subjects must not have an eGFR < 45 mL/min/1.73m2", "inclusion", None),
+        ("No eGFR < 30 mL/min/1.73m2 at screening", "inclusion", None),
+        ("Patients without CKD stage 4 (eGFR < 30 mL/min/1.73m2)", "inclusion", None),
+        ("Absence of severe renal impairment (eGFR < 30 mL/min/1.73m2)", "inclusion", None),
+        ("Free of advanced CKD (eGFR < 15 mL/min/1.73m2)", "inclusion", None),
+        ("Subjects who don't have an eGFR < 45 mL/min/1.73m2", "inclusion", None),
+        # ...but a negation of dialysis or transplant scopes over that object, not over eGFR
+        ("CKD patients not on dialysis stage 3b or 4, with eGFR between 15 and 45 ml/min/1.73m2", "inclusion",
+         [("egfr", ">=", 15.0, E), ("egfr", "<=", 45.0, E)]),
+        ("Diagnosis of CKD with eGFR ≤60 mL/min/1.73m2 and no expected need for dialysis", "inclusion",
+         [("egfr", "<=", 60.0, E)]),
+        ("Subjects not on dialysis who must not have eGFR < 15 mL/min/1.73m2", "inclusion", None),
         # exclusion with "and": both, or either? unclear
         ("Diabetes and eGFR < 30 mL/min/1.73m2", "exclusion", None),
         # found when reading every component parse on the CKD corpus

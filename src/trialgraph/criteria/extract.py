@@ -544,7 +544,7 @@ def _check_egfr(clause: EgfrClause | None, text: str, kind: Kind) -> list[dict[s
         return None
     outside = rules._clean(norm.replace(span, " ", 1))
     whole = rules._clean(norm)
-    if rules._COMPONENT_REFUSE.search(whole) or rules._TRAILING_CONNECTOR.search(whole):
+    if rules._refused(whole) or rules._TRAILING_CONNECTOR.search(whole):
         return None
     # Another eGFR value outside the span (the name alone may sit outside it: "eGFR of <span>").
     if re.search(r"1[.,]73", outside) or re.search(
@@ -581,12 +581,26 @@ def _check_egfr(clause: EgfrClause | None, text: str, kind: Kind) -> list[dict[s
     return out
 
 
+def rules_refuse_pattern() -> str:
+    """The clause-level refusals _check_egfr shares with the rules; part of the eGFR fingerprint."""
+    from trialgraph.criteria import rules
+
+    return (rules._COMPONENT_REFUSE.pattern + rules._NEGATED_RRT.pattern + rules._TRAILING_CONNECTOR.pattern
+            + inspect_source(rules._outside_words) + inspect_source(rules._refused))
+
+
+def inspect_source(fn: Any) -> str:
+    import inspect
+
+    return inspect.getsource(fn)
+
+
 def _egfr_fingerprint(model: str) -> str:
     import inspect
 
     parts = [str(EXTRACTOR_VERSION), EGFR_PROFILE, EGFR_PROMPT,
              json.dumps(EgfrBatchOut.model_json_schema(by_alias=True), sort_keys=True),
-             inspect.getsource(_check_egfr), _GUARD_SOURCES(), model]
+             inspect.getsource(_check_egfr), _GUARD_SOURCES(), model, rules_refuse_pattern()]
     return hashlib.sha256("\n\x1f".join(parts).encode()).hexdigest()[:16]
 
 

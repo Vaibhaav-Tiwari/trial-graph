@@ -158,3 +158,11 @@ def test_targeted_egfr_extraction_sees_only_unparsed_egfr_clauses():
                                         extract_egfr=egfr))
     assert seen == [text]
     assert (out[0][0].variable, out[0][0].value, out[0][0].unit) == ("egfr", 15.0, "mL/min/1.73m2")
+
+
+
+def test_negated_egfr_clause_is_never_read_as_the_requirement():
+    text = "Subjects must not have an eGFR < 45 mL/min/1.73m2"
+    assert normalize_sync(text, "inclusion", _ev(text))[0].parse_status == "unparsed"
+    [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=RecordingExtractor({text: _unparsed_from_extractor})))
+    assert p.parse_status == "unparsed"
