@@ -157,3 +157,19 @@ def test_seed_ind_writes_the_criteria_protocol_check_needs():
     ingest = job.index('python -m trialgraph.ingest --indication "$$IND"')
     criteria = job.index('python -m trialgraph.criteria_ingest --indication "$$IND" --criteria "$$crit"')
     assert job.index("_criteria_*.json") < ingest < criteria
+
+
+def test_build_context_carries_only_tracked_histories_and_no_daily_snapshots():
+    """Review on #44: the image must not grow with `make fetch-data` / `make snapshot` output on the host. The
+    histories kept in the build context are exactly the ones git tracks."""
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    lines = [line.strip() for line in (root / ".dockerignore").read_text().splitlines()]
+    assert "data/ctgov/history/*" in lines
+    assert {"data/ctgov/snapshots/*/", "data/ctgov/snapshots/latest.json"} <= set(lines)
+    kept = {line[len("!data/ctgov/history/"):] for line in lines if line.startswith("!data/ctgov/history/")}
+    tracked = subprocess.run(["git", "ls-files", "data/ctgov/history"], cwd=root, capture_output=True, text=True,
+                             check=True).stdout.split()
+    assert kept == {path.split("/")[3] for path in tracked}
