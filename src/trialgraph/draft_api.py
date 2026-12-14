@@ -70,7 +70,7 @@ def make_router(draft_check_fn: DraftCheckFn | None = None, *, guard: Any | None
         if sum(1 for line in body.text.splitlines() if line.strip()) > MAX_LINES:
             raise HTTPException(413, f"The draft has over {MAX_LINES} lines. Paste only the eligibility section.")
         if guard is not None:
-            guard.check()
+            guard.check_rate()  # rate only: a draft check makes no model call, so the spend cap does not apply
         try:
             result = await draft_check_fn(body)
         except LookupError as exc:  # unknown indication (KeyError included)

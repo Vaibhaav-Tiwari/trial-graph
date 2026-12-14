@@ -85,5 +85,58 @@ def test_app_container_sees_the_version_histories():
     compose = (Path(__file__).resolve().parents[1] / "docker-compose.deploy.yml").read_text()
     app = compose[compose.index("\n  app:"):compose.index("\n  seed:")]
     assert "TRIALGRAPH_HISTORY_DIR: /app/data/ctgov/history" in app
-    assert "TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/snapshots" in app
+    assert "TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/daily-snapshots" in app
     assert "${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history:ro" in app
+
+
+def test_draft_check_is_not_blocked_by_the_spend_cap(tmp_path):
+    """Review on #44: a draft check makes no model call, so a spent cap must not take Protocol check down."""
+
+    async def check(req):
+        from test_draft_api import response
+
+        return response(req)
+
+    guard = RequestGuard(0, 5.0)
+    guard.spent_usd = 7.5  # /query, /compare and /query/stream have spent past the cap
+    app, _, _ = make(tmp_path, guard=guard, draft_check_fn=check)
+    with TestClient(app) as c:
+        assert c.post("/draft-check", json={"indication": "ckd", "text": "eGFR >= 25"}).status_code == 200
+        assert c.post("/query", json={"question": "Which trials?"}).status_code == 429  # model endpoints stop
+
+
+def test_coverage_defaults_follow_the_data_dir_not_a_home_directory(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from trialgraph import coverage
+    from trialgraph.config import REPO_ROOT
+
+    for var in ("TRIALGRAPH_HISTORY_DIR", "TRIALGRAPH_SNAPSHOT_ROOT", "TRIALGRAPH_DATA_DIR"):
+        monkeypatch.delenv(var, raising=False)
+    assert coverage.default_history_dir() == REPO_ROOT / "data" / "ctgov" / "history"
+    assert coverage.default_snapshot_root() == REPO_ROOT / "data" / "ctgov" / "daily-snapshots"
+    monkeypatch.setenv("TRIALGRAPH_DATA_DIR", str(tmp_path))
+    assert coverage.default_history_dir() == tmp_path / "ctgov" / "history"
+    monkeypatch.setenv("TRIALGRAPH_HISTORY_DIR", "/srv/h")
+    monkeypatch.setenv("TRIALGRAPH_SNAPSHOT_ROOT", "/srv/s")
+    assert (coverage.default_history_dir(), coverage.default_snapshot_root()) == (Path("/srv/h"), Path("/srv/s"))
+
+
+def test_no_code_default_points_into_a_home_directory():
+    """Defaults must work on a judge's fresh clone; examples in docstrings and comments may mention paths."""
+    import ast
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    bad = []
+    for path in [*(root / "src").rglob("*.py"), *(root / "scripts").glob("*.py")]:
+        tree = ast.parse(path.read_text())
+        docstrings = {id(n.body[0].value) for n in ast.walk(tree)
+                      if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                      and n.body and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+                    and re.match(r"^(/Users/|/home/|~/)", node.value)):
+                bad.append(f"{path.relative_to(root)}:{node.lineno}: {node.value}")
+    assert bad == []

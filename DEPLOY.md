@@ -86,7 +86,7 @@ The limits are per process. The image runs one uvicorn worker, so they are also 
    The `app` service mounts the same `data/ctgov/history` read-only: Protocol check uses it to label each
    precedent's amendment-history coverage ("full" for trials with every version on disk). Run `make fetch-data`
    before `up`, or the coverage line reads "current record only" for every precedent. `TRIALGRAPH_SNAPSHOT_ROOT`
-   points at `/app/data/ctgov/snapshots`, which is empty in a deployment: daily CT.gov snapshots come from a local
+   points at `/app/data/ctgov/daily-snapshots`, which is empty in a deployment: daily CT.gov snapshots come from a local
    job, not from the release, so no precedent is labelled "snapshots since …".
 
    **Status:** `make fetch-data` is in PR #42 (Worker C, not merged). The data release and its version `<v>`

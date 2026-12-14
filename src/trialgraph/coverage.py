@@ -22,6 +22,7 @@ import os
 from datetime import date
 from pathlib import Path
 
+from trialgraph.config import REPO_ROOT
 from trialgraph.contracts import (
     CURRENT_ONLY,
     FULL_ELIGIBILITY_HISTORY,
@@ -31,12 +32,20 @@ from trialgraph.contracts import (
 )
 
 
+def _data_dir() -> Path:
+    return Path(os.environ.get("TRIALGRAPH_DATA_DIR") or REPO_ROOT / "data")
+
+
 def default_history_dir() -> Path:
-    return Path(os.environ.get("TRIALGRAPH_HISTORY_DIR", "/Users/vaibhaav/trialgraph-data/ctgov-history"))
+    """CT.gov version histories: TRIALGRAPH_HISTORY_DIR, else ``data/ctgov/history`` (where ``make fetch-data``
+    unpacks them), so a fresh clone labels coverage from its own data."""
+    return Path(os.environ.get("TRIALGRAPH_HISTORY_DIR") or _data_dir() / "ctgov" / "history")
 
 
 def default_snapshot_root() -> Path:
-    return Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT", "/Users/vaibhaav/trialgraph-data/ctgov-snapshots"))
+    """Daily CT.gov snapshots (``<day>/<NCT>.json``, made by a local job, not part of the release):
+    TRIALGRAPH_SNAPSHOT_ROOT, else ``data/ctgov/daily-snapshots``, which a fresh clone does not have."""
+    return Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT") or _data_dir() / "ctgov" / "daily-snapshots")
 FULL = FULL_ELIGIBILITY_HISTORY
 CURRENT = CURRENT_ONLY
 PARTIAL_PREFIX = "eligibility history partial"
