@@ -10,6 +10,8 @@ exactly one current path per (trial, key):
     Constraint -[OF_VARIABLE]-> Variable
     EligibilityCriterion -[HAS_PARSE_STATUS]-> ParseStatus{sid: 'parsestatus:unparsed' | 'parsestatus:parsed'}
 
+Node ids, names and relation types come from `trialgraph.contracts` (Task 0b), which W1.5 writes with.
+
 Every count is `count(*)` in Cypher. Every member list comes from `RETURN DISTINCT`. Python only selects groups
 by the fixed Constraint name format and formats results; it never counts. Each template filters `ns`, `etype` and
 `is_current = true` on every relation, and the `before` date on FirstPosted (strictly before).
@@ -26,7 +28,15 @@ import re
 from datetime import date
 from typing import Any, Literal
 
-from trialgraph.contracts import AggResult, AggRow, Kind
+from trialgraph.contracts import (
+    KIND_VARIABLE_RELATION,
+    AggResult,
+    AggRow,
+    Kind,
+    parse_constraint_name,
+    parse_status_id,
+    variable_id,
+)
 
 OperatorFamily = Literal["lower", "upper", "equal"]
 NO_BEFORE = "9999-12-31"  # FirstPosted names are ISO dates, so every trial is before this
@@ -53,7 +63,7 @@ TEMPLATES: dict[str, str] = {
         extra=" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
               "AND o.is_current = true") + " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid",
     "unparsed.count": _SCOPE.format(
-        tail="-[r:RELATES]->(e:EligibilityCriterion)-[p:RELATES]->(s:ParseStatus {sid: 'parsestatus:unparsed'})",
+        tail="-[r:RELATES]->(e:EligibilityCriterion)-[p:RELATES]->(s:ParseStatus {sid: $unparsed_id})",
         extra=" AND r.etype = 'REQUIRES_CRITERION' AND r.is_current = true AND p.etype = 'HAS_PARSE_STATUS' "
               "AND p.is_current = true") + " RETURN count(*) AS n",
     # Benchmark (trialgraph_eval): no FirstPosted nodes there, so no before filter.
@@ -66,7 +76,6 @@ TEMPLATES: dict[str, str] = {
 }
 
 _WRITE = re.compile(r"\b(CREATE|MERGE|SET|DELETE|REMOVE|DETACH|DROP|LOAD|FOREACH)\b|CALL\s+dbms", re.IGNORECASE)
-KIND_REL = {"inclusion": "INCLUDES_VARIABLE", "exclusion": "EXCLUDES_VARIABLE"}
 FAMILY = {">": "lower", ">=": "lower", "<": "upper", "<=": "upper", "==": "equal", "!=": "equal",
           "present": "equal", "absent": "equal"}
 
@@ -98,7 +107,8 @@ async def _total(graph, before: date | None) -> int:
 
 async def variable_share(graph, variable: str, kind: Kind, *, before: date | None) -> AggResult:
     """Trials (first posted before `before`) with an `kind` criterion on `variable`: one row, key 'uses'."""
-    params = {"before": _before(before), "variable_id": f"variable:{variable}", "kind_rel": KIND_REL[kind]}
+    params = {"before": _before(before), "variable_id": variable_id(variable),
+              "kind_rel": KIND_VARIABLE_RELATION[kind]}
     n = int((await _run(graph, "share.count", params))[0]["n"])
     rows = await _run(graph, "share.members", params)
     members = sorted({_nct(r["t"]) for r in rows})
@@ -109,10 +119,10 @@ async def variable_share(graph, variable: str, kind: Kind, *, before: date | Non
                      rows=[AggRow(key="uses", value=n, members=members, evidence=sorted({r["rid"] for r in rows}))])
 
 
-def parse_constraint(name: str) -> dict[str, str]:
-    """'<variable>|<kind>|<op>|<value>|<unit>' -> its parts (the fixed format from contracts.constraint_name)."""
-    variable, kind, op, value, unit = name.split("|")
-    return {"variable": variable, "kind": kind, "operator": op, "value": value, "unit": unit}
+def parse_constraint(name: str) -> dict[str, object]:
+    """A Constraint name's parts as a dict (contracts.parse_constraint_name; numbers come back as float)."""
+    variable, kind, op, value, unit = parse_constraint_name(name)
+    return {"variable": variable, "kind": kind, "operator": op, "value": value, "unit": unit or ""}
 
 
 def select_distribution(rows: list[AggRow], kind: Kind, family: OperatorFamily, unit: str) -> list[AggRow]:
@@ -125,10 +135,7 @@ def select_distribution(rows: list[AggRow], kind: Kind, family: OperatorFamily, 
 
     def sort_key(row: AggRow):
         v = parse_constraint(row.key)["value"]
-        try:
-            return (0, float(v), row.key)
-        except ValueError:
-            return (1, 0.0, row.key)
+        return (0, v, row.key) if isinstance(v, float) else (1, 0.0, row.key)
 
     return sorted(out, key=sort_key)
 
@@ -136,7 +143,7 @@ def select_distribution(rows: list[AggRow], kind: Kind, family: OperatorFamily, 
 async def threshold_distribution(graph, variable: str, kind: Kind, operator_family: OperatorFamily, unit: str, *,
                                  before: date | None) -> AggResult:
     """One row per threshold (Constraint) on `variable` for this kind, operator family and canonical unit."""
-    params = {"before": _before(before), "variable_id": f"variable:{variable}"}
+    params = {"before": _before(before), "variable_id": variable_id(variable)}
     counts = {r["k"]: int(r["n"]) for r in await _run(graph, "distribution.count", params)}
     members: dict[str, set[str]] = {}
     evidence: dict[str, set[str]] = {}
@@ -155,7 +162,8 @@ async def threshold_distribution(graph, variable: str, kind: Kind, operator_fami
 
 
 async def unparsed_clauses(graph, *, before: date | None) -> int:
-    return int((await _run(graph, "unparsed.count", {"before": _before(before)}))[0]["n"])
+    params = {"before": _before(before), "unparsed_id": parse_status_id("unparsed")}
+    return int((await _run(graph, "unparsed.count", params))[0]["n"])
 
 
 async def amended_variable(graph, variable: str, *, before: date | None) -> AggResult:

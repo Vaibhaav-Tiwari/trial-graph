@@ -12,7 +12,17 @@ from conftest import drop_entities, hydradb_up, scratch_namespace
 
 from trialgraph import aggregate as agg
 from trialgraph.config import Settings, make_store
-from trialgraph.contracts import AggRow
+from trialgraph.contracts import (
+    KIND_VARIABLE_RELATION,
+    AggRow,
+    CriterionProps,
+    Evidence,
+    constraint_id,
+    constraint_name,
+    first_posted_id,
+    parse_status_id,
+    variable_id,
+)
 
 live = pytest.mark.skipif(not hydradb_up(), reason="HydraDB not reachable on 127.0.0.1:7687")
 
@@ -32,7 +42,7 @@ def test_distribution_groups_by_kind_and_operator_family():
         "egfr|inclusion|<|90|mL/min/1.73m2", "egfr|exclusion|<|30|mL/min/1.73m2",
         "egfr|inclusion|>=|45|mL/s", "egfr|inclusion|>=|60|mL/min/1.73m2")]
     lower = agg.select_distribution(rows, "inclusion", "lower", "mL/min/1.73m2")
-    assert [r.key.split("|")[3] for r in lower] == ["15", "30", "60"]  # sorted by value, other unit excluded
+    assert [r.key.split("|")[3] for r in lower] == ["15", "30", "60"]  # numeric order, not text order  # sorted by value, other unit excluded
     upper_excl = agg.select_distribution(rows, "exclusion", "upper", "mL/min/1.73m2")
     assert [r.key for r in upper_excl] == ["egfr|exclusion|<|30|mL/min/1.73m2"]  # never mixed with inclusion
 
@@ -41,7 +51,14 @@ def test_distribution_groups_by_kind_and_operator_family():
 #   A (2012): eGFR >= 30 and eGFR < 90 (inclusion), one unparsed clause
 #   B (2015): eGFR >= 30 (inclusion), stated by two clauses -> still one HAS_CONSTRAINT edge
 #   C (2020): eGFR < 15 (exclusion)
+def _props(kind: str, op: str, value: float) -> CriterionProps:
+    return CriterionProps(kind=kind, category="lab", parse_status="parsed", confidence=0.95, variable="egfr",
+                          operator=op, value=value, unit="mL/min/1.73m2", parser="rules",
+                          evidence=Evidence(nct_id="fixture", quote="q", section="Eligibility"))
+
+
 def _fixture():
+    """The W1.5 shape, with every id and name built by trialgraph.contracts helpers."""
     ents, rels = [], []
 
     def ent(eid, etype, name):
@@ -50,36 +67,35 @@ def _fixture():
     def rel(src, rtype, dst, quote):
         rels.append({"from_entity": src, "type": rtype, "to_entity": dst, "evidence": [{"quote": quote}]})
 
-    ent("variable:egfr", "Variable", "egfr")
-    ent("parsestatus:unparsed", "ParseStatus", "unparsed")
-    ent("parsestatus:parsed", "ParseStatus", "parsed")
-    cons = {"ge30": "egfr|inclusion|>=|30|mL/min/1.73m2", "lt90": "egfr|inclusion|<|90|mL/min/1.73m2",
-            "lt15x": "egfr|exclusion|<|15|mL/min/1.73m2"}
-    for name in cons.values():
-        ent(f"constraint:{name}", "Constraint", name)
-        rel(f"constraint:{name}", "OF_VARIABLE", "variable:egfr", name)
+    ent(variable_id("egfr"), "Variable", "egfr")
+    ent(parse_status_id("unparsed"), "ParseStatus", "unparsed")
+    ent(parse_status_id("parsed"), "ParseStatus", "parsed")
+    cons = {"ge30": _props("inclusion", ">=", 30.0), "lt90": _props("inclusion", "<", 90.0),
+            "lt15x": _props("exclusion", "<", 15.0)}
+    for props in cons.values():
+        ent(constraint_id(props), "Constraint", constraint_name(props))
+        rel(constraint_id(props), "OF_VARIABLE", variable_id("egfr"), constraint_name(props))
     trials = {"A": ("2012-03-01", ["ge30", "lt90"], 1), "B": ("2015-06-01", ["ge30", "ge30"], 0),
               "C": ("2020-01-15", ["lt15x"], 0)}
     for t, (posted, cs, unparsed) in trials.items():
         tid = f"trial:nct0000000{ord(t) - 64}"
         ent(tid, "Trial", tid.split(":")[1].upper())
-        ent(f"firstposted:{posted}", "FirstPosted", posted)
-        rel(tid, "FIRST_POSTED", f"firstposted:{posted}", f"First posted: {posted}")
+        ent(first_posted_id(posted), "FirstPosted", posted)
+        rel(tid, "FIRST_POSTED", first_posted_id(posted), f"First posted: {posted}")
         for i, c in enumerate(cs):
-            name = cons[c]
+            props = cons[c]
             crit = f"eligibilitycriterion:{t.lower()}-{i}"
             ent(crit, "EligibilityCriterion", f"{t} clause {i}")
             rel(tid, "REQUIRES_CRITERION", crit, f"{t} clause {i}")
-            rel(crit, "HAS_PARSE_STATUS", "parsestatus:parsed", f"{t} clause {i}")
-            rel(crit, "CONSTRAINS", f"constraint:{name}", f"{t} clause {i}")
-            rel(tid, "HAS_CONSTRAINT", f"constraint:{name}", f"{t} clause {i}")
-            kind = name.split("|")[1]
-            rel(tid, agg.KIND_REL[kind], "variable:egfr", f"{t} clause {i}")
+            rel(crit, "HAS_PARSE_STATUS", parse_status_id("parsed"), f"{t} clause {i}")
+            rel(crit, "CONSTRAINS", constraint_id(props), f"{t} clause {i}")
+            rel(tid, "HAS_CONSTRAINT", constraint_id(props), f"{t} clause {i}")
+            rel(tid, KIND_VARIABLE_RELATION[props.kind], variable_id("egfr"), f"{t} clause {i}")
         for j in range(unparsed):
             crit = f"eligibilitycriterion:{t.lower()}-u{j}"
             ent(crit, "EligibilityCriterion", f"{t} unparsed {j}")
             rel(tid, "REQUIRES_CRITERION", crit, f"{t} unparsed {j}")
-            rel(crit, "HAS_PARSE_STATUS", "parsestatus:unparsed", f"{t} unparsed {j}")
+            rel(crit, "HAS_PARSE_STATUS", parse_status_id("unparsed"), f"{t} unparsed {j}")
     return ents, rels
 
 
@@ -158,5 +174,7 @@ def test_benchmark_counts_match_an_independent_count_from_the_snapshots():
 
 
 def test_parse_constraint_round_trip():
-    assert agg.parse_constraint("egfr|exclusion|<|30|mL/min/1.73m2") == {
-        "variable": "egfr", "kind": "exclusion", "operator": "<", "value": "30", "unit": "mL/min/1.73m2"}
+    name = constraint_name(_props("exclusion", "<", 30.0))
+    assert name == "egfr|exclusion|<|30|mL/min/1.73m2"
+    assert agg.parse_constraint(name) == {
+        "variable": "egfr", "kind": "exclusion", "operator": "<", "value": 30.0, "unit": "mL/min/1.73m2"}
