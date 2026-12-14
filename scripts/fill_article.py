@@ -32,6 +32,9 @@ QUESTION_TYPES = {
     "multihop": "Multi-Hop Reasoning",
 }
 TRACE_ID = "653d8a1dc9af87b2"
+# The later, disclosed rerun (W3.4) lives in its own files; the published eval_results.json is not changed by it.
+V2_RESULTS = ROOT / "reports/eval_v2_results.json"
+V2_COMPARE = ROOT / "reports/eval_v2_compare.json"
 POSTED_RE = re.compile(r"posted|results section", re.IGNORECASE)  # same rule as eval_runner.py
 
 # Numbers that are part of a system's name, not a measurement. Each one names where it is set.
@@ -101,6 +104,24 @@ def derived(results: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def load_v2() -> dict[str, Any]:
+    """The v2 rerun's results and dev/test comparison, plus counts derived from its records; {} if absent."""
+    if not (V2_RESULTS.exists() and V2_COMPARE.exists()):
+        return {}
+    res, cmp_ = json.loads(V2_RESULTS.read_text()), json.loads(V2_COMPARE.read_text())
+    routed = [r for r in res["records"] if str(r.get("route", "")).startswith("aggregate")]
+    rest = [r for r in res["records"] if not str(r.get("route", "")).startswith("aggregate")]
+    answered = [r for r in rest if not r["abstained"]]
+    flips = cmp_["flips_vs_published_trialgraph"]
+    derived_v2 = {
+        "routed": len(routed),
+        "unrouted_answered": len(answered),
+        "unrouted_grounded": sum(1 for r in answered if r.get("grounded")),
+        **{f"{half}_{d}": len(flips[half][d]) for half in flips for d in ("wrong_to_right", "right_to_wrong")},
+    }
+    return {"results": res, "compare": cmp_, "derived": derived_v2}
+
+
 def build_mapping() -> dict[str, tuple[str, Any]]:
     """Placeholder name -> (dotted path into eval_results.json, or 'derived.<name>', and a formatter)."""
     m: dict[str, tuple[str, Any]] = {
@@ -150,6 +171,26 @@ def build_mapping() -> dict[str, tuple[str, Any]]:
             m[f"abstain_{short}_{qshort}"] = (f"{base}.by_question_type.{qtype}.abstained", _int)
     for qshort, qtype in QUESTION_TYPES.items():
         m[f"n_{qshort}"] = (f"summary.trialgraph.by_question_type.{qtype}.n", _int)
+    v2s = "v2.results.summary.trialgraph_v2"
+    m.update({
+        "v2_acc": (f"{v2s}.accuracy", _pct), "v2_correct": (f"{v2s}.correct", _int),
+        "v2_abstain": (f"{v2s}.abstained", _int), "v2_tokens": (f"{v2s}.avg_retrieved_tokens", _int),
+        "v2_grounding": (f"{v2s}.citation_grounding_rate", _pct), "v2_cost": (f"{v2s}.cost_per_question_usd", _usd),
+        "v2_total_cost": (f"{v2s}.total_cost_usd", lambda v: f"${float(v):.2f}"),
+        "v2_p50": (f"{v2s}.latency_p50_ms", _ms), "v2_p95": (f"{v2s}.latency_p95_ms", _ms),
+        "v2_namespace": ("v2.results.meta.namespace", _str),
+        "v2_routed": ("v2.derived.routed", _int), "v2_unrouted_answered": ("v2.derived.unrouted_answered", _int),
+        "v2_unrouted_grounded": ("v2.derived.unrouted_grounded", _int),
+        "v2_flips_up": ("v2.derived.full_wrong_to_right", _int), "v2_flips_down": ("v2.derived.full_right_to_wrong", _int),
+        "v2_test_flips_up": ("v2.derived.test_wrong_to_right", _int),
+        "v2_test_flips_down": ("v2.derived.test_right_to_wrong", _int),
+    })
+    for half in ("dev", "test", "full"):
+        for sysk, short in (("trialgraph_v2", "v2"), ("trialgraph", "tg"), ("sql", "sql")):
+            base = f"v2.compare.accuracy.{sysk}.{half}"
+            m[f"{short}_{half}_acc"] = (f"{base}.accuracy", lambda v: f"{float(v):.1f}%")
+            m[f"{short}_{half}_correct"] = (f"{base}.correct", _int)
+            m[f"{short}_{half}_n"] = (f"{base}.n", _int)
     return m
 
 
@@ -172,6 +213,12 @@ def check_claims(results: dict[str, Any]) -> list[str]:
                 and all(sq[q]["accuracy"] == tg[q]["accuracy"] for q in ("Multi-Hop Reasoning", "Subset Reasoning"))):
             bad.append("'SQL wins Evidence Synthesis, ties Multi-Hop and Subset, TrialGraph leads Cross-Comparison' "
                        "no longer holds")
+        v2 = load_v2()
+        if v2:
+            a = v2["compare"]["accuracy"]
+            if not (a["trialgraph_v2"]["test"]["accuracy"] > a["sql"]["test"]["accuracy"]
+                    and a["trialgraph_v2"]["full"]["accuracy"] > a["sql"]["full"]["accuracy"]):
+                bad.append("'trialgraph_v2 scores above the SQL agent on the test half and the full set' is false")
         if max(v["latency_p50_ms"] for v in s.values()) != s["trialgraph"]["latency_p50_ms"]:
             bad.append("'TrialGraph is the slowest system' is false")
     by_id: dict[str, dict[str, Any]] = {}
@@ -207,7 +254,7 @@ def fill(template: str, results: dict[str, Any]) -> str:
     """Replace every placeholder; raise ValueError listing every one that cannot be filled."""
     mapping = build_mapping()
     try:
-        data = {**results, "derived": derived(results)}
+        data = {**results, "derived": derived(results), "v2": load_v2()}
     except KeyError as exc:
         raise ValueError(f"eval_results.json is missing {exc} needed for derived values") from None
     errors: list[str] = []
@@ -253,6 +300,11 @@ def _numeric_leaves(x: Any, skip: tuple[str, ...] = ("records",)) -> list[float]
 def allowed_values(results: dict[str, Any]) -> list[float]:
     """Every number a document may quote: meta and summary values, plus the derived values."""
     vals = _numeric_leaves({k: v for k, v in results.items() if k != "records"})
+    v2 = load_v2()
+    if v2:
+        vals += _numeric_leaves({k: v for k, v in v2["results"].items() if k != "records"})
+        cmp_acc = _numeric_leaves(v2["compare"]["accuracy"])  # accuracy there is in percent (96.0), not 0.96
+        vals += cmp_acc + [v / 100 for v in cmp_acc] + _numeric_leaves(v2["derived"])
     for v in derived(results).values():
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             vals.append(float(v))

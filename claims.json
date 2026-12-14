@@ -279,6 +279,96 @@
       "evidence_file": "reports/lint_report.json",
       "json_path": "critical_issue_count",
       "verify_command": "make verify"
+    },
+    {
+      "id": "v2_test_accuracy",
+      "claim": "trialgraph_v2, a later disclosed rerun with aggregate templates written on the dev half, scores 96.0% on the held-out test half.",
+      "display": "96.0%",
+      "value": 0.9595375722543352,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "summary.trialgraph_v2_test.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_test_correct",
+      "claim": "trialgraph_v2 gets 166 of the 173 test-half questions right.",
+      "display": "166",
+      "value": 166,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "summary.trialgraph_v2_test.correct",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_test_n",
+      "claim": "The held-out test half has 173 questions.",
+      "display": "173",
+      "value": 173,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "summary.trialgraph_v2_test.n",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "sql_test_accuracy",
+      "claim": "The SQL agent scores 93.1% on the same test half (percent units in this file).",
+      "display": "93.1",
+      "value": 93.1,
+      "evidence_file": "reports/eval_v2_compare.json",
+      "json_path": "accuracy.sql.test.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_full_accuracy",
+      "claim": "trialgraph_v2 scores 96.3% on all 347 questions, which include the dev half its templates were written on.",
+      "display": "96.3%",
+      "value": 0.962536023054755,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "summary.trialgraph_v2.accuracy",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_flips_up",
+      "claim": "Against published TrialGraph, 24 questions flip from wrong to right.",
+      "display": "24",
+      "value": 24,
+      "evidence_file": "reports/eval_v2_compare.json",
+      "json_path": "flips_vs_published_trialgraph.full.wrong_to_right.#len",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_flips_down",
+      "claim": "Against published TrialGraph, 1 question flips from right to wrong.",
+      "display": "1",
+      "value": 1,
+      "evidence_file": "reports/eval_v2_compare.json",
+      "json_path": "flips_vs_published_trialgraph.full.right_to_wrong.#len",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_routed",
+      "claim": "163 questions are answered from aggregate templates; their answers cite template rows, not protocol text.",
+      "display": "163",
+      "value": 163,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "meta.routed_to_templates",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_grounding",
+      "claim": "99.5% of non-routed trialgraph_v2 answers pass the verbatim citation check (181 of 182).",
+      "display": "99.5%",
+      "value": 0.9945054945054945,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "summary.trialgraph_v2.citation_grounding_rate",
+      "verify_command": "make verify"
+    },
+    {
+      "id": "v2_total_cost",
+      "claim": "The trialgraph_v2 rerun cost $2.43 in LLM calls.",
+      "display": "2.43",
+      "value": 2.425904999999998,
+      "evidence_file": "reports/eval_v2_results.json",
+      "json_path": "summary.trialgraph_v2.total_cost_usd",
+      "verify_command": "make verify"
     }
   ]
 }

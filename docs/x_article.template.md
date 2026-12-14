@@ -22,6 +22,12 @@ context {{acc_c}}, LightRAG {{acc_lr}}, and token-matched hybrid RAG {{acc_b}}. 
 benchmark was produced by a SQL query over AACT-style tables, so a SQL agent is the natural fit for it.
 TrialGraph's case rests on what the benchmark does not measure, covered at the end.
 
+After the published run we made one disclosed change and reran TrialGraph as a separate system,
+`trialgraph_v2`: aggregate questions (counts, rankings, shares) now go to fixed Cypher templates. The
+templates were written on a dev half of the questions only. On the held-out test half, `trialgraph_v2`
+scored {{v2_test_acc}} ({{v2_test_correct}} of {{v2_test_n}}) against the SQL agent's {{sql_test_acc}}
+on the same questions. The published rows above stay as they were.
+
 ## Setup
 
 Every system reads the same {{n_trials}} frozen CT.gov records. The vector baselines, Reference C and
@@ -82,6 +88,35 @@ records it scored {{acc_lr}}, with {{abstain_lr}} abstentions, and {{grounding_l
 verbatim protocol text: its entity and relation descriptions are LLM-written, so citing them fails the
 verbatim check. TrialGraph's schema comes from CT.gov's structured fields. On this benchmark, a graph
 with a fixed schema scored higher than a generic LLM-extracted one.
+
+## A later rerun: aggregate templates (`trialgraph_v2`)
+
+This is a separate row, not a replacement for the published TrialGraph result. It ran later on its own
+graph namespace, `{{v2_namespace}}`, with the same model, answer prompt and grader.
+
+What changed: a router sends aggregate questions (counts, rankings, shares, distributions, date ranges) to
+fixed, read-only Cypher templates. The templates compute the number from graph rows, and the LLM only
+phrases it. Every other question takes the normal TrialGraph path. The templates were developed on the dev
+half of tier_a only (a seeded split, `reports/split/dev.json`); the test half was not used to write them.
+
+| Half | `trialgraph_v2` | Published TrialGraph | SQL agent |
+|---|---:|---:|---:|
+| Test (held out, {{v2_test_n}} questions) | **{{v2_test_acc}}** ({{v2_test_correct}}) | {{tg_test_acc}} ({{tg_test_correct}}) | {{sql_test_acc}} ({{sql_test_correct}}) |
+| Dev ({{v2_dev_n}} questions, used to write the templates) | {{v2_dev_acc}} ({{v2_dev_correct}}) | {{tg_dev_acc}} ({{tg_dev_correct}}) | {{sql_dev_acc}} ({{sql_dev_correct}}) |
+| All {{v2_full_n}} (includes dev) | {{v2_full_acc}} ({{v2_full_correct}}) | {{tg_full_acc}} ({{tg_full_correct}}) | {{sql_full_acc}} ({{sql_full_correct}}) |
+
+The test half is the number to read. The all-questions figure includes the dev half the templates were
+written on, so it flatters `trialgraph_v2`.
+
+Against the published TrialGraph run, {{v2_flips_up}} questions went from wrong to right and
+{{v2_flips_down}} from right to wrong ({{v2_test_flips_up}} and {{v2_test_flips_down}} on the test half).
+{{v2_routed}} questions took a template. Those answers cite computed template rows, not protocol text, so
+none of them has a protocol citation we can check. Citation grounding applies only to the other path:
+{{v2_unrouted_grounded}} of {{v2_unrouted_answered}} answers there ({{v2_grounding}}) cite verbatim
+protocol lines. The rerun cost {{v2_total_cost}} ({{v2_cost}} per question); p50 latency was {{v2_p50}}
+and p95 {{v2_p95}}.
+
+The LLM replay cache does not cover this rerun: `make eval-replay` replays the four original systems only.
 
 ## One question, side by side
 
