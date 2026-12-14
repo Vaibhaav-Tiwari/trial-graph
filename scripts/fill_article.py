@@ -122,6 +122,35 @@ def load_v2() -> dict[str, Any]:
     return {"results": res, "compare": cmp_, "derived": derived_v2}
 
 
+def stale_v2_compare(results: dict[str, Any], v2: dict[str, Any]) -> list[str]:
+    """Recompute eval_v2_compare.json from the records, the way scripts/eval_v2.py compare does.
+
+    The compare file is a snapshot: it holds published TrialGraph and SQL figures copied from eval_results.json
+    when it was written, and the number check accepts them. If eval_results.json changes later, these
+    messages fail --check instead of letting the snapshot vouch for stale numbers.
+    """
+    split = {n: json.loads((ROOT / "reports/split" / f"{n}.json").read_text())["ids"] for n in ("dev", "test")}
+    split["full"] = split["dev"] + split["test"]
+    by = {s: {r["id"]: r for r in results["records"] if r["system"] == s} for s in ("trialgraph", "sql")}
+    by["trialgraph_v2"] = {r["id"]: r for r in v2["results"]["records"]}
+    bad = []
+    for system, recs in by.items():
+        for half, ids in split.items():
+            got = [recs[i]["correct"] for i in ids if i in recs]
+            ok, n = sum(got), len(got)
+            want = v2["compare"]["accuracy"].get(system, {}).get(half, {})
+            if (want.get("correct"), want.get("n"), want.get("accuracy")) != (ok, n, round(100 * ok / n, 1) if n else None):
+                bad.append(f"eval_v2_compare.json {system} {half} is stale: records give {ok}/{n}, file has "
+                           f"{want.get('correct')}/{want.get('n')}; rerun scripts/eval_v2.py compare")
+    v1, v2r = by["trialgraph"], by["trialgraph_v2"]
+    for half, ids in split.items():
+        for d, test in (("wrong_to_right", lambda a, b: not a and b), ("right_to_wrong", lambda a, b: a and not b)):
+            ids_now = sorted(i for i in ids if i in v2r and i in v1 and test(v1[i]["correct"], v2r[i]["correct"]))
+            if ids_now != v2["compare"]["flips_vs_published_trialgraph"][half][d]:
+                bad.append(f"eval_v2_compare.json flips {half} {d} are stale; rerun scripts/eval_v2.py compare")
+    return bad
+
+
 def build_mapping() -> dict[str, tuple[str, Any]]:
     """Placeholder name -> (dotted path into eval_results.json, or 'derived.<name>', and a formatter)."""
     m: dict[str, tuple[str, Any]] = {
@@ -215,6 +244,7 @@ def check_claims(results: dict[str, Any]) -> list[str]:
                        "no longer holds")
         v2 = load_v2()
         if v2:
+            bad += stale_v2_compare(results, v2)
             a = v2["compare"]["accuracy"]
             if not (a["trialgraph_v2"]["test"]["accuracy"] > a["sql"]["test"]["accuracy"]
                     and a["trialgraph_v2"]["full"]["accuracy"] > a["sql"]["full"]["accuracy"]):

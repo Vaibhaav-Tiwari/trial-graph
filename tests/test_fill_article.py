@@ -123,3 +123,15 @@ def test_fill_warns_on_stale_claims_and_readme_while_check_fails(results, tmp_pa
 
 def test_missing_results_file_exits_nonzero(tmp_path):
     assert fill_article.main(["--results", str(tmp_path / "nope.json")]) == 2
+
+
+def test_stale_v2_compare_snapshot_fails_the_check(results):
+    v2 = fill_article.load_v2()
+    assert fill_article.stale_v2_compare(results, v2) == []
+    changed = json.loads(json.dumps(results))
+    test_ids = set(json.loads((fill_article.ROOT / "reports/split/test.json").read_text())["ids"])
+    rec = next(r for r in changed["records"] if r["system"] == "sql" and r["id"] in test_ids and r["correct"])
+    rec["correct"] = False  # as if a fresh make eval moved the SQL agent off the snapshot's 161/173
+    msgs = fill_article.stale_v2_compare(changed, v2)
+    assert any("sql test is stale" in m for m in msgs) and any("sql full is stale" in m for m in msgs)
+    assert any("eval_v2_compare" in m for m in fill_article.check_claims(changed))
