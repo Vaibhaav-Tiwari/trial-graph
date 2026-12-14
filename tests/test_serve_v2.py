@@ -150,3 +150,21 @@ def test_compare_503_is_machine_readable(routed_qa):
         gate.set()
     assert r.status_code == 503 and r.headers["X-Compare-Index"] == "warming" and r.headers["Retry-After"]
     assert json.loads(r.text)["detail"].startswith("The comparison index")
+
+
+def test_a_slow_aggregate_load_is_retried_once(monkeypatch):
+    from selfgraph.errors import StoreError
+
+    calls = []
+
+    async def load_facts(graph):
+        calls.append(1)
+        if len(calls) == 1:
+            raise StoreError("cypher_metadata_hydration exceeded query timeout")
+        return _facts()
+
+    monkeypatch.setattr(ba, "load_facts", load_facts)
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(graph_rag.asyncio, "sleep", lambda s: real_sleep(0))
+    run = asyncio.run(TrialGraphQA(Graph(), StreamingLLM(), aggregate_routing=True).run(QUESTION))
+    assert len(calls) == 2 and run.answer.computed["answer"] == "Secondary"

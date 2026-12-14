@@ -421,7 +421,15 @@ class TrialGraphQA:
         from trialgraph.benchmark_aggregate import answer_aggregate, load_facts
 
         if self._aggregate_facts is None:
-            self._aggregate_facts = await load_facts(self.graph)
+            from selfgraph.errors import SelfGraphError
+
+            # One template scans every outcome edge and runs close to HydraDB's 30 s query limit on a busy node:
+            # retry once rather than answer this question without routing.
+            try:
+                self._aggregate_facts = await load_facts(self.graph)
+            except SelfGraphError:
+                await asyncio.sleep(1)
+                self._aggregate_facts = await load_facts(self.graph)
         return answer_aggregate(question, self._aggregate_facts)
 
     def _finish_aggregate(self, start: float, result, reply) -> GraphRun:
@@ -518,10 +526,10 @@ class TrialGraphQA:
         trial list, every trial's fact rows for every attribute, and the start-date lines."""
         if self.cache is not None:
             await self.cache.ensure_fresh()
+        if self.aggregate_routing:
+            await self._route("")  # loads the aggregate facts first, before the reads below compete with it
         await self.gate("Which intervention types appear in trials?", None)
         await asyncio.gather(*(self.trial_facts(t, list(ATTRIBUTES), None) for t in await self.trial_ids()))
-        if self.aggregate_routing:
-            await self._route("")  # loads the aggregate facts
 
 
 SERVE_NAMESPACE = "trialgraph_eval_v2"
