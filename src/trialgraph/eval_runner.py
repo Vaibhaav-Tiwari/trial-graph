@@ -296,6 +296,26 @@ def _merged_index_rows(meta: dict[str, Any]) -> list[str]:
     return rows
 
 
+def _reads(systems: list[str]) -> list[str]:
+    """What each system reads; every one starts from the same frozen CT.gov records."""
+    md = [SHORT[s] for s in ("dense", "hybrid", "longctx", "lightrag") if s in systems]
+    out = []
+    if md:
+        out.append(f"- {', '.join(md)} read the markdown `ingest.build_document` renders from the frozen CT.gov "
+                   "records.")
+    if "trialgraph" in systems:
+        out.append("- TrialGraph reads the HydraDB graph `make ingest` builds from the same records (facts and "
+                   "the same rendered passages).")
+    if "sql" in systems:
+        out.append("- The SQL agent reads SQLite tables `build_database` builds from the same frozen records.")
+    return out
+
+
+def _embedding_users(systems: list[str]) -> str:
+    users = [SHORT[s] for s in ("dense", "hybrid", "lightrag") if s in systems]
+    return " and ".join([", ".join(users[:-1]), users[-1]] if len(users) > 1 else users)
+
+
 def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
                    records: list[dict[str, Any]] | None = None) -> None:
     records = records or []
@@ -337,7 +357,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
                    f"was {c_cost} (cache reads {c['cache_read_tokens']:,} tokens, "
                    f"cache writes {c['cache_write_tokens']:,} tokens, ${c['total_cost_usd']:.2f} for the run).")]
     competitors = [s for s in COMPETITORS if s in summary]
-    L += ["", "## Where each system wins (A, B, TrialGraph)", ""]
+    L += ["", f"## Where each system wins ({', '.join(SHORT[s] for s in competitors)})", ""]
     if "trialgraph" in summary:
         for qt in qtypes:
             acc = {s: e["accuracy"] for s in competitors if (e := _bt(summary, s, qt))}
@@ -350,7 +370,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
     tg_tokens = summary.get("trialgraph", {}).get("avg_retrieved_tokens")
     hy_tokens = summary.get("hybrid", {}).get("avg_retrieved_tokens")
     L += ["", "## Fairness and method", "",
-          "- All systems read the markdown `ingest.build_document` renders from the same frozen CT.gov records.",
+          *_reads(systems),
           ("- Tokens are counted with tiktoken `cl100k_base` over the full numbered context each system passes to "
           "the LLM."),
           f"- Baseline B token target: {meta.get('hybrid_target_tokens')} (TrialGraph's mean over questions that "
@@ -360,8 +380,12 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
           (f"- LLM prices: ${_price(meta, 'input')} / Mtok input, ${_price(meta, 'output')} / Mtok output "
            "(litellm's table; matches Anthropic's published pricing page on 2026-12-13)."),
           ("- Dense embeddings: local `BAAI/bge-small-en-v1.5` (fastembed), the only embedding model in the run, used "
-           "by both baselines. TrialGraph's PPR seeding uses synonym matching and makes no embedding call. "
-           "Query-time cost is LLM tokens only."),
+           f"by {_embedding_users(systems)}. TrialGraph's PPR seeding uses synonym matching and makes no embedding "
+           "call." + (" The SQL agent uses no embeddings." if "sql" in systems else "")
+           + " Query-time cost is LLM tokens only."),
+          *(["- LightRAG is not token-matched: its context size is set by its own retrieval, not by TrialGraph's "
+             "mean. Its one-time indexing (LLM extraction calls) is reported separately below, not in its "
+             "per-question cost."] if "lightrag" in systems else []),
           ("- Citation grounding: share of non-abstained answers that cite at least one `[n]`, where every cited item "
           "exists and its text is verbatim lines of that trial's protocol (current record or a stored version)."),
           (f"- Questions ran with concurrency {meta['concurrency']}; latency is wall time per question and includes "
