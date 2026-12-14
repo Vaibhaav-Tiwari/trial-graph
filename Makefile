@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache fetch-data fetch-graph graph-snapshot ingest-criteria
+.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind up-test down-test reset-test verify eval-replay eval-replay-smoke llm-cache fetch-data fetch-graph graph-snapshot ingest-criteria
 
 # Installs the exact versions in requirements.lock, so a fresh clone gets the environment the published run
 # replays with (an embedding-library upgrade changes dense/hybrid retrieval and misses the LLM cache).
@@ -59,6 +59,32 @@ up-ind:
 
 down-ind:
 	docker compose -f docker-compose.ind.yml down
+
+# Integration-test node: docker-compose.test.yml, Bolt 127.0.0.1:7689. Tests that write go only here
+# (tests/conftest.py write_settings, Settings.for_tests), never to 7687 or 7688. Its data directory is shared by
+# every worktree, so all test runs use one node; the data is disposable (`make reset-test`).
+TEST_HYDRADB_DATA_DIR ?= $(HOME)/trialgraph-data/hydradb-test
+export TEST_HYDRADB_DATA_DIR
+TEST_HYDRADB_TOKEN ?= local-development-token-32-bytes
+export TEST_HYDRADB_TOKEN
+TEST_CONTAINER := trialgraph-hydradb-test
+
+up-test:
+	@if [ "$$(docker inspect -f '{{.State.Running}}' $(TEST_CONTAINER) 2>/dev/null)" = "true" ]; then \
+		echo "$(TEST_CONTAINER) already running"; \
+	else \
+		mkdir -p "$(TEST_HYDRADB_DATA_DIR)/s3"; \
+		[ -f "$(TEST_HYDRADB_DATA_DIR)/auth-token" ] || { printf '%s\n' '$(TEST_HYDRADB_TOKEN)' > "$(TEST_HYDRADB_DATA_DIR)/auth-token"; chmod 600 "$(TEST_HYDRADB_DATA_DIR)/auth-token"; }; \
+		docker compose -f docker-compose.test.yml up -d; \
+	fi
+	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:9092/readyz >/dev/null 2>&1 && echo "test HydraDB ready" && exit 0; sleep 2; done; echo "test HydraDB not ready after 120s" >&2; exit 1
+
+down-test:
+	docker compose -f docker-compose.test.yml down
+
+# Deletes the test node's data. Only the test node: the path must end in hydradb-test.
+reset-test: down-test
+	@case "$(TEST_HYDRADB_DATA_DIR)" in *hydradb-test) rm -rf "$(TEST_HYDRADB_DATA_DIR)/s3";; *) echo "refusing to delete $(TEST_HYDRADB_DATA_DIR)" >&2; exit 1;; esac
 
 status:
 	$(PY) -m trialgraph.ingest --status

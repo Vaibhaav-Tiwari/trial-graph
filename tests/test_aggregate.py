@@ -8,7 +8,7 @@ import re
 from datetime import date
 
 import pytest
-from conftest import drop_entities, hydradb_up, indication_up, scratch_namespace, write_settings
+from conftest import drop_entities, hydradb_up, integration_node_up, scratch_namespace, write_settings
 
 from trialgraph import aggregate as agg
 from trialgraph.config import Settings, make_store
@@ -26,7 +26,7 @@ from trialgraph.contracts import (
 
 live = pytest.mark.skipif(not hydradb_up(), reason="HydraDB not reachable on 127.0.0.1:7687")
 # Scratch writes go to the indication node only (PR #27); `make up-ind` starts it.
-writes = pytest.mark.skipif(not indication_up(), reason="indication node not running (make up-ind)")
+writes = pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
 
 
 def test_templates_are_read_only_and_namespaced():

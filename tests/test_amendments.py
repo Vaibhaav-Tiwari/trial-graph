@@ -18,14 +18,14 @@ import dataclasses
 from datetime import UTC, datetime
 
 import pytest
-from conftest import drop_entities, indication_up, scratch_namespace, write_settings
+from conftest import drop_entities, integration_node_up, scratch_namespace, write_settings
 
 from trialgraph.data_loader import fetch_study, load_history
 from trialgraph.ingest import ingest_documents, open_graph, trial_documents
 
 pytestmark = [
     pytest.mark.integration,
-    pytest.mark.skipif(not indication_up(), reason="the indication HydraDB node (make up-ind) is not on 7688"),
+    pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689"),
 ]
 
 

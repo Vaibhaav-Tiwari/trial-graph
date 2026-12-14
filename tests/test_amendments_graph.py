@@ -7,14 +7,14 @@ import dataclasses
 from datetime import date
 
 import pytest
-from conftest import drop_entities, indication_up, scratch_namespace, write_settings
+from conftest import drop_entities, integration_node_up, scratch_namespace, write_settings
 
 from trialgraph import aggregate
 from trialgraph.amendment_ingest import build_amendment_facts, render_amendments
 from trialgraph.contracts import Amendment, first_posted_id
 from trialgraph.ingest import open_graph
 
-pytestmark = [pytest.mark.integration, pytest.mark.skipif(not indication_up(), reason="indication node is down")]
+pytestmark = [pytest.mark.integration, pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")]
 
 
 def _a(nct, change, day, before, after, variable="egfr", kind="inclusion", vfrom=0, vto=1):

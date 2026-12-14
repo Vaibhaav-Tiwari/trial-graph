@@ -1,0 +1,81 @@
+# Third HydraDB node, only for integration tests (Bolt 7689, HTTP 8445, admin 9092).
+#
+# Tests that write go here, never to the benchmark node (7687) or the indication node (7688): a test leaves
+# source records SelfGraph 0.3.0 cannot delete, and HydraDB's full scans read every namespace on a node, so test
+# residue slows product queries. On 2026-12-14 test runs on 7688 also pushed it past its memory cap during an
+# ingest. `make up-test` starts it; tests read TRIALGRAPH_TEST_HYDRADB_URI (default bolt://127.0.0.1:7689).
+# Its data is disposable: `make reset-test` deletes the data directory.
+name: trialgraph-test
+
+x-s3-credentials: &s3-credentials
+  AWS_ACCESS_KEY_ID: ${HYDRADB_S3_ACCESS_KEY:-trialgraph-dev}
+  AWS_SECRET_ACCESS_KEY: ${HYDRADB_S3_SECRET_KEY:-trialgraph-dev-secret}
+  AWS_DEFAULT_REGION: us-east-1
+
+services:
+  s3:
+    image: ${HYDRADB_S3_IMAGE:-rustfs/rustfs:latest}
+    container_name: trialgraph-s3-test
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${HYDRADB_S3_ACCESS_KEY:-trialgraph-dev}
+      RUSTFS_SECRET_KEY: ${HYDRADB_S3_SECRET_KEY:-trialgraph-dev-secret}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - ${TEST_HYDRADB_DATA_DIR:-${HOME}/trialgraph-data/hydradb-test}/s3:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health || curl -s -o /dev/null http://127.0.0.1:9000/"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  s3-init:
+    image: amazon/aws-cli:latest
+    container_name: trialgraph-s3-init-test
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment: *s3-credentials
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket hydradb ||
+        aws --endpoint-url http://s3:9000 s3api create-bucket --bucket hydradb
+    restart: "no"
+
+  hydradb:
+    image: ${HYDRADB_IMAGE:-ghcr.io/hydra-db/hydradb:latest}
+    container_name: trialgraph-hydradb-test
+    mem_limit: ${TEST_HYDRADB_MEM_LIMIT:-768m}
+    restart: unless-stopped
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:7689:7687"   # Bolt (integration tests)
+      - "127.0.0.1:8445:8443"   # HTTP query API
+      - "127.0.0.1:9092:9090"   # admin: /readyz
+    volumes:
+      - ${TEST_HYDRADB_DATA_DIR:-${HOME}/trialgraph-data/hydradb-test}/auth-token:/run/secrets/auth-token:ro
+    environment:
+      <<: *s3-credentials
+      CLOUD_PROVIDER: aws
+      AWS_BUCKET: hydradb
+      AWS_BUCKET_NAME: hydradb
+      AWS_ENDPOINT: http://s3:9000
+      AWS_ALLOW_HTTP: "true"
+      AWS_VIRTUAL_HOSTED_STYLE_REQUEST: "false"
+      GRAPH_NAMESPACE: default
+      GRAPH_ID: default
+      GRAPH_CELL_ID: cell-0
+      GRAPH_CELLS: cell-0
+      GRAPH_NODE_ID: node-0
+      GRAPH_ADVERTISED_BOLT_ADDR: 127.0.0.1:7689
+      GRAPH_BOLT_NODE_ADDRESSES: node-0=127.0.0.1:7689
+      GRAPH_AUTH_TOKEN_FILE: /run/secrets/auth-token
+      GRAPH_ALLOW_PLAINTEXT: "true"
+      GRAPH_USAGE_REPORT_ENABLED: "false"
+      RUST_MIN_STACK: "33554432"
+    # No healthcheck: the image ships neither curl nor wget. `make up-test` polls /readyz on 9092.

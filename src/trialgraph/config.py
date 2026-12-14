@@ -32,6 +32,9 @@ def _env_file() -> Path:
     return Path(os.environ.get("TRIALGRAPH_ENV_FILE", REPO_ROOT / ".env"))
 
 
+PRODUCT_PORTS = frozenset({"7687", "7688"})  # benchmark node, indication node
+
+
 @dataclass(frozen=True)
 class Settings:
     hydradb_uri: str = "neo4j://127.0.0.1:7687"
@@ -40,6 +43,8 @@ class Settings:
     # every namespace on a node, so indication data on the benchmark node would slow every benchmark query.
     indication_hydradb_uri: str = "neo4j://127.0.0.1:7688"
     indication_hydradb_token: str = "local-development-token-32-bytes"  # Makefile INDICATION_HYDRADB_TOKEN default
+    test_hydradb_uri: str = "neo4j://127.0.0.1:7689"  # docker-compose.test.yml; integration tests write only here
+    test_hydradb_token: str = "local-development-token-32-bytes"  # Makefile TEST_HYDRADB_TOKEN default
     namespace: str = "trialgraph_eval"
     llm_provider: str = "anthropic"
     llm_model: str = "claude-sonnet-4-6"
@@ -71,6 +76,8 @@ class Settings:
             hydradb_token=get("HYDRADB_TOKEN", cls.hydradb_token),
             indication_hydradb_uri=get("INDICATION_HYDRADB_URI", cls.indication_hydradb_uri),
             indication_hydradb_token=get("INDICATION_HYDRADB_TOKEN", cls.indication_hydradb_token),
+            test_hydradb_uri=get("TRIALGRAPH_TEST_HYDRADB_URI", cls.test_hydradb_uri),
+            test_hydradb_token=get("TRIALGRAPH_TEST_HYDRADB_TOKEN", cls.test_hydradb_token),
             namespace=get("TRIALGRAPH_NAMESPACE", cls.namespace),
             llm_provider=get("LLM_PROVIDER", cls.llm_provider),
             llm_model=get("LLM_MODEL", cls.llm_model),
@@ -86,6 +93,20 @@ class Settings:
 
         return dataclasses.replace(self, hydradb_uri=self.indication_hydradb_uri,
                                    hydradb_token=self.indication_hydradb_token)
+
+    def for_tests(self) -> Settings:
+        """These settings pointed at the integration-test node (7689), never a product node (7687, 7688)."""
+        import dataclasses
+
+        if self.test_hydradb_uri in (self.hydradb_uri, self.indication_hydradb_uri) or \
+                self.test_hydradb_uri.rsplit(":", 1)[-1] in PRODUCT_PORTS:
+            raise ValueError(f"TRIALGRAPH_TEST_HYDRADB_URI={self.test_hydradb_uri} is a product node; tests write only to "
+                             "the test node (make up-test, 127.0.0.1:7689)")
+        # The indication URI too: ingest_indication and ingest_criteria call for_indication() on the settings they
+        # are given, which would otherwise send a test's writes to the indication node.
+        return dataclasses.replace(self, hydradb_uri=self.test_hydradb_uri, hydradb_token=self.test_hydradb_token,
+                                   indication_hydradb_uri=self.test_hydradb_uri,
+                                   indication_hydradb_token=self.test_hydradb_token)
 
     def require_llm_key(self) -> str:
         if not self.llm_api_key:
