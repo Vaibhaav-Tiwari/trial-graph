@@ -504,12 +504,17 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
             return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
                     "relations_retired": 0, "warnings": []}
         # Same key, so the trial's entities are already the right ones: delete only the stale relations (edges of
-        # shared entities included) and rewrite the documents. Clearing the trial would also delete its clause
-        # entities and with them the criteria layer ingest_criteria wrote, which this path does not rewrite.
+        # shared entities included) and rewrite the current document. Clearing the trial would also delete its clause
+        # entities and with them the criteria layer ingest_criteria wrote. Replaying the whole version sequence would
+        # make the first version replace the current one and give every later relation a retire/reassert pair; the
+        # last document's version is the current one, so writing only it retires nothing else.
         await graph.relations.delete_many(stale)
-    elif stored is not None:
-        await _clear_trial(graph, docs[0].nct_id)
-    totals = await ingest_documents(graph, docs, batch=batch or WRITE_BATCH)
+        docs_to_write = docs[-1:]
+    else:
+        if stored is not None:
+            await _clear_trial(graph, docs[0].nct_id)
+        docs_to_write = docs
+    totals = await ingest_documents(graph, docs_to_write, batch=batch or WRITE_BATCH)
     await graph.entities.update(trial_id, properties={"ingest_key": key, "selfgraph_ids": ids})
     _recorded_ids[graph.namespace] = ids
     return {"skipped": False, "repaired_relations": len(stale), **totals}

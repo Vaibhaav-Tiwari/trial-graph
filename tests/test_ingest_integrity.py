@@ -159,3 +159,51 @@ def test_ingest_trial_refuses_a_namespace_written_by_another_build(monkeypatch):
                 await drop_entities(graph)
 
     asyncio.run(run())
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
+def test_repairing_a_trial_with_history_adds_no_revisions_to_other_relations(monkeypatch):
+    """The repair writes only the current document. Replaying the whole sequence would let v1 replace the current
+    version and give every relation an amendment added a retire/reassert pair (PR #55 review)."""
+    from selfgraph.errors import NotFoundError
+    from selfgraph.ids import relation_id
+
+    from trialgraph.data_loader import fetch_study, load_history
+
+    monkeypatch.setattr(ingest, "_recorded_ids", {})
+    settings = dataclasses.replace(write_settings(), namespace=scratch_namespace("trialgraph_test_history_repair"))
+    docs = trial_documents(fetch_study("NCT02059408"), load_history("NCT02059408"))
+    assert len(docs) > 1
+    every = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"])
+                    for d in docs for r in d.facts["relations"]})
+
+    async def versions(graph) -> dict[str, int]:
+        out = {}
+        for rid in every:
+            try:
+                out[rid] = len(await graph.relations.versions(rid))
+            except NotFoundError:
+                out[rid] = 0
+        return out
+
+    async def run():
+        async with open_graph(settings) as graph:
+            try:
+                await ingest_trial(graph, docs)
+                before = await versions(graph)
+                final = docs[-1].facts["relations"]
+                pick = [r for r in final if r["type"] in ("SPONSORED_BY", "HAS_MIN_AGE", "HAS_MAX_AGE", "HAS_STUDY_DESIGN")][:2]
+                assert len(pick) == 2, [r["type"] for r in final]
+                stale = {relation_id(r["from_entity"], r["type"], r["to_entity"]) for r in pick}
+                await graph.relations.delete_many(sorted(stale))
+                again = await ingest_trial(graph, docs)
+                assert not again["skipped"] and again["repaired_relations"] == 2
+                assert await stale_relations(graph, docs[-1]) == []
+                after = await versions(graph)
+                changed = {rid: (before[rid], after[rid]) for rid in every if rid not in stale and before[rid] != after[rid]}
+                assert changed == {}
+            finally:
+                await drop_entities(graph)
+
+    asyncio.run(run())
