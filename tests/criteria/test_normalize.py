@@ -458,3 +458,22 @@ def test_negated_comparators_are_not_read_as_their_opposite(text, crit):
     ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
     [[p]] = asyncio.run(normalize_clauses([_item(text, "inclusion")], extract=ex))
     assert p.parse_status == "parsed", text
+
+
+@pytest.mark.parametrize(
+    ("text", "crit", "status"),
+    [
+        # review: inverted absent output on a fixed "non-" name is still refused (v4 QA rows)
+        ("Use of NSAIDs (Non-Steroidal Anti-Inflammatory Drugs)", ("nsaid_use", "absent", None, None, "prior_therapy"),
+         "unparsed"),
+        ("Known non-MASH liver disease.", ("non_mash_liver_disease", "absent", None, None, "disease"), "unparsed"),
+        # a real "non-" negation still counts
+        ("Non-smoker", ("smoking", "absent", None, None, "other"), "parsed"),
+        ("Non diabetic patients", ("diabetes", "absent", None, None, "disease"), "parsed"),
+    ],
+)
+def test_non_in_a_fixed_or_own_name_is_not_a_negation(text, crit, status):
+    kind = "inclusion" if status == "parsed" else "exclusion"
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status, text

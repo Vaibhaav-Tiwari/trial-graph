@@ -126,7 +126,23 @@ _EXCEPTION = re.compile(
     re.IGNORECASE,
 )
 _NEGATION = re.compile(r"\b(?:not|no|never|none|neither|nor|without|absence|absent|free of)\b|n't\b", re.IGNORECASE)
-_NON = re.compile(r"\bnon[- ]?\w|\bnegative\b|\bna[iï]ve\b|\bseronegative\b", re.IGNORECASE)
+_NON = re.compile(r"\bnon[- ]?(\w+)|\bnegative\b|\bna[iï]ve\b|\bseronegative\b", re.IGNORECASE)
+# "non-" inside a fixed name negates nothing ("Non-Steroidal Anti-Inflammatory Drugs", "non-Hodgkin lymphoma").
+_NON_NAMES = {"steroidal", "hodgkin", "hodgkins", "small", "melanoma", "alcoholic", "mash", "nash", "masld", "nafld",
+              "st", "q", "insulin", "valvular", "ischemic", "ischaemic", "proliferative", "obstructive",
+              "invasive", "specific", "infectious", "hdl", "dihydropyridine", "selective", "vitamin"}
+
+
+def _non_negates(raw: str, props: list[CriterionProps]) -> bool:
+    """A negation cue from "non-X", "negative" or "naive", unless "non-X" is a fixed name or the variable's own name
+    (non_mash_liver_disease from "non-MASH liver disease")."""
+    own = {p.variable.lower().split("_")[1] for p in props
+           if p.variable and p.variable.lower().startswith("non_") and "_" in p.variable[4:] + "_"}
+    for m in _NON.finditer(raw):
+        word = (m.group(1) or "").lower()
+        if not word or (word not in _NON_NAMES and word not in own):
+            return True
+    return False
 # Change phrasing. "Decreased kidney function (eGFR < 60)" states a level, so "decreased"/"reduced" alone is not one.
 _CHANGE = re.compile(r"\b(?:declin\w*|(?:decrease|reduction|drop|fall|increase|rise)s?\s+(?:in|of|by|from)|rising|"
                      r"change[sd]?|slope|projected|progression|variab\w*)\b", re.IGNORECASE)
@@ -216,7 +232,7 @@ def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> 
     raw = " ".join(text.replace("\\", "").split())
     if _SCOPE.search(raw):
         return "subgroup scope"
-    if any(p.operator == "absent" for p in props) and not (_NEGATION.search(raw) or _NON.search(raw)):
+    if any(p.operator == "absent" for p in props) and not (_NEGATION.search(raw) or _non_negates(raw, props)):
         return "absent without negation"  # nothing in the clause negates: the extraction inverted it
     if any(isinstance(p.value, (int, float)) for p in props) and _CHANGE.search(raw):
         return "rate of change"  # a threshold on a decline or change is not a threshold on the level
