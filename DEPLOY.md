@@ -121,13 +121,20 @@ the live pricing pages before ordering.
 
 ## Local test of the full stack
 
-On a machine already running the dev stacks, run the deploy stack under another project name and port:
+On a machine already running the dev stacks, run the deploy stack under another project name, data directory and
+port. Export the three variables once, in the shell that runs every command: shell variables take precedence over
+`--env-file`, so a command without them would read `deploy.env`'s values and recreate the services on the dev
+paths and port (`docker compose run` restarts the other services when their config differs).
 
 ```bash
-DEPLOY_PROJECT=tg-deploy-test DEPLOY_DATA_DIR=/tmp/tg-deploy APP_PORT=18000 \
-  docker compose -f docker-compose.deploy.yml --env-file deploy.env up -d --build
-docker compose -p tg-deploy-test -f docker-compose.deploy.yml --env-file deploy.env --profile seed run --rm seed
+export DEPLOY_PROJECT=tg-deploy-test DEPLOY_DATA_DIR=/tmp/tg-deploy APP_PORT=18000
+docker compose -f docker-compose.deploy.yml --env-file deploy.env up -d --build
+docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed run --rm seed
+docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed-ind run --rm seed-ind   # after make fetch-data
 curl -fsS http://127.0.0.1:18000/health
+docker compose -f docker-compose.deploy.yml --env-file deploy.env down          # same shell, same variables
 ```
+
+The project name comes from `DEPLOY_PROJECT` (the compose file's `name:`), so no command needs `-p`.
 
 It shares nothing with the dev nodes on 7687 and 7688.

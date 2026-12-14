@@ -173,3 +173,17 @@ def test_build_context_carries_only_tracked_histories_and_no_daily_snapshots():
     tracked = subprocess.run(["git", "ls-files", "data/ctgov/history"], cwd=root, capture_output=True, text=True,
                              check=True).stdout.split()
     assert kept == {path.split("/")[3] for path in tracked}
+
+
+def test_deploy_md_local_test_exports_its_variables_once():
+    """Review on #44: inline `VAR=... cmd` applied only to the first command; later commands fell back to
+    deploy.env's paths and port and recreated the stack there."""
+    import re
+    from pathlib import Path
+
+    doc = (Path(__file__).resolve().parents[1] / "DEPLOY.md").read_text()
+    block = doc[doc.index("## Local test of the full stack"):]
+    block = block[block.index("```bash"):block.index("```", block.index("```bash") + 7)]
+    assert "export DEPLOY_PROJECT=tg-deploy-test DEPLOY_DATA_DIR=/tmp/tg-deploy APP_PORT=18000" in block
+    assert not re.search(r"^\s*(DEPLOY_PROJECT|DEPLOY_DATA_DIR|APP_PORT)=\S+ .*docker compose", block, re.M)
+    assert " -p " not in block
