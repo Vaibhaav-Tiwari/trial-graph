@@ -8,10 +8,11 @@ import pytest
 
 from trialgraph.indications import ctgov_params, load_indication
 
-# The CKD watch in the 2026-12-14 snapshot manifest (draft PR #17) used exactly this filter, so the indication
-# corpus and the snapshot watch set are the same trials.
+# The corrected CKD watch in the 2026-12-14 snapshot manifest (PR #17) uses exactly this filter, so the indication
+# corpus and the snapshot watch set are the same trials. Phase 1/2 records list PHASE1 and PHASE2, so
+# "NOT AREA[Phase]PHASE1" keeps the precedent definition to Phase 2, 2/3 and 3.
 WATCH_FILTER_2010 = ("AREA[StudyType]INTERVENTIONAL AND (AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) "
-                     "AND AREA[StudyFirstPostDate]RANGE[2010-01-01,MAX]")
+                     "AND NOT AREA[Phase]PHASE1 AND AREA[StudyFirstPostDate]RANGE[2010-01-01,MAX]")
 
 
 def test_params_cover_phase_2_3_all_statuses_since_2010():

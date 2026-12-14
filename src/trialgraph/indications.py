@@ -1,7 +1,7 @@
 """Indication configs (``data/indications/<key>.json``) and the CT.gov v2 query for each (plan W1.1).
 
-The query matches the snapshot watch set: interventional, Phase 2 or 3 (Phase 2/3 records list both), every
-status, first posted on or after the indication's floor.
+The query matches the snapshot watch set: interventional, Phase 2, 2/3 or 3 (not Phase 1/2), every status, first
+posted on or after the indication's floor.
 """
 
 from __future__ import annotations
@@ -32,6 +32,8 @@ def ctgov_params(ind: Indication, *, first_posted_from: date | None = None) -> d
     phases = " OR ".join(f"AREA[Phase]{p}" for p in ind.phases)
     return {
         "query.cond": " OR ".join(ind.conditions),
-        "filter.advanced": f"AREA[StudyType]INTERVENTIONAL AND ({phases}) AND AREA[StudyFirstPostDate]RANGE[{since},MAX]",
+        # Phase 1/2 records list PHASE1 and PHASE2; excluding PHASE1 keeps Phase 2, 2/3 and 3 only.
+        "filter.advanced": (f"AREA[StudyType]INTERVENTIONAL AND ({phases}) AND NOT AREA[Phase]PHASE1 "
+                            f"AND AREA[StudyFirstPostDate]RANGE[{since},MAX]"),
         "pageSize": "1000",
     }
