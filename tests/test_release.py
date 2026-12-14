@@ -113,3 +113,22 @@ def test_existing_different_file_is_not_overwritten(release: Path, tmp_path: Pat
         fetch_data.fetch("t1", dest=dest, download=fetch_data.local_download(release))
     assert f.read_text() == "local edit"
     assert not (dest / "data/cache/indications").exists()
+
+
+def test_clock_change_keeps_tarball_checksum(release: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import datetime as real
+
+    class Later(real):
+        @classmethod
+        def now(cls, tz=None):
+            return real(2031, 1, 1, tzinfo=tz)
+
+    first_sums, first_notes = (release / "SHA256SUMS").read_text(), (release / "RELEASE_NOTES.md").read_text()
+    monkeypatch.setattr(build, "datetime", Later)
+    src, out = tmp_path / "src", tmp_path / "out2"
+    build.build_release("t1", indication="ckd", corpus_dir=src / "indications/ckd/2026-12-14",
+                        history_dir=src / "history", criteria_file=src / "ckd_criteria_v3.json",
+                        extract_cache=src / "extract_v2.json", out_dir=out)
+    assert (out / "SHA256SUMS").read_text() == first_sums
+    notes = (out / "RELEASE_NOTES.md").read_text()
+    assert "Packaged: 2031-01-01" in notes and notes != first_notes
