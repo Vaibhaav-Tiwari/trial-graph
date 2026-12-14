@@ -63,7 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     pub, new = json.loads(args.published.read_text()), json.loads(args.new.read_text())
     if not fresh_run(new):
         return 1
-    old = {(r["system"], r["id"]): r for r in pub["records"]}
+    # Systems the published file holds but the replay did not run (the SQL agent and LightRAG were merged in with
+    # --merge and have no cached replies) are named, not compared.
+    replayed = set(new["summary"])
+    skipped = sorted(set(pub["summary"]) - replayed)
+    old = {(r["system"], r["id"]): r for r in pub["records"] if r["system"] in replayed}
     fresh = {(r["system"], r["id"]): r for r in new["records"]}
     if args.subset:
         old = {k: v for k, v in old.items() if k in fresh}
@@ -82,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         for f in FIELDS:
             if not same(n.get(f), r.get(f)):
                 problems.append(f"{key}: {f} differs")
-    for system, s in ({} if args.subset else pub["summary"]).items():
+    for system, s in ({} if args.subset else {k: v for k, v in pub["summary"].items() if k in replayed}).items():
         if not same(new["summary"].get(system, {}), s):
             diffs = [k for k in s if k not in SKIP and not same(new["summary"].get(system, {}).get(k), s[k])]
             problems.append(f"summary {system}: {', '.join(diffs)} differ")
@@ -91,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
             problems.append(f"meta {k}: {new['meta'].get(k)} vs published {pub['meta'].get(k)}")
     n = len(old)
     print(f"records compared: {n}")
+    if skipped:
+        print(f"published systems not replayed (not in this run, so not compared): {', '.join(skipped)}")
     print(f"prompts rebuilt with the published context (equal retrieved tokens): {n - len(rebuilt_differs) - len(errors)}/{n}")
     print(f"records that errored (for example a cache miss): {len(errors)}")
     for line in (rebuilt_differs + errors)[:10]:
