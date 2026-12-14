@@ -48,6 +48,8 @@ TEMPLATES: dict[str, str] = {
         "RETURN DISTINCT t.name AS trial, x.name AS value"),
 }
 
+_NCT = re.compile(r"\bNCT\d{8}\b", re.IGNORECASE)
+
 FIELDS = {"intervention": "intervention type", "designation": "outcome designation"}
 _FIELD_WORDS = {"intervention": re.compile(r"\bintervention types?\b", re.IGNORECASE),
                 "designation": re.compile(r"\boutcome designation", re.IGNORECASE)}
@@ -265,7 +267,10 @@ def _temporal(question: str, params: dict[str, str], facts: Facts) -> AggregateR
 
 
 def answer_aggregate(question: str, facts: Facts) -> AggregateResult | None:
-    """The template result for an aggregate-intent question, or None when no template fits."""
+    """The template result for an aggregate-intent question, or None when no template fits. A question that names
+    an NCT id is about that trial, not the corpus, so it's never routed."""
+    if _NCT.search(question):
+        return None
     cls = classify(question)
     if cls is None:
         return None

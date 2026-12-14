@@ -70,3 +70,12 @@ def test_non_aggregate_questions_fall_through():
 def test_prevalence_labels():
     assert [ba.prevalence_label(p) for p in (0, 8.3, 10, 28.6, 50, 71.4)] == [
         "Very Rare", "Rare", "Uncommon", "Uncommon", "Common", "Very Common"]
+
+
+def test_questions_naming_a_trial_are_never_routed():
+    f = _facts()
+    assert ba.answer_aggregate("How many outcome designation (priority level)s does NCT01279954 have?", f) is None
+    assert ba.answer_aggregate("What intervention types were tested in trials that started between 2016 and 2019, "
+                               "besides nct02683993?", f) is None
+    assert ba.answer_aggregate("What intervention types were tested in trials that started between 2016 and 2019?",
+                               f) is not None
