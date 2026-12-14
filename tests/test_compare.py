@@ -155,7 +155,7 @@ def test_rate_limit_applies_to_compare_and_query():
         assert client.post("/compare", json={"question": QUESTION}).status_code == 200
         assert client.post("/query", json={"question": QUESTION}).status_code == 200
         r = client.post("/query", json={"question": QUESTION})
-        assert r.status_code == 429 and "rate limit" in r.json()["detail"]
+        assert r.status_code == 429 and "rate limit" in r.json()["detail"] and "TRIALGRAPH" not in r.json()["detail"]
         assert client.post("/compare", json={"question": QUESTION}).status_code == 429
         now[0] = 61.0  # the window has passed
         assert client.post("/compare", json={"question": QUESTION}).status_code == 200
@@ -167,7 +167,7 @@ def test_spend_cap_counts_both_answers():
         assert client.post("/compare", json={"question": QUESTION}).status_code == 200
         assert guard.spent_usd == pytest.approx(0.005)  # graph 0.003 + Baseline B 0.002
         r = client.post("/compare", json={"question": QUESTION})
-        assert r.status_code == 429 and "spend cap" in r.json()["detail"]
+        assert r.status_code == 429 and "spending limit" in r.json()["detail"] and "TRIALGRAPH" not in r.json()["detail"]
         assert client.get("/health").json()["spend_usd"] == pytest.approx(0.005)
 
 

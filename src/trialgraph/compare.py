@@ -136,15 +136,18 @@ class RequestGuard:
 
     def check(self) -> None:
         if self.max_spend_usd > 0 and self.spent_usd >= self.max_spend_usd:
-            raise HTTPException(429, f"spend cap reached: ${self.spent_usd:.4f} of ${self.max_spend_usd:.2f} "
-                                     "(TRIALGRAPH_MAX_SPEND_USD); restart the server to reset")
+            raise HTTPException(429, "This server has reached its spending limit for model calls "
+                                     f"(${self.max_spend_usd:.2f}), so new answers are paused.",
+                                headers={"X-Error-Kind": "spend_cap"})
         if self.rate_per_min > 0:
             now = self._clock()
             while self._hits and now - self._hits[0] >= 60:
                 self._hits.popleft()
             if len(self._hits) >= self.rate_per_min:
-                raise HTTPException(429, f"rate limit: {self.rate_per_min} requests per minute "
-                                         "(TRIALGRAPH_RATE_LIMIT_PER_MIN)")
+                wait = max(1, math.ceil(60 - (now - self._hits[0])))
+                raise HTTPException(429, f"This server's rate limit of {self.rate_per_min} questions per minute "
+                                         f"was reached. Try again in {wait} s.",
+                                    headers={"X-Error-Kind": "rate_limit", "Retry-After": str(wait)})
             self._hits.append(now)
 
     def add(self, *costs: float | None) -> None:
