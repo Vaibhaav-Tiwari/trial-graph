@@ -10,6 +10,7 @@ screenshot folders) refer to the machine they ran on; screenshots are not includ
 | [`ckd_v4_audit_sample.json`](ckd_v4_audit_sample.json) | The seeded audit sample with every field judged | same |
 | [`serve-v2-verification-report.md`](serve-v2-verification-report.md) | Live app against the benchmark (347/347 agree), the 11-state failure matrix (70/70), property-based fuzz runs | trial-graph-4, PR #50, 2026-12-15 |
 | [`draft-check-evidence-ckd-v3.md`](draft-check-evidence-ckd-v3.md) | Protocol check worked examples on 203 CKD trials with the **v3** criteria (before the PR #52 fixes) | trial-graph-3, 2026-12-14 |
+| [`ckd_criteria_v4_file_identity.md`](ckd_criteria_v4_file_identity.md) | The cited v4 file (a6cdb6da, ae957c4) against the file the graph was written from (be2c8075, c99d441): identical in every parsed criterion | check run 2026-12-15 |
 | [`ckd-graph-verification/`](ckd-graph-verification/) | CKD graph repair and verification, summarized below | trial-graph-2, 2026-12-14 to 15 |
 
 ## CKD graph repair and verification (`ckd-graph-verification/`)
