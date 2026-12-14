@@ -432,3 +432,11 @@ def test_an_exclusion_of_subjects_on_a_drug_is_not_a_subgroup_scope():
     ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "warfarin", "present", None, None, "prior_therapy")]})
     [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
     assert p.parse_status == "parsed"
+
+
+def test_an_unreadable_uln_value_in_words_is_never_stored_as_text():
+    text = "Transaminases more than two times upper reference levels"
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "alt", ">", "two times upper reference levels",
+                                                         None, "lab")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
+    assert p.parse_status == "unparsed"

@@ -68,6 +68,9 @@ _CATEGORY_WORDS = {"type", "stage", "grade", "class", "phase", "tier", "level", 
 def _measurement_in_text(value: str) -> bool:
     """A string value that carries a number with words around it ("3-times the upper limit of normal"), as opposed to
     a category that happens to use digits ("3 or 4", "3a", "III")."""
+    if re.search(r"\b(?:times|twice|uln|unl|lln|(?:upper|lower)\s+limit\s+(?:of\s+)?normal|upper\s+(?:normal\s+)?(?:limit|reference|level)\w*|normal\s+range)\b",
+                 value, re.IGNORECASE):
+        return True  # a multiple of the normal range in words that _uln_from_text could not read
     if not re.search(r"\d", value):
         return False
     words = [w for w in re.findall(r"[a-z]+", value.lower())
