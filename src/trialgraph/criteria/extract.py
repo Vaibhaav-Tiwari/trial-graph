@@ -44,6 +44,7 @@ CONCURRENCY = 4
 # Claude tokenizes English a little less compactly than cl100k; the reservation pads the input count.
 TOKEN_PAD = 1.25
 UNPARSED_CONFIDENCE = 0.0
+PROVIDER_ATTEMPTS = 3
 
 Item = tuple[str, Kind, Evidence]
 Price = Callable[[str, str], float]
@@ -220,6 +221,15 @@ _SLUG = re.compile(r"^[a-z][a-z0-9_]*$")
 _NUM = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?")
 
 
+def _schema_errors() -> tuple[type[BaseException], ...]:
+    """Instructor's own errors for a reply that never validated (retries exhausted)."""
+    try:
+        from instructor.v2.core.errors import InstructorError
+    except ImportError:  # pragma: no cover - older instructor
+        from instructor.exceptions import InstructorError  # type: ignore[no-redef]
+    return (InstructorError,)
+
+
 def _numbers_in(text: str) -> set[float]:
     return {float(m.group().replace(",", "")) for m in _NUM.finditer(text.replace("\\", ""))}
 
@@ -231,6 +241,9 @@ def _check(clause: ClauseOut | None, text: str) -> list[dict[str, Any]] | None:
     numbers = _numbers_in(text)
     out = []
     for c in clause.criteria:
+        if isinstance(c.value, str) and _NUM.fullmatch(c.value.strip()):
+            # A number sent as text is still a number: it goes through the verbatim check and is stored as one.
+            c = c.model_copy(update={"value": float(c.value.strip().replace(",", ""))})
         if c.confidence < CONFIDENCE_MIN or not _SLUG.match(c.variable):
             return None
         if c.operator in ("present", "absent"):
@@ -243,8 +256,8 @@ def _check(clause: ClauseOut | None, text: str) -> list[dict[str, Any]] | None:
             return None
         out.append(c.model_dump())
     # Every number in the clause must be accounted for, or a qualifier was dropped ("in the past 6 months").
-    used = {float(c.value) for c in clause.criteria if isinstance(c.value, (int, float))}
-    used |= {float(n) for c in clause.criteria for n in re.findall(r"\d+(?:\.\d+)?", f"{c.variable} {c.value} {c.unit}")}
+    used = {float(c["value"]) for c in out if isinstance(c["value"], (int, float))}
+    used |= {float(n) for c in out for n in re.findall(r"\d+(?:\.\d+)?", f"{c['variable']} {c['value']} {c['unit']}")}
     if numbers - used:
         return None
     return out
@@ -308,17 +321,21 @@ async def extract_clauses(
     price: Price | None = None,
     batch_size: int = BATCH_SIZE,
     concurrency: int = CONCURRENCY,
-    stats: dict[str, float] | None = None,
+    stats: dict[str, Any] | None = None,
+    retry_delay: float = 2.0,
 ) -> list[list[CriterionProps]]:
     """Criteria for each item, from the cache or the LLM. Raises ``BudgetExceeded`` before passing the cap.
 
     ``llm`` is a SelfGraph ``LLMClient``. When it also has ``generate_with_cost`` (``ExtractionLLM``), each
     call's actual cost replaces its reservation; otherwise the worst-case reservation stays as the spend.
-    Batches finished before a stop are cached. ``stats``, when given, receives ``calls`` and ``spent_usd``.
+    Batches finished before a stop are cached. A reply that fails the schema makes its batch's clauses unparsed
+    (cached, with the reason). A provider error is retried ``PROVIDER_ATTEMPTS`` times with backoff; then the
+    batch's clauses are unparsed for this run and left out of the cache, so a later run retries them.
+    ``stats``, when given, receives ``calls``, ``spent_usd`` and ``failed_batches`` (one reason per batch).
     """
     price = price or worst_case_price()
     batches = _batches(items, cache, batch_size)
-    state: dict[str, Any] = {"spent": 0.0, "calls": 0, "stopped": None}
+    state: dict[str, Any] = {"spent": 0.0, "calls": 0, "stopped": None, "failed": []}
     gate = asyncio.Semaphore(concurrency)
 
     async def run(batch: list[tuple[str, Kind]]) -> None:
@@ -336,26 +353,46 @@ async def extract_clauses(
             state["spent"] += reserve
             state["calls"] += 1
             cost = None
-            try:
-                if hasattr(llm, "generate_with_cost"):
-                    reply, cost = await llm.generate_with_cost(system=SYSTEM_PROMPT, user=user, output=BatchOut)
-                else:
-                    reply = await llm.generate(system=SYSTEM_PROMPT, user=user, output=BatchOut)
-                reply = BatchOut.model_validate(reply, from_attributes=True)
-            except PydanticValidationError:
-                reply = BatchOut(clauses=[])
+            reply: BatchOut | None = None
+            reason = None
+            for attempt in range(PROVIDER_ATTEMPTS):
+                try:
+                    if hasattr(llm, "generate_with_cost"):
+                        raw, cost = await llm.generate_with_cost(system=SYSTEM_PROMPT, user=user, output=BatchOut)
+                    else:
+                        raw = await llm.generate(system=SYSTEM_PROMPT, user=user, output=BatchOut)
+                    reply = BatchOut.model_validate(raw, from_attributes=True)
+                    break
+                except (PydanticValidationError, *_schema_errors()) as exc:
+                    reason = f"schema: {type(exc).__name__}"
+                    break
+                except Exception as exc:  # noqa: BLE001 - provider errors: retry, then unparsed with a reason
+                    reason = f"provider: {type(exc).__name__}: {str(exc)[:200]}"
+                    if attempt + 1 < PROVIDER_ATTEMPTS:
+                        await asyncio.sleep(retry_delay * 2**attempt)
             if cost is not None and not math.isnan(cost):
                 state["spent"] += cost - reserve
+            if reply is None:
+                state["failed"].append(reason)
+                if reason and reason.startswith("provider"):
+                    return  # not cached: a later run retries these clauses
+                for text, kind in batch:
+                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason})
+                return
             by_index = {c.index: c for c in reply.clauses}
             for i, (text, kind) in enumerate(batch):
                 cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text)})
 
     try:
-        await asyncio.gather(*(run(b) for b in batches))
+        # Every batch settles (return_exceptions) before the cache is saved, so no paid result is lost.
+        outcomes = await asyncio.gather(*(run(b) for b in batches), return_exceptions=True)
     finally:
         cache.save()
         if stats is not None:
-            stats.update(calls=state["calls"], spent_usd=state["spent"])
+            stats.update(calls=state["calls"], spent_usd=state["spent"], failed_batches=list(state["failed"]))
+    errors = [o for o in outcomes if isinstance(o, BaseException)]
+    if errors:
+        raise errors[0]
     if state["stopped"]:
         raise BudgetExceeded(state["stopped"])
 

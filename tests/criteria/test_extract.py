@@ -196,3 +196,80 @@ def test_lead_in_line_is_unparsed_without_a_call(tmp_path):
     [[p]] = asyncio.run(extract_clauses([_item(text, "inclusion")], llm=llm,
                                         cache=ExtractCache(tmp_path / "c.json"), price=_price(0.0)))
     assert p.parse_status == "unparsed" and llm.calls == []
+
+
+CREAT = "Serum creatinine > 1.5 mg/dL"
+
+
+@pytest.mark.parametrize(
+    ("value", "status", "stored"),
+    [
+        ("1.5", "parsed", 1.5),        # a number sent as text is checked and stored as a number
+        (1.5, "parsed", 1.5),
+        ("132.6", "unparsed", None),   # computed (1.5 mg/dL x 88.4): not in the clause
+        (132.6, "unparsed", None),
+    ],
+)
+def test_numeric_values_are_verbatim_checked_and_stored_as_numbers(tmp_path, value, status, stored):
+    llm = FakeLLM({CREAT: [_crit("creatinine", ">", value, "mg/dL", "lab")]})
+    [[p]] = asyncio.run(extract_clauses([_item(CREAT, "inclusion")], llm=llm,
+                                        cache=ExtractCache(tmp_path / "c.json"), price=_price(0.0)))
+    assert p.parse_status == status
+    assert p.value == stored and (stored is None or isinstance(p.value, float))
+
+
+class Failing(FakeLLM):
+    """Raises ``exc`` for clauses in ``bad``; answers the rest normally."""
+
+    def __init__(self, answers, bad, exc):
+        super().__init__(answers)
+        self.bad, self.exc = bad, exc
+
+    async def generate_with_cost(self, *, system, user, output):
+        if any(b in user for b in self.bad):
+            self.calls.append(user)
+            raise self.exc
+        return await super().generate_with_cost(system=system, user=user, output=output)
+
+
+def _instructor_retry_error():
+    from instructor.v2.core.errors import InstructorRetryException
+
+    return InstructorRetryException("reply never validated", n_attempts=1, total_usage=0)
+
+
+def test_instructor_schema_failure_unparses_and_caches_with_reason(tmp_path):
+    llm = Failing({DIABETES: [_crit("type_1_diabetes", "present")]}, [TRANSPLANT], _instructor_retry_error())
+    cache = ExtractCache(tmp_path / "c.json")
+    stats: dict = {}
+    out = asyncio.run(extract_clauses([_item(DIABETES), _item(TRANSPLANT)], llm=llm, cache=cache,
+                                      price=_price(0.0), batch_size=1, stats=stats, retry_delay=0))
+    assert out[0][0].parse_status == "parsed" and out[1][0].parse_status == "unparsed"
+    assert ExtractCache(tmp_path / "c.json").get(clause_key(TRANSPLANT, "exclusion"))["reason"].startswith("schema")
+    assert len(stats["failed_batches"]) == 1
+
+
+def test_provider_error_retries_then_unparses_without_caching(tmp_path):
+    llm = Failing({DIABETES: [_crit("type_1_diabetes", "present")]}, [TRANSPLANT], TimeoutError("slow"))
+    cache = ExtractCache(tmp_path / "c.json")
+    out = asyncio.run(extract_clauses([_item(DIABETES), _item(TRANSPLANT)], llm=llm, cache=cache,
+                                      price=_price(0.0), batch_size=1, retry_delay=0))
+    assert out[1][0].parse_status == "unparsed"
+    assert sum(TRANSPLANT in u for u in llm.calls) == 3
+    reloaded = ExtractCache(tmp_path / "c.json")
+    assert clause_key(TRANSPLANT, "exclusion") not in reloaded          # retried by a later run
+    assert clause_key(DIABETES, "exclusion") in reloaded                 # the sibling's paid result is kept
+
+
+def test_slow_sibling_is_cached_when_another_batch_fails(tmp_path):
+    class Slow(Failing):
+        async def generate_with_cost(self, *, system, user, output):
+            if DIABETES in user:
+                await asyncio.sleep(0.05)
+            return await super().generate_with_cost(system=system, user=user, output=output)
+
+    llm = Slow({DIABETES: [_crit("type_1_diabetes", "present")]}, [TRANSPLANT], _instructor_retry_error())
+    asyncio.run(extract_clauses([_item(DIABETES), _item(TRANSPLANT)], llm=llm,
+                                cache=ExtractCache(tmp_path / "c.json"), price=_price(0.0), batch_size=1,
+                                retry_delay=0))
+    assert clause_key(DIABETES, "exclusion") in ExtractCache(tmp_path / "c.json")
