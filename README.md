@@ -17,7 +17,7 @@ evidence, and tells you what changed in each amendment.**
 
 </div>
 
-<!-- HERO GIF: swap in trial-graph-4's Compare/Amendments capture (docs/assets/hero.gif) -->
+![Protocol check: a draft's eGFR threshold compared with 876 CKD trials, each precedent cited](docs/assets/gif-protocol-check.gif)
 
 ## What it does
 
