@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay llm-cache
+.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache
 
 setup:
 	uv venv -p 3.11 .venv
@@ -103,3 +103,12 @@ eval-replay: up
 	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay $(PY) -m trialgraph.eval_runner --split $(SPLIT) --llm-cache data/llm_cache/tier_a.json.gz \
 		--checkpoint reports/replay/checkpoint.jsonl
 	$(PY) scripts/replay_compare.py reports/replay/eval_results.json
+
+# First N questions per system (default 20) from the cache. Baseline B uses the published token target, so its
+# contexts and cache keys match the full run.
+REPLAY_LIMIT ?= 20
+eval-replay-smoke: up
+	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay-smoke $(PY) -m trialgraph.eval_runner --split $(SPLIT) --limit $(REPLAY_LIMIT) \
+		--llm-cache data/llm_cache/tier_a.json.gz \
+		--hybrid-target $$($(PY) -c "import json; print(json.load(open('reports/eval_results.json'))['meta']['hybrid_target_tokens'])")
+	$(PY) scripts/replay_compare.py reports/replay-smoke/eval_results.json --subset

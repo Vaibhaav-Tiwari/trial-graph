@@ -4,7 +4,8 @@ Per record it checks the reply, verdict, abstention, grounding, citations and re
 retrieved tokens mean the pipeline rebuilt the same context, so the prompt matches the published run.
 For the summary it checks every number except latency (wall-clock time cannot be replayed).
 
-Usage: python scripts/replay_compare.py NEW_RESULTS_JSON [--published reports/eval_results.json]
+Usage: python scripts/replay_compare.py NEW_RESULTS_JSON [--published reports/eval_results.json] [--subset]
+With --subset (a --limit run) only the records in the new run are compared, and the summary is not.
 Exit 0 when everything matches.
 """
 
@@ -57,12 +58,15 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("new", type=Path)
     ap.add_argument("--published", type=Path, default=ROOT / "reports/eval_results.json")
+    ap.add_argument("--subset", action="store_true", help="compare only the records the new run holds")
     args = ap.parse_args(argv)
     pub, new = json.loads(args.published.read_text()), json.loads(args.new.read_text())
     if not fresh_run(new):
         return 1
     old = {(r["system"], r["id"]): r for r in pub["records"]}
     fresh = {(r["system"], r["id"]): r for r in new["records"]}
+    if args.subset:
+        old = {k: v for k, v in old.items() if k in fresh}
     problems: list[str] = []
     rebuilt_differs, errors = [], []
     for key, r in old.items():
@@ -78,11 +82,11 @@ def main(argv: list[str] | None = None) -> int:
         for f in FIELDS:
             if not same(n.get(f), r.get(f)):
                 problems.append(f"{key}: {f} differs")
-    for system, s in pub["summary"].items():
+    for system, s in ({} if args.subset else pub["summary"]).items():
         if not same(new["summary"].get(system, {}), s):
             diffs = [k for k in s if k not in SKIP and not same(new["summary"].get(system, {}).get(k), s[k])]
             problems.append(f"summary {system}: {', '.join(diffs)} differ")
-    for k in ("hybrid_target_tokens", "corpus_context_tokens", "questions"):
+    for k in ("hybrid_target_tokens", "corpus_context_tokens") + (() if args.subset else ("questions",)):
         if new["meta"].get(k) != pub["meta"].get(k):
             problems.append(f"meta {k}: {new['meta'].get(k)} vs published {pub['meta'].get(k)}")
     n = len(old)
@@ -91,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"records that errored (for example a cache miss): {len(errors)}")
     for line in (rebuilt_differs + errors)[:10]:
         print("  " + line)
-    for system, s in new["summary"].items():
+    for system, s in ({} if args.subset else new["summary"]).items():
         p = pub["summary"].get(system, {})
         print(f"{system:10s} accuracy {s['accuracy'] * 100:.1f}% (published {p.get('accuracy', 0) * 100:.1f}%), "
               f"correct {s['correct']} ({p.get('correct')}), tokens {s['avg_retrieved_tokens']:.0f} "
@@ -102,7 +106,8 @@ def main(argv: list[str] | None = None) -> int:
         for line in problems[:20]:
             print("  " + line)
         return 1
-    print("MATCH: every record and every non-latency summary number equals the published run")
+    print("MATCH: every compared record equals the published run" if args.subset else
+          "MATCH: every record and every non-latency summary number equals the published run")
     return 0
 
 

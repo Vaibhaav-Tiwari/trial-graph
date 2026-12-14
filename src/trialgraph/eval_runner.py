@@ -217,7 +217,7 @@ def limits(meta: dict[str, Any], summary: dict[str, Any], records: list[dict[str
           f"{meta.get('corpus_trials')} trials, about {per_trial:.0f} tokens per trial. It grows linearly with "
           "the number of trials (tier_b: 129). The graph does not yet pick the trials a question needs."),
          ]
-    if "trialgraph" in summary and "hybrid" in summary:
+    if "trialgraph" in summary and summary.get("hybrid", {}).get("latency_p50_ms"):
         ratio = summary["trialgraph"]["latency_p50_ms"] / summary["hybrid"]["latency_p50_ms"]
         L.append(f"- **TrialGraph is slower.** p50 latency is {ratio:.1f}x Baseline B's "
                  f"({summary['trialgraph']['latency_p50_ms']:.0f} ms vs {summary['hybrid']['latency_p50_ms']:.0f} ms); "
@@ -621,7 +621,10 @@ async def run(args: argparse.Namespace) -> int:
     for item, res in zip(items, tg_results, strict=True):
         if not isinstance(res, Exception) and not res.get("gated"):
             tg_tokens.append(res["tokens"])
-    target = round(statistics.fmean(tg_tokens)) if tg_tokens else args.default_target
+    if args.hybrid_target:
+        target = args.hybrid_target
+    else:
+        target = round(statistics.fmean(tg_tokens)) if tg_tokens else args.default_target
     meta["hybrid_target_tokens"] = target
 
     print("Building vector index")
@@ -729,6 +732,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--checkpoint", metavar="JSONL",
                    help="append each question's result here and skip questions already in it (resume)")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
+    p.add_argument("--hybrid-target", type=int, default=0,
+                   help="fixed Baseline B token target instead of TrialGraph's mean over this run; a --limit replay "
+                        "needs the published target (meta.hybrid_target_tokens) to rebuild the published contexts")
     p.add_argument("--no-graph-cache", action="store_true",
                    help="answer TrialGraph questions without the read cache (the pre-cache timing)")
     return asyncio.run(run(p.parse_args(argv)))

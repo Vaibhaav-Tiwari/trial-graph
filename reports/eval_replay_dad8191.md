@@ -5,7 +5,8 @@ no API calls.
 
 | Item | Value |
 |---|---|
-| Code | commit `dad8191`, tag `eval-replay-dad8191`: PR #24's code before its rebase onto PR #28 (it landed on main as `4572111`). It replayed the published `reports/eval_results.json`, which comes from the 2026-12-13 run (`meta.generated_at` 2026-12-13T13:17:47Z) of earlier eval code |
+| Replay code | the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`), PR #24 before its rebase onto PR #28; it landed on main as `4572111` |
+| Published results | `reports/eval_results.json`, produced by the 2026-12-13 run (`meta.generated_at` 2026-12-13T13:17:47Z) and committed in `e36bfad`; `dad8191` replayed them, it did not produce them |
 | Run | 2026-12-14, 17:16 to 17:45 IST, `make eval-replay` |
 | Graph | the reset benchmark node, namespace `trialgraph_eval`: 819 entities, 1076 relations, 13 sources (checked before the run) |
 | Run fingerprint | `7e79a90342f1c41b749a5881ad1273cd887b25f731bdaf04e9c2a158614785c5` |
