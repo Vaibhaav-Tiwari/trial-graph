@@ -33,6 +33,10 @@ down:
 # goes here, never on the benchmark node. Like `up`, this reuses a running container.
 INDICATION_HYDRADB_DATA_DIR ?= $(CURDIR)/.hydradb-ind
 export INDICATION_HYDRADB_DATA_DIR
+# One source of truth for the indication node's token: the same default as Settings.indication_hydradb_token, and
+# exported, so the token file written below and the Python processes make starts agree.
+INDICATION_HYDRADB_TOKEN ?= local-development-token-32-bytes
+export INDICATION_HYDRADB_TOKEN
 IND_CONTAINER := trialgraph-hydradb-ind
 
 up-ind:
@@ -40,7 +44,7 @@ up-ind:
 		echo "$(IND_CONTAINER) already running"; \
 	else \
 		mkdir -p "$(INDICATION_HYDRADB_DATA_DIR)/s3"; \
-		[ -f "$(INDICATION_HYDRADB_DATA_DIR)/auth-token" ] || { printf '%s\n' '$(HYDRADB_TOKEN)' > "$(INDICATION_HYDRADB_DATA_DIR)/auth-token"; chmod 600 "$(INDICATION_HYDRADB_DATA_DIR)/auth-token"; }; \
+		[ -f "$(INDICATION_HYDRADB_DATA_DIR)/auth-token" ] || { printf '%s\n' '$(INDICATION_HYDRADB_TOKEN)' > "$(INDICATION_HYDRADB_DATA_DIR)/auth-token"; chmod 600 "$(INDICATION_HYDRADB_DATA_DIR)/auth-token"; }; \
 		docker compose -f docker-compose.ind.yml up -d; \
 	fi
 	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:9091/readyz >/dev/null 2>&1 && echo "indication HydraDB ready" && exit 0; sleep 2; done; echo "indication HydraDB not ready after 120s" >&2; exit 1

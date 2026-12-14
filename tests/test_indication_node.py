@@ -22,3 +22,15 @@ def test_indication_node_reads_its_own_environment(monkeypatch):
     ind = Settings.from_env().for_indication()
     assert (ind.hydradb_uri, ind.hydradb_token) == ("neo4j://10.0.0.9:7999", "other-token")
     assert Settings.from_env().hydradb_uri != "neo4j://10.0.0.9:7999"
+
+
+def test_make_up_ind_seeds_the_token_python_presents():
+    import re
+    from pathlib import Path
+
+    makefile = (Path(__file__).resolve().parents[1] / "Makefile").read_text()
+    default = re.search(r"^INDICATION_HYDRADB_TOKEN \?= (\S+)$", makefile, re.MULTILINE)
+    assert default and default.group(1) == Settings().indication_hydradb_token
+    assert "export INDICATION_HYDRADB_TOKEN" in makefile
+    up_ind = makefile[makefile.index("\nup-ind:"):makefile.index("\ndown-ind:")]
+    assert "$(INDICATION_HYDRADB_TOKEN)" in up_ind and "$(HYDRADB_TOKEN)" not in up_ind

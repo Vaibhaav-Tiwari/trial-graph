@@ -39,7 +39,7 @@ class Settings:
     # The indication (product) corpus has its own node (docker-compose.ind.yml): HydraDB's full edge scans read
     # every namespace on a node, so indication data on the benchmark node would slow every benchmark query.
     indication_hydradb_uri: str = "neo4j://127.0.0.1:7688"
-    indication_hydradb_token: str = "local-development-token-32-bytes"
+    indication_hydradb_token: str = "local-development-token-32-bytes"  # Makefile INDICATION_HYDRADB_TOKEN default
     namespace: str = "trialgraph_eval"
     llm_provider: str = "anthropic"
     llm_model: str = "claude-sonnet-4-6"
