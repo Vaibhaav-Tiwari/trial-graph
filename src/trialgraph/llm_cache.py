@@ -62,17 +62,35 @@ class _Base:
 class RecordingLLM(_Base):
     """Answers with the published reply for (system, question) and records it under the prompt's hash."""
 
-    def __init__(self, results: dict[str, Any], partial: Path | None = None) -> None:
+    def __init__(self, results: dict[str, Any]) -> None:
         meta = results["meta"]
         super().__init__(meta["llm_model"], meta["llm_temperature"])
         self.replies = {(r["system"], r["question"]): r for r in results["records"] if r.get("reply")}
         self.entries: dict[str, Any] = {}
         self.unmatched: list[tuple[str, str]] = []
+        self.partial: Path | None = None
+
+    def bind_partial(self, partial: Path, fingerprint: str) -> None:
+        """Append each entry to ``partial`` as it is recorded, and reload it on resume.
+
+        The first line holds the run fingerprint; a partial file from another fingerprint is refused.
+        """
         self.partial = partial
-        if partial is not None and partial.exists():
-            for line in partial.read_text().splitlines():
+        if partial.exists() and partial.stat().st_size:
+            lines = partial.read_text().splitlines()
+            if json.loads(lines[0]).get("fingerprint") != fingerprint:
+                raise SystemExit(f"{partial} was written by a different run (code, prompt, data or settings "
+                                 "changed). Delete it to start fresh.")
+            for line in lines[1:]:
                 row = json.loads(line)
                 self.entries[row["key"]] = row["entry"]
+        else:
+            partial.parent.mkdir(parents=True, exist_ok=True)
+            partial.write_text(json.dumps({"fingerprint": fingerprint}) + "\n")
+
+    def finish(self) -> None:
+        if self.partial is not None:
+            self.partial.unlink(missing_ok=True)
 
     async def complete(self, system: str, user: str, *, cache_prefix: int = 0) -> LLMReply:
         question = question_of(user)
@@ -86,7 +104,6 @@ class RecordingLLM(_Base):
                              "cost_usd": rec.get("cost_usd"), "cache_read_tokens": rec.get("cache_read_tokens", 0),
                              "cache_write_tokens": rec.get("cache_write_tokens", 0)}
         if self.partial is not None:
-            self.partial.parent.mkdir(parents=True, exist_ok=True)
             with self.partial.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({"key": key, "entry": self.entries[key]}, ensure_ascii=False) + "\n")
         return _reply(self.entries[key])

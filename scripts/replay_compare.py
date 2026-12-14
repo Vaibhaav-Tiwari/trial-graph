@@ -32,12 +32,35 @@ def same(a, b) -> bool:
     return a == b
 
 
+def fresh_run(new: dict) -> bool:
+    """True when the results were produced by the code, prompts, settings and LLM source in this checkout."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from trialgraph.eval_runner import file_digest, run_fingerprint
+
+    meta = new["meta"]
+    src_file = meta.get("llm_source_file")
+    if not meta.get("run_fingerprint") or not src_file:
+        print("STALE: the results carry no run fingerprint, so they cannot be tied to this code")
+        return False
+    source = f"{meta['llm_source']}:{file_digest(ROOT / src_file)}"
+    expected = run_fingerprint(meta["split"], list(new["summary"]), meta["llm_model"], meta["llm_temperature"], source)
+    if meta["run_fingerprint"] != expected:
+        print(f"STALE: results fingerprint {meta['run_fingerprint'][:12]} does not match this checkout "
+              f"({expected[:12]}); the code, prompt, settings or {src_file} changed since they were produced")
+        return False
+    print(f"run fingerprint {expected[:12]} matches this checkout; "
+          f"{meta.get('resumed_from_checkpoint', 0)} question results came from a checkpoint")
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("new", type=Path)
     ap.add_argument("--published", type=Path, default=ROOT / "reports/eval_results.json")
     args = ap.parse_args(argv)
     pub, new = json.loads(args.published.read_text()), json.loads(args.new.read_text())
+    if not fresh_run(new):
+        return 1
     old = {(r["system"], r["id"]): r for r in pub["records"]}
     fresh = {(r["system"], r["id"]): r for r in new["records"]}
     problems: list[str] = []
