@@ -41,6 +41,8 @@ from trialgraph.public_errors import (
     check_question_length,
     public_error,
     raise_public,
+    scrub,
+    scrub_payload,
 )
 
 log = logging.getLogger(__name__)
@@ -598,7 +600,7 @@ def create_app(
                         if event[0] == "stage":
                             yield _sse("stage", {"name": event[1], "status": event[2]})
                         elif event[0] == "text":
-                            yield _sse("text", {"delta": event[1]})
+                            yield _sse("text", {"delta": scrub(event[1])})
                         elif event[0] == "answer":
                             guard.add(event[1].cost_usd)
                             yield _sse("done", _graph_payload(event[1], options, options_source, options_status))
@@ -615,7 +617,8 @@ def create_app(
     def _graph_payload(result: GraphAnswer, options, options_source, options_status) -> dict[str, Any]:
         body_out = result.model_dump()
         final, reasoning = split_answer(result.answer)
-        return {
+        # Every user-visible string is scrubbed: an error text echoed into an answer never shows a host or path.
+        return scrub_payload({
             **body_out,
             "final_answer": final,
             "reasoning": reasoning,
@@ -624,7 +627,7 @@ def create_app(
             "options_source": options_source,
             "options_status": options_status,
             "backend": backend,
-        }
+        })
 
     register_compare(app, answer_fn=answer_fn, bench_options=bench_options, hybrid=hybrid, guard=guard,
                      graph_payload=_graph_payload, parse_as_of=_parse_as_of, slots=slots)
