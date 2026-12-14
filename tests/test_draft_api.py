@@ -21,7 +21,10 @@ def make(draft_check_fn=None):
 
 
 def test_stub_is_labelled_and_shaped_like_the_contract(monkeypatch):
+    import sys
+
     monkeypatch.delenv("TRIALGRAPH_DRAFT_CHECK", raising=False)
+    monkeypatch.setitem(sys.modules, "trialgraph.draft_check", None)  # W3.2 not installed: the stub answers
     with TestClient(make()) as c:
         r = c.post("/draft-check", json={"indication": "ckd", "text": draft_api.CKD_PRESET})
     body = r.json()
@@ -77,6 +80,44 @@ def test_unknown_indication_is_404():
     with TestClient(make(live)) as c:
         r = c.post("/draft-check", json={"indication": "nope", "text": "x"})
     assert r.status_code == 404 and "nope" in r.json()["detail"]
+
+
+def test_key_error_is_404_and_value_error_is_422():
+    async def unknown(req):
+        raise KeyError(req.indication)
+
+    async def nothing(req):
+        raise ValueError("No criteria found in the draft text.")
+
+    with TestClient(make(unknown)) as c:
+        assert c.post("/draft-check", json={"indication": "xyz", "text": "x"}).status_code == 404
+    with TestClient(make(nothing)) as c:
+        r = c.post("/draft-check", json={"indication": "ckd", "text": "x"})
+    assert r.status_code == 422 and "No criteria" in r.json()["detail"]
+
+
+def test_oversized_drafts_are_413():
+    with TestClient(make()) as c:
+        big = c.post("/draft-check", json={"indication": "ckd", "text": "x" * 50_001})
+        long = c.post("/draft-check", json={"indication": "ckd", "text": "\n".join(["* a"] * 201)})
+    assert big.status_code == 413 and long.status_code == 413
+
+
+def test_w32_entry_point_is_adapted_when_installed(monkeypatch):
+    import sys
+    import types
+
+    calls = []
+
+    async def draft_check(draft_text, indication="ckd", before=None):
+        calls.append((draft_text, indication, before))
+        return draft_api.stub_response(DraftCheckRequest(indication=indication, text=draft_text))
+
+    monkeypatch.delenv("TRIALGRAPH_DRAFT_CHECK", raising=False)
+    monkeypatch.setitem(sys.modules, "trialgraph.draft_check", types.SimpleNamespace(draft_check=draft_check))
+    with TestClient(make()) as c:
+        body = c.post("/draft-check", json={"indication": "ckd", "text": "eGFR >= 30"}).json()
+    assert body["source"] == "live" and calls == [("eGFR >= 30", "ckd", None)]
 
 
 def test_preset_endpoint():
