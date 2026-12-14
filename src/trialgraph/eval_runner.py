@@ -281,6 +281,21 @@ def limits(meta: dict[str, Any], summary: dict[str, Any], records: list[dict[str
     return L
 
 
+def _merged_index_rows(meta: dict[str, Any]) -> list[str]:
+    """One-time indexing rows for systems added with --merge (kept out of their per-question cost)."""
+    merged = meta.get("merged_systems") or {}
+    rows = []
+    if "sql" in merged:
+        rows.append(f"| Text-to-SQL database (`{merged['sql'].get('database')}`) | $0: built from the CT.gov snapshots, "
+                    "no LLM calls |")
+    if "lightrag" in merged:
+        idx = merged["lightrag"].get("index") or {}
+        rows.append(f"| LightRAG index ({idx.get('lightrag_version')}, {idx.get('mode')} mode) | "
+                    f"${idx.get('extract_cost_usd', 0):.2f} in extraction calls, {idx.get('index_seconds', 0):.0f} s, "
+                    f"{idx.get('entities')} entities, {idx.get('relations')} relations, {idx.get('chunks')} chunks |")
+    return rows
+
+
 def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
                    records: list[dict[str, Any]] | None = None) -> None:
     records = records or []
@@ -358,6 +373,7 @@ def write_markdown(path: Path, meta: dict[str, Any], summary: dict[str, Any],
           "| Graph ingestion (`make ingest`) | $0 in LLM calls: facts come from structured CT.gov fields |",
           (f"| Vector index build | {meta.get('vector_index_seconds', float('nan')):.1f} s, {meta.get('vector_chunks')} "
           "chunks, $0 (local embeddings) |"),
+          *_merged_index_rows(meta),
           ""]
     path.write_text("\n".join(L))
 
