@@ -1,5 +1,15 @@
 # TrialGraph go-to-market brief
 
+## Summary
+
+| Question | Answer |
+|---|---|
+| Buyer | Clinical Operations and Protocol Feasibility leads at mid-size biotechs and CROs; Medical Monitors use it. |
+| Pain | A substantial protocol amendment has a median direct cost of $141,000 (Phase II) and $535,000 (Phase III); sponsors judged almost half avoidable, often eligibility changes ([Getz et al. 2016](https://journals.sagepub.com/doi/abs/10.1177/2168479016632271)). |
+| Why not generic RAG | Reviewers under 21 CFR Part 11 / ICH-GCP need each claim traced to a source. TrialGraph returns verbatim `[n]` citations with NCT IDs, the graph path, abstention on missing evidence, `as_of` amendment reads, and `certify` sign-off. |
+| Wedge and price | Feasibility & Amendment Audit workspace over CT.gov, $30K to $150K per year; expand into internal protocol libraries. |
+| Not yet tested | No customer interviews; 13-trial benchmark; internal PDFs need LLM extraction. |
+
 ## Buyer
 
 | Role | Where | What they do today |
@@ -111,7 +121,7 @@ to replace one.
 | S8 | ClinicalTrials.gov, Terms and Conditions: https://clinicaltrials.gov/about-site/terms-conditions |
 | S9 | OpenAI, Introducing ChatGPT search: https://openai.com/index/introducing-chatgpt-search/ |
 | T1 | This repo: `reports/eval_results.json`, `docs/x_article.md`, `src/trialgraph/graph_rag.py` |
-| T2 | This repo: README "Protocol amendment history" and "Attribution", `data/ctgov/` |
+| T2 | This repo: [docs/architecture.md](architecture.md) "Protocol amendment history", [docs/attribution.md](attribution.md), `data/ctgov/` |
 | T3 | This repo: `src/trialgraph/api.py` (certify writes to the review namespace) |
 | T4 | This brief: "Pricing and wedge" and "Risks we have not tested" |
 

@@ -1,0 +1,153 @@
+# Architecture
+
+How records become a graph, how amendments are stored, and the runtime it runs on.
+
+## How ingestion works
+
+
+`src/trialgraph/ingest.py` turns each CT.gov v2 record into one markdown document with `##` sections
+(Identification, Status, Sponsor, Conditions, Design, Interventions, Registered Outcomes, Outcome Measures
+(posted results), Eligibility). It builds SelfGraph facts from the same structured fields. Every relation's
+evidence quote is a line of that markdown. Documents go in through
+`insert.text(..., chunking="markdown", facts=...)`, so:
+
+- No LLM extraction runs and nothing is billed. The fields are already structured.
+- Passages keep their `[section: ...]` header for citations.
+- Entity ids are deterministic. Shared values use the name (`interventiontype:drug`). Trial-scoped clauses use a
+  hash of their text (`eligibilitycriterion:nct01435018-inc-<sha1>`), so an amended clause is a new entity and
+  the old relation is retired, not silently renamed.
+- Writes use `schema_mode="strict"` against the ontology in `src/trialgraph/schema.py`.
+- Each trial stores an `ingest_key` (hash of its document sequence). A rerun skips trials whose key matches,
+  and clears and rewrites a trial whose key changed.
+- Relations go in at most 25 per call (`WRITE_BATCH`). SelfGraph 0.3.0 looks up existing edges with
+  `WHERE r.sid IN $sids`, which HydraDB 0.5.0 runs as a full edge scan. One 101-relation call took the node from
+  0.4 GiB to 3.4 GiB of memory, and two such calls exhausted the 7.7 GiB Docker VM. Only the last call of a
+  document passes `replace_source=True`. Chunked and single-call writes gave identical relation ids, revisions,
+  and `as_of` snapshots on NCT01601847.
+
+The vector baselines in Phase 2 index the current markdown documents.
+
+Source data is committed under `data/ctgov/`, so every checkout ingests the same records:
+`snapshots/<NCT>.json` holds the 13 tier_a records as fetched on 2026-12-13, and `history/<NCT>/` holds the
+protocol version history below.
+
+### Protocol amendment history
+
+Five tier_a trials carry their full ClinicalTrials.gov version history (`changes.json` plus `v<N>.json` per
+version). Each version is written in order with its `changes[].date` as `event_time`. The last document is the
+newest version's protocol plus the current record's posted results. It does not use the current record's
+protocol text: the v2 API formats eligibility text differently from the history pages, and re-splitting
+unchanged criteria would look like an amendment. `data_loader.load_history` turns the history pages' HTML criteria lists into
+bullets and unescapes HTML entities.
+
+| Trial | Versions | First | Last |
+|---|---:|---|---|
+| NCT01435018 | 22 | 2011-09-14 | 2021-09-24 |
+| NCT01601847 | 10 | 2012-05-17 | 2018-05-08 |
+| NCT02059408 | 11 | 2014-02-10 | 2019-12-18 |
+| NCT04671017 | 9 | 2020-12-15 | 2022-04-19 |
+| NCT06127823 | 7 | 2023-11-08 | 2026-07-03 |
+
+Point-in-time reads use valid time. `neighbors("trial:nct01435018", as_of=...)` returns 70 relations as of
+2012-01-01 and 181 as of 2026-12-01; between 2016-01-01 and 2020-01-01, 135 relations were added and 30 retired.
+`graph.diff(since, until)` reads by write time, not by these dates, so a dated redline compares two `as_of`
+reads.
+
+`tests/test_amendments.py` checks two real amendments against live HydraDB:
+
+| Trial | Field | Before | After | Effective |
+|---|---|---|---|---|
+| NCT02059408 | Phase (`HAS_PHASE`) | Phase 3 | N/A (relation retired) | 2017-04-18 |
+| NCT01601847 | Inclusion criterion | baseline 25(OH) D level < 15 ng/ml | < 10 ng/ml | 2016-01-08 |
+
+For each one it asserts the `as_of` read on the day before and on the effective date. It also asserts that
+`graph.diff(since, until)` over the amending version's write window lists the retired relation, and that a
+different window does not.
+
+### tier_a ingestion result
+
+From `reports/lint_report.json` and the `make ingest` log:
+
+| Count | Value |
+|---|---:|
+| Trials (sources) | 13 |
+| Documents written (59 versions + 13 current records) | 72 |
+| Relations retired by amendments | 131 |
+| Entities (current and retired) | 819 |
+| Current relations | 1076 |
+| Critical lint issues (`type_off_schema`, `unsupported_fact`, `unresolved_placeholder`) | 0 |
+| `orphan_entity` (clauses only past versions stated) | 91 |
+
+The full ingest has more `REQUIRES_CRITERION` relations than an ingest of the current records alone. The
+history pages' criteria markup splits some criteria into more bullets.
+
+| Entity type | Count | Relation type (current) | Count |
+|---|---:|---|---:|
+| EligibilityCriterion | 399 | REQUIRES_CRITERION | 372 |
+| OutcomeMeasure | 330 | HAS_OUTCOME | 297 |
+| Intervention | 23 | HAS_DESIGNATION | 297 |
+| Condition | 21 | TARGETS_CONDITION | 21 |
+| Trial | 13 | HAS_INTERVENTION_TYPE | 20 |
+| Sponsor | 12 | USES_INTERVENTION | 19 |
+| StudyDesign | 7 | SPONSORED_BY | 13 |
+| InterventionType | 6 | HAS_STUDY_DESIGN | 13 |
+| Phase | 5 | HAS_MIN_AGE | 11 |
+| OutcomeDesignation | 3 | HAS_PHASE | 8 |
+| | | HAS_MAX_AGE | 5 |
+
+## Runtime
+
+
+| Item | Value |
+|---|---|
+| Image | `ghcr.io/hydra-db/hydradb:latest`, v0.5.0 (the plan's `hydra-db/hydradb` does not exist on Docker Hub) |
+| Object store | RustFS (`rustfs/rustfs:latest`), S3-compatible, inside the compose network only |
+| Compose project / containers | `trialgraph` / `trialgraph-hydradb`, `trialgraph-s3` (plus the one-shot `trialgraph-s3-init`) |
+| Ports (loopback only) | Bolt `7687`, HTTP `8443`, admin `9090` (`/readyz`) |
+| Data directory | `$HYDRADB_DATA_DIR`, default `./.hydradb`; holds `s3/` (the graph) and `auth-token` |
+| Auth | any user name, password = contents of `auth-token` (dev default `local-development-token-32-bytes`) |
+| SelfGraph | 0.3.0, `HydraDBStore("neo4j://127.0.0.1:7687", auth=("neo4j", token))` |
+| Namespace | `trialgraph_eval` |
+
+Why the S3 store: with `CLOUD_PROVIDER=local`, HydraDB 0.5.0 rejects every write after its first restart on a
+non-empty store ("`PutMode::Update` not yet implemented by LocalFileSystem",
+[hydradb#318](https://github.com/hydra-db/hydradb/issues/318)). The fix is merged on HydraDB `main` but not in a
+published image. We hit it after one restart. RustFS supports conditional puts; a write, restart, write, delete
+cycle passes on it.
+
+### Sharing one HydraDB across git worktrees
+
+Only one HydraDB container runs. Its names and ports are fixed, so a second `docker compose up` from another
+worktree would collide. The ingested graph lives in `/Users/vaibhaav/trial-graph/.hydradb` (the main checkout,
+gitignored), so it outlives any worktree.
+
+From another worktree:
+
+1. Check the container is up: `docker ps --filter name=trialgraph` and `curl -fsS http://127.0.0.1:9090/readyz`.
+2. `make up` is safe to run. It sees the running container, prints the graph data directory, waits for
+   readiness, and does not start a second node.
+3. Connect with the defaults (`HYDRADB_URI=neo4j://127.0.0.1:7687`, `HYDRADB_TOKEN`,
+   `TRIALGRAPH_NAMESPACE=trialgraph_eval`). `python -m trialgraph.ingest --status` prints the namespace counts.
+4. Treat `trialgraph_eval` as read-only. Phase 2 code should only call reads (`retrieve`, `search`,
+   `check_answerable`, `find_path`, `neighbors`, `diff`). Write experiments go in their own namespace.
+
+If the containers are down, start them against the shared directory, not a fresh one:
+
+```bash
+HYDRADB_DATA_DIR=/Users/vaibhaav/trial-graph/.hydradb make up
+```
+
+## SelfGraph API facts that differ from the plan
+
+
+| Plan says | Installed SelfGraph 0.3.0 |
+|---|---|
+| `graph.lint(...)` | No `lint` method. `await graph.readiness()` returns `.lint` (list of `LintIssue(code, count, sample)`) and `.counts`. CLI: `selfgraph readiness`. |
+| `max_count=1` "where supported" | Supported on relation endpoints: `{"from": {"types": [...], "max_count": 1}}`, enforced with `contradiction="supersede"`. |
+| `retrieve(..., skip_hubs=True, numbered=True)` | Both exist. `max_tier` is a `SelfGraph(...)` constructor option, not a `retrieve` argument. |
+| `check_answerable(question, depth=3)` | Exists. Returns `verdict` in `answerable` / `partial` / `not_answerable` / `uncertain`, plus `hub_only`, `missing`, `connected`. |
+| `relations.certify(rid)` | Signature is `relations.certify(id, *, by: str)`; `by` (who signs off) is required. `relations.uncertify` also exists. |
+| `graph.diff(since, until)` | Exists: `diff(since, until=None, *, entity=None, cursor=None, limit=None)`. It reads by write time, not valid time, so it cannot redline protocol versions by their effective dates. |
+| `relations.list(..., as_of=)` (time reference doc) | `relations.list` takes no `as_of`; it raises `unknown option 'as_of'`. Use `neighbors(id, as_of=...)` or `retrieve(..., as_of=...)`. List `limit` is capped at 1000. |
+| Synonyms | `synonyms` and `aliases` are fields on schema `EntityType` and `RelationType`. Value synonyms (`pediatric` for `Child`) are entity aliases. |
+| Entity deletion | Deleting every entity in a namespace leaves its source records; there is no source delete in 0.3.0. |
