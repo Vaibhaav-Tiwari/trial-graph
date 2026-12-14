@@ -189,6 +189,58 @@ $("#answer").addEventListener("click", (e) => {
   if (btn) openCitation(askCitations, btn.dataset.n);
 });
 
+// Stages /query/stream reports, in the order a person reads them. Each is marked from the server's events.
+const STREAM_STAGES = [
+  ["gate", "Checking the graph for what the question needs"],
+  ["passages", "Retrieving related protocol passages"],
+  ["facts", "Reading the asked-for facts from all 13 trials"],
+  ["answer", "Writing the answer"],
+];
+
+/* POST /query/stream: calls onEvent(name, data) for each server-sent event; resolves with the done payload. */
+async function streamQuery(body, onEvent) {
+  const res = await fetch("/query/stream", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) });
+  if (!res.ok || !res.body) {
+    let detail = `The server returned ${res.status} ${res.statusText}.`;
+    try { detail = (await res.json()).detail || detail; } catch { /* not JSON */ }
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "", done = null;
+  for (;;) {
+    const { value, done: end } = await reader.read();
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !end });
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const ev = /^event: (.*)$/m.exec(block), data = /^data: (.*)$/m.exec(block);
+      if (!ev || !data) continue;
+      const payload = JSON.parse(data[1]);
+      if (ev[1] === "error") throw new Error(payload.detail);
+      if (ev[1] === "done") done = payload;
+      onEvent(ev[1], payload);
+    }
+    if (end) break;
+  }
+  if (!done) throw new Error("The answer stream ended early. Try again.");
+  return done;
+}
+
+function progressHtml() {
+  return `<div class="progress" role="status" aria-live="polite">
+      <p class="loading"><span class="elapsed">0.0 s</span><span class="step">Starting</span></p>
+      <ol class="stages">${STREAM_STAGES.map(([k, label]) =>
+        `<li data-stage="${k}" data-status="waiting"><span class="stage-mark" aria-hidden="true"></span>${esc(label)}<span class="visually-hidden stage-state">, waiting</span></li>`).join("")}</ol>
+      <div class="early-final" hidden></div>
+      <div class="live-text reasoning-text" aria-live="off"></div>
+    </div>`;
+}
+
 async function runQuery(question) {
   $("#question").value = question;
   const el = $("#answer");
@@ -196,18 +248,49 @@ async function runQuery(question) {
   $("#metrics").classList.add("hidden");
   $("#path").innerHTML = "";
   $("#ask-graph").innerHTML = "";
-  const stop = startLoading(el, ANSWER_STEPS);
+  el.innerHTML = progressHtml();
+  const t0 = performance.now();
+  const elapsed = el.querySelector(".elapsed"), step = el.querySelector(".step");
+  const timer = setInterval(() => { elapsed.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`; }, 100);
+  let text = "";
+  const onEvent = (name, data) => {
+    if (name === "stage") {
+      const li = el.querySelector(`[data-stage="${data.name}"]`);
+      if (li) {
+        li.dataset.status = data.status === "start" ? "running" : "done";
+        li.querySelector(".stage-state").textContent = data.status === "start" ? ", running" : ", done";
+      }
+      const running = [...el.querySelectorAll(".stages li[data-status=running]")].map((x) => x.textContent.replace(/, running$/, ""));
+      step.textContent = running.length ? running.join("; ") : "Finishing";
+    } else if (name === "text") {
+      text += data.delta;
+      el.querySelector(".live-text").textContent = text.replace(/\n?\**ANSWER\**\s*:.*$/s, "");
+      // The model ends with "ANSWER: ..."; show that line as soon as it starts, and update it as it is written.
+      const m = /^\s*\**ANSWER\**\s*:\**\s*(.+)$/im.exec(text);
+      const early = el.querySelector(".early-final");
+      if (m && m[1].trim()) {
+        early.innerHTML = `<div class="final"><div class="final-label">Final answer</div><div class="final-text">${esc(m[1].trim())}</div></div>`;
+        early.hidden = false;
+      }
+    }
+  };
   try {
     const asOf = $("#query-asof").value || null;
-    const r = await api("/query", { method: "POST", body: { question, as_of: asOf } });
-    stop();
+    let r;
+    try {
+      r = await streamQuery({ question, as_of: asOf }, onEvent);
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 405) throw err;
+      r = await api("/query", { method: "POST", body: { question, as_of: asOf } }); // server without streaming
+    }
+    clearInterval(timer);
     renderAnswer(r);
     TG.evidenceGraph($("#ask-graph"), { path: r.path, meta: r.path_meta,
       onSelect: (info) => openGraphNode(info, r.citations || []) });
     renderPath($("#path"), r.path, r.path_meta);
   } catch (err) {
-    stop();
-    el.innerHTML = errorHtml(err, "No answer.");
+    clearInterval(timer);
+    el.innerHTML = errorHtml(err, err.status === 429 ? "The query limit was reached." : "No answer.");
   }
 }
 
