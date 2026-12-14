@@ -122,3 +122,44 @@ def test_scrub_keeps_ordinary_text_and_links():
     assert scrub(keep) == keep
     assert scrub("connect to trialgraph-hydradb:7687 now") == "connect to [server address] now"
     assert scrub("file /tmp/qa7/nokey.env missing") == "file [server path] missing"
+
+
+def _stream_text(app, question=QUESTION) -> tuple[str, str]:
+    """(raw SSE body, the concatenated text deltas as the UI's live text shows them)."""
+    import json as _json
+
+    with TestClient(app) as client:
+        body = client.post("/query/stream", json={"question": question}).text
+    deltas = [_json.loads(b.split("data: ", 1)[1])["delta"] for b in body.split("\n\n")
+              if b.startswith("event: text")]
+    return body, "".join(deltas)
+
+
+@pytest.mark.parametrize("leak", ["the node trialgraph-hydradb:7687 is slow", "see neo4j://trialgraph-hydradb:7687 x",
+                                  "file /Users/x/trial-graph/.env here", LEAK])
+def test_a_leak_split_across_stream_chunks_is_scrubbed(leak):
+    """Review on #59: provider chunks are a few tokens each, so no single delta matches; the live text is joined."""
+    reply = f"Trial one uses Drug X [1]. Note: {leak}.\nANSWER: DRUG"
+
+    async def chunked(question, *, as_of=None, options=None):
+        yield ("stage", "answer", "start")
+        for i in range(0, len(reply), 3):  # 3-character chunks
+            yield ("text", reply[i:i + 3])
+        yield ("answer", GraphAnswer(answer=reply))
+
+    async def answer_fn(question, **kw):
+        return GraphAnswer(answer=reply)
+
+    body, live = _stream_text(make_app(answer_fn, stream_fn=chunked))
+    assert_clean(body)
+    assert_clean(live)
+    assert live.startswith("Trial one uses Drug X [1].")  # ordinary text still streams
+
+
+def test_stream_scrubber_releases_whole_words_only():
+    from trialgraph.public_errors import StreamScrubber
+
+    s = StreamScrubber()
+    out = "".join(s.feed(c) for c in ["Hello ", "world ", "trialgraph", "-hydr", "adb", ":76", "87", " done"])
+    out += s.flush()
+    assert out == "Hello world [server address] done"

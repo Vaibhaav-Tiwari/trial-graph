@@ -130,3 +130,38 @@ def scrub_payload(value):
     if isinstance(value, list):
         return [scrub_payload(v) for v in value]
     return value
+
+
+class StreamScrubber:
+    """``scrub`` for text that arrives in chunks. Model chunks are a few tokens each, so an address can arrive as
+    ``trialgraph``, ``-hydr``, ``adb``, ``:76``, ``87`` and no single chunk matches. The whole accumulated text is
+    scrubbed on every chunk, and only the scrubbed text up to its last whitespace is released: a word still being
+    written is held back until it is complete. Once the text reads as a store error nothing more is released;
+    the final payload carries the plain message."""
+
+    def __init__(self) -> None:
+        self.raw = ""
+        self.sent = ""
+        self.blocked = False
+
+    def _release(self, final: bool) -> str:
+        if self.blocked:
+            return ""
+        clean = scrub(self.raw)
+        if _STORE_ERROR.search(self.raw):
+            self.blocked = True
+            return ""
+        cut = len(clean) if final else max(clean.rfind(" "), clean.rfind("\n")) + 1
+        safe = clean[:cut]
+        if not safe.startswith(self.sent):  # scrubbing changed text already sent: hold the rest for the payload
+            self.blocked = True
+            return ""
+        delta, self.sent = safe[len(self.sent):], safe
+        return delta
+
+    def feed(self, chunk: str) -> str:
+        self.raw += chunk
+        return self._release(final=False)
+
+    def flush(self) -> str:
+        return self._release(final=True)
