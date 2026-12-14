@@ -373,3 +373,7 @@ tr.is-graph td:first-child { color: var(--graph); font-weight: 600; }
 .live-v2 { margin-top: var(--s5); padding: var(--s4); border: 1px solid var(--rule); border-left: 3px solid #0b5cad; }
 .live-v2 h3 { margin: 0 0 var(--s2); font-size: 16px; }
 .live-v2 p { margin: 0; max-width: var(--measure); }
+
+/* Hosted demo (web/recorded.js) */
+.recorded-banner { margin: 0 0 20px; padding: 10px 14px; border-left: 3px solid var(--graph); background: var(--shade); font-size: 14px; max-width: var(--measure); }
+.recorded-note { color: var(--muted); margin: 0 0 8px; }
