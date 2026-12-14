@@ -38,8 +38,11 @@ that question; replay never calls the API. Latency is wall-clock time and is not
 
 The cache was built from, and matches, the published run. `make llm-cache` reran the pipeline against
 HydraDB and answered each prompt with the published reply for that question. All 1388 prompts were rebuilt
-with the published context, and every record and every non-latency summary number matched (1388/1388). A
-full `make eval-replay` from the committed cache had not finished when this file was written.
+with the published context, and every record and every non-latency summary number matched (1388/1388).
+A full `make eval-replay` from the committed cache with the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`: PR #24 before its rebase onto PR #28) matched the results committed in `e36bfad` on all 1388 records, with 0
+cache misses: [`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md). On main, `make eval-replay-smoke` replays the
+first 20 questions per system with Baseline B held at the published token target; from a fresh clone it matched
+80/80 records with 0 cache misses.
 
 A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip a few verdicts.
 
