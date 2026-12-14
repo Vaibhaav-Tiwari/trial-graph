@@ -114,3 +114,67 @@ async def ingest_amendments(settings: Any, namespace: str, trials: dict[str, str
                 out["retired"] += len(res.source_diff.retired)
     out["seconds"] = round(time.perf_counter() - start)
     return out
+
+
+def require_stock_selfgraph(version: str = "0.3.0") -> None:
+    """Writes to real namespaces use the released SelfGraph only (never a patched or local build)."""
+    import importlib.metadata as md
+
+    dist = md.distribution("selfgraph")
+    if dist.version != version or dist.read_text("direct_url.json"):
+        raise RuntimeError(f"selfgraph {dist.version} from {dist.read_text('direct_url.json') or 'an index'}: "
+                           f"writes need the stock {version} release from the package index")
+
+
+def load_amendments(path) -> tuple[dict[str, Any], dict[str, str], dict[str, list[Amendment]]]:
+    """(metadata, {nct: coverage label}, {nct: amendments}) from W5.2's offline file."""
+    import json
+    from pathlib import Path
+
+    doc = json.loads(Path(path).read_text())
+    by_trial: dict[str, list[Amendment]] = defaultdict(list)
+    for a in doc["amendments"]:
+        by_trial[a["nct_id"]].append(Amendment.model_validate(a))
+    trials = {nct: t["coverage"] for nct, t in doc["trials"].items()}
+    return {k: v for k, v in doc.items() if k not in ("amendments", "trials")}, trials, dict(by_trial)
+
+
+def expected_counts(trials: dict[str, str], amendments: dict[str, list[Amendment]]) -> dict[str, Any]:
+    """What the graph must answer after the write (no `before` cut): M and N per (variable, kind)."""
+    per: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for nct, label in trials.items():
+        for a in _counted(label, amendments.get(nct, [])):
+            per[(a.variable or "", a.kind or "")].add(nct)
+    return {"covered": sum(1 for lbl in trials.values() if lbl == FULL),
+            "amended": {f"{v}|{k}": sorted(m) for (v, k), m in sorted(per.items())}}
+
+
+def _main(argv: list[str] | None = None) -> int:
+    import argparse
+    import asyncio
+    import json
+
+    from trialgraph.config import Settings
+    from trialgraph.indications import load_indication
+
+    p = argparse.ArgumentParser(description="Write W5.2 amendments into an indication namespace.")
+    p.add_argument("--indication", required=True)
+    p.add_argument("--amendments", required=True, help="W5.2 output, e.g. ckd_amendments_v1.json")
+    p.add_argument("--confirm-namespace", required=True, help="must equal the indication's namespace")
+    args = p.parse_args(argv)
+    ind = load_indication(args.indication)
+    if args.confirm_namespace != ind.namespace:
+        raise SystemExit(f"--confirm-namespace {args.confirm_namespace!r} != {ind.namespace!r}")
+    require_stock_selfgraph()
+    meta, trials, amendments = load_amendments(args.amendments)
+    out = asyncio.run(ingest_amendments(Settings.from_env(), ind.namespace, trials, amendments,
+                                        version=meta["version"]))
+    print(json.dumps({"namespace": ind.namespace, "version": meta["version"], **out,
+                      "expected": {"covered": expected_counts(trials, amendments)["covered"]}}))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(_main())

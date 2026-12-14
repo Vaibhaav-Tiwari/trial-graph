@@ -65,3 +65,41 @@ def test_amendment_templates_are_anchored_read_only_and_cut_both_dates():
     assert "fp.name < $before" in aggregate.TEMPLATES["amended.count"]          # first-posted date
     assert "ev.name < $before" in aggregate.TEMPLATES["amendment_events.members"]
     assert "hc.sid = $coverage_id" in aggregate.TEMPLATES["covered.count"]
+
+
+def test_expected_counts_and_loading(tmp_path):
+    import json
+
+    from trialgraph.amendment_ingest import expected_counts, load_amendments
+
+    doc = {"version": "ckd-amendments-v1",
+           "trials": {"NCT00000001": {"coverage": "full eligibility history", "pairs": 2},
+                      "NCT00000002": {"coverage": "snapshots since 2026-12-14", "pairs": 0}},
+           "amendments": [a.model_dump(mode="json") for a in AMENDS]
+                         + [AMENDS[0].model_copy(update={"nct_id": "NCT00000002"}).model_dump(mode="json")]}
+    p = tmp_path / "a.json"
+    p.write_text(json.dumps(doc))
+    meta, trials, amends = load_amendments(p)
+    assert meta["version"] == "ckd-amendments-v1" and len(amends["NCT00000001"]) == 4
+    exp = expected_counts(trials, amends)
+    # NCT00000002 isn't full eligibility history: never counted; uncertain changes never counted
+    assert exp == {"covered": 1, "amended": {"egfr|inclusion": ["NCT00000001"], "hba1c|exclusion": ["NCT00000001"]}}
+
+
+def test_writes_need_the_stock_selfgraph():
+    import pytest
+
+    from trialgraph.amendment_ingest import require_stock_selfgraph
+
+    require_stock_selfgraph()                      # the venv's release
+    with pytest.raises(RuntimeError):
+        require_stock_selfgraph("9.9.9")
+
+
+def test_cli_refuses_a_namespace_it_was_not_asked_to_write(tmp_path):
+    import pytest
+
+    from trialgraph.amendment_ingest import _main
+
+    with pytest.raises(SystemExit, match="confirm-namespace"):
+        _main(["--indication", "ckd", "--amendments", str(tmp_path / "x.json"), "--confirm-namespace", "trialgraph_eval"])
