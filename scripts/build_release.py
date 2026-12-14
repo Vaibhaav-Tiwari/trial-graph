@@ -80,7 +80,8 @@ def _dates(corpus_dir: Path, criteria_file: Path) -> dict[str, str]:
     criteria_meta = json.loads(criteria_file.read_text())
     return {"corpus_frozen": corpus_dir.name,
             "criteria_generated_at": str(criteria_meta.get("generated_at", "unknown")),
-            "criteria_version": str(criteria_meta.get("version", criteria_file.stem))}
+            "criteria_version": str(criteria_meta.get("version", criteria_file.stem)),
+            "criteria_file": criteria_file.name}
 
 
 def release_notes(version: str, indication: str, manifest: dict, tar_name: str, tar_sha: str,
@@ -92,7 +93,10 @@ def release_notes(version: str, indication: str, manifest: dict, tar_name: str, 
         "",
         f"The frozen `{indication}` indication corpus, so a fresh clone can rebuild `trialgraph_{indication}` with "
         "no CT.gov requests and no extraction spend: `make fetch-data DATA_VERSION=" + version + "`, then "
-        f"`make ingest-indication IND={indication}`.",
+        f"`make up-ind && make ingest-indication IND={indication}` (trial records), then "
+        f"`python -m trialgraph.criteria_ingest --indication {indication} --criteria "
+        f"data/cache/criteria/{manifest['dates']['criteria_file']}` (normalized criteria). No ingest reads the "
+        "version histories yet. The graph build these inputs were verified with is listed below.",
         "",
         "## Source and attribution",
         "",
