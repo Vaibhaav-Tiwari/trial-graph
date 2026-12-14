@@ -75,3 +75,15 @@ def test_image_installs_like_make_setup():
     assert "python scripts/patch_selfgraph.py --check" in docker and "COPY patches ./patches" in docker
     ignored = {line.strip().rstrip("/") for line in (root / ".dockerignore").read_text().splitlines()}
     assert not {"patches", "requirements.lock", "scripts"} & ignored
+
+
+def test_app_container_sees_the_version_histories():
+    """Review on #44: Protocol check's coverage labels read TRIALGRAPH_HISTORY_DIR, whose default is a developer's
+    home directory; the app service must set an in-container path and mount the fetched histories there."""
+    from pathlib import Path
+
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.deploy.yml").read_text()
+    app = compose[compose.index("\n  app:"):compose.index("\n  seed:")]
+    assert "TRIALGRAPH_HISTORY_DIR: /app/data/ctgov/history" in app
+    assert "TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/snapshots" in app
+    assert "${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history:ro" in app

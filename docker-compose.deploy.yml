@@ -116,6 +116,14 @@ services:
       TRIALGRAPH_MAX_SPEND_USD: ${TRIALGRAPH_MAX_SPEND_USD:-5}
       TRIALGRAPH_GRAPH_WARMUP: ${TRIALGRAPH_GRAPH_WARMUP:-1}
       TRIALGRAPH_COMPARE_WARMUP: ${TRIALGRAPH_COMPARE_WARMUP:-1}
+      # Protocol check labels each precedent's amendment-history coverage from these (coverage.coverage_of); the
+      # defaults point at a developer's home directory, so the container sets in-container paths.
+      TRIALGRAPH_HISTORY_DIR: /app/data/ctgov/history
+      TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/snapshots
+    volumes:
+      # The CT.gov version histories `make fetch-data` unpacked on the host (the same ones seed-ind ingests),
+      # read-only: without them every precedent would read as "current record only".
+      - ${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history:ro
 
   # One-shot: write the benchmark graph (trialgraph_eval) from the committed CT.gov data. No LLM calls.
   seed:
