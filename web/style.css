@@ -350,3 +350,17 @@ tr.is-graph td:first-child { color: var(--graph); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Comparison status: one line above both columns, never inside a column. */
+.compare-status { margin: 16px 0; padding: 12px 16px; border: 1px solid var(--rule, #d8dde3); border-radius: 6px; max-width: var(--measure); }
+.compare-status.failed { border-color: var(--incorrect); }
+.compare-status .loading { margin: 0; }
+
+/* Computed from the graph: the rows an aggregate query counted, shown instead of citations. */
+.computed { margin: 16px 0; }
+.computed h3 { font-size: 14px; margin: 0 0 4px; }
+.computed table { font-size: 13px; margin-top: 8px; }
+.computed td, .computed th { padding: 6px 8px 6px 0; vertical-align: top; text-align: left; }
+.computed .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.computed .members { color: var(--muted); overflow-wrap: anywhere; }
+.computed-result td { border-top: 1px solid var(--ink); }

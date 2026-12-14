@@ -24,6 +24,7 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const err = new Error((data && data.detail) || `The server returned ${res.status} ${res.statusText}.`);
     err.status = res.status;
+    err.indexWarming = res.headers.get("X-Compare-Index") === "warming";
     throw err;
   }
   return data;
@@ -162,6 +163,24 @@ function answerHtml(r, { label = "Final answer" } = {}) {
       <div class="reasoning-text">${formatAnswer(r.reasoning, known)}</div></details>` : "");
 }
 
+/* What an aggregate template computed from the graph: numbered like the model's context, so a "[2]" in the
+   reasoning points at row 2. These are counts over every trial, not protocol citations. */
+function computedHtml(c) {
+  if (!c || !c.rows) return "";
+  const rows = c.rows.map((row, i) => `<tr><td class="num">[${i + 1}]</td><td>${esc(row.label)}</td>
+      <td class="num">${esc(row.value)}</td><td class="members">${row.members.length
+        ? `${row.members.length} trial${row.members.length === 1 ? "" : "s"}: ${row.members.map(esc).join(", ")}` : "none"}</td></tr>`).join("");
+  return `<section class="computed" aria-label="Computed from the graph">
+      <h3>Computed from the graph</h3>
+      <p class="muted small">Counted over every trial in the graph by a fixed query. These are counts, not
+        citations to protocol text.</p>
+      <table><thead><tr><th scope="col"><span class="visually-hidden">Row</span></th><th scope="col">Group</th>
+        <th scope="col" class="num">Count</th><th scope="col">Trials</th></tr></thead><tbody>${rows}
+        <tr class="computed-result"><td class="num">[${c.rows.length + 1}]</td><td colspan="3">Computed result:
+          <strong>${esc(c.answer)}</strong></td></tr></tbody></table>
+    </section>`;
+}
+
 function metricsHtml(rows) {
   return `<dl class="metrics">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
 }
@@ -174,12 +193,13 @@ function renderAnswer(r) {
   const el = $("#answer");
   el.classList.remove("muted");
   el.classList.toggle("abstain", Boolean(r.abstained));
-  el.innerHTML = answerHtml(r);
+  el.innerHTML = answerHtml(r) + computedHtml(r.computed);
   askCitations = r.citations || [];
   const m = $("#metrics");
   m.innerHTML = [
     ["Latency", ms(r.latency_ms)], ["Retrieved tokens", r.retrieved_tokens],
-    ["Cost", usd(r.cost_usd)], ["Citations", (r.citations || []).length],
+    ["Cost", usd(r.cost_usd)],
+    r.computed ? ["Computed rows", r.computed.rows.length] : ["Citations", (r.citations || []).length],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
   m.classList.remove("hidden");
 }
@@ -191,6 +211,7 @@ $("#answer").addEventListener("click", (e) => {
 
 // Stages /query/stream reports, in the order a person reads them. Each is marked from the server's events.
 const STREAM_STAGES = [
+  ["aggregate", "Checking whether the graph can count the answer directly"],
   ["gate", "Checking the graph for what the question needs"],
   ["passages", "Retrieving related protocol passages"],
   ["facts", "Reading the asked-for facts from all 13 trials"],
@@ -259,6 +280,10 @@ async function runQuery(question) {
       if (li) {
         li.dataset.status = data.status === "start" ? "running" : "done";
         li.querySelector(".stage-state").textContent = data.status === "start" ? ", running" : ", done";
+      }
+      // Stages that never started (a counted answer skips retrieval; an as-of question skips counting) are hidden.
+      if (data.name === "answer" && data.status === "start") {
+        el.querySelectorAll(".stages li[data-status=waiting]").forEach((x) => { x.hidden = true; });
       }
       const running = [...el.querySelectorAll(".stages li[data-status=running]")].map((x) => x.textContent.replace(/, running$/, ""));
       step.textContent = running.length ? running.join("; ") : "Finishing";
@@ -454,45 +479,75 @@ function compareColumn(el, side, data, gold) {
   const trials = side.trials || [];
   const strip = TG.coverageStrip({ trials, total: side.total, color: side.color,
     label: `${trials.length} of ${side.total} trials reached the model` });
-  body.innerHTML = verdict + answerHtml(data) + strip + metricsHtml([
-    ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)],
-    ["Cost", usd(data.cost_usd)], ["Citations", (data.citations || []).length],
+  body.innerHTML = verdict + answerHtml(data) + computedHtml(data.computed) + strip + metricsHtml([
+    ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)], ["Cost", usd(data.cost_usd)],
+    data.computed ? ["Computed rows", data.computed.rows.length] : ["Citations", (data.citations || []).length],
   ]);
+}
+
+/* One status line for the whole comparison, above both columns: index preparation and failures are about the
+   comparison, not about either system, so they never render inside a column. */
+function compareStatus(html, kind = "info") {
+  const el = $("#compare-status");
+  el.className = `compare-status ${kind}`;
+  el.innerHTML = html;
+  el.hidden = !html;
+}
+
+// Waits until /health reports the comparison index ready. Throws on a build failure or after `limitMs`.
+async function waitForCompareIndex(limitMs = 180000) {
+  const t0 = performance.now();
+  for (;;) {
+    let h = null;
+    try { h = await api("/health"); } catch { /* the server may be restarting; keep waiting */ }
+    if (h && h.compare_index === "ready") return;
+    if (h && h.compare_index === "failed") {
+      throw new Error(`The hybrid RAG index could not be built: ${h.compare_index_error || "unknown error"}`);
+    }
+    if (performance.now() - t0 > limitMs) throw new Error("The comparison index is still not ready. Try again later.");
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
 }
 
 async function runCompare({ id = null, question = null } = {}) {
   const form = $("#compare-form");
   const btn = form.querySelector("button[type=submit]");
+  compareStatus("");
   if (id && !question) {
     try {
       question = (await api(`/benchmark/questions/${encodeURIComponent(id)}`)).question;
     } catch (err) {
-      $("#compare-columns").hidden = false;
-      $("#col-graph .column-body").innerHTML = errorHtml(err, "That example is not in the benchmark results.");
+      $("#compare-columns").hidden = true;
+      compareStatus(errorHtml(err, "That example is not in the benchmark results."), "failed");
       return;
     }
   }
   if (!question) return;
   $("#compare-question").value = question;
   $("#compare-gold").hidden = true;
-  $("#compare-columns").hidden = false;
   $("#compare-evidence").hidden = true;
-  const stops = ["#col-hybrid", "#col-graph"].map((c) => startLoading($(`${c} .column-body`), ANSWER_STEPS));
   btn.disabled = true;
+  let stops = [];
   try {
-    // The hybrid index builds for about 15 s after the server starts; /compare answers 503 until then.
     let r;
-    for (let attempt = 0; ; attempt++) {
+    for (;;) {
+      $("#compare-columns").hidden = false;
+      stops = ["#col-hybrid", "#col-graph"].map((c) => startLoading($(`${c} .column-body`), ANSWER_STEPS));
       try {
         [r] = await Promise.all([api("/compare", { method: "POST", body: { question, as_of: null } }), trialsReady]);
         break;
       } catch (err) {
-        if (err.status !== 503 || !/still building/.test(err.message) || attempt >= 6) throw err;
-        document.querySelectorAll("#compare-columns .loading .step").forEach((el) => {
-          el.dataset.fixed = "1";
-          el.textContent = "Preparing the comparison index; this takes about 15 seconds after the server starts";
-        });
-        await new Promise((ok) => setTimeout(ok, 5000));
+        stops.forEach((s) => s());
+        if (!err.indexWarming) throw err;
+        // The hybrid RAG index is built once after the server starts. Wait for it, then ask again.
+        $("#compare-columns").hidden = true;
+        const t0 = performance.now();
+        compareStatus(`<p class="loading" role="status"><span class="elapsed">0 s</span><span class="step">Preparing the
+          comparison index. This happens once after the server starts; the question is sent as soon as it is ready.</span></p>`);
+        const elapsed = $("#compare-status .elapsed");
+        const tick = setInterval(() => { elapsed.textContent = `${Math.round((performance.now() - t0) / 1000)} s`; }, 500);
+        try { await waitForCompareIndex(); } finally { clearInterval(tick); }
+        compareStatus("");
       }
     }
     let verdict = { graph: null, hybrid: null };
@@ -524,9 +579,9 @@ async function runCompare({ id = null, question = null } = {}) {
     }
   } catch (err) {
     stops.forEach((s) => s());
-    $("#col-hybrid .column-body").innerHTML = "";
-    $("#col-graph .column-body").innerHTML = errorHtml(err, err.status === 429
-      ? "The comparison limit was reached." : "The comparison did not finish.");
+    $("#compare-columns").hidden = true;
+    compareStatus(errorHtml(err, err.status === 429 ? "The comparison limit was reached."
+      : "The comparison did not finish."), "failed");
   } finally {
     btn.disabled = false;
   }

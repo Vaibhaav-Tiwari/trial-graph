@@ -429,8 +429,12 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         bench_options.start()  # read the tier_a answer options in the background
+        # Both warm-ups are on by default for local and deploy runs. With TRIALGRAPH_COMPARE_WARMUP=0 the first
+        # /compare starts the index build and waits for it (the UI shows "Preparing the comparison index").
         if os.environ.get("TRIALGRAPH_COMPARE_WARMUP", "1") != "0":
-            hybrid.start()  # build the Baseline B index in the background; with 0, the first /compare starts it
+            hybrid.start()  # build the hybrid RAG index in the background
+        else:
+            log.warning("TRIALGRAPH_COMPARE_WARMUP=0: the comparison index builds on the first /compare")
         warm_task = None
         if warm_graph and os.environ.get("TRIALGRAPH_GRAPH_WARMUP", "1") != "0":
             from trialgraph.graph_rag import warm
@@ -440,6 +444,8 @@ def create_app(
             warm_task.add_done_callback(
                 lambda t: t.cancelled() or t.exception() is None
                 or log.warning("graph cache warm-up failed: %s", t.exception()))
+        elif warm_graph:
+            log.warning("TRIALGRAPH_GRAPH_WARMUP=0: the first questions read the graph cold")
         yield
         if warm_task is not None and not warm_task.done():
             warm_task.cancel()
