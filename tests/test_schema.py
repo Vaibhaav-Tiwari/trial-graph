@@ -36,7 +36,7 @@ def test_schema_declares_plan_types():
     names = {e.name for e in schema.entities}
     assert names == {
         "Trial", "Intervention", "InterventionType", "Condition", "OutcomeMeasure",
-        "OutcomeDesignation", "EligibilityCriterion", "Sponsor", "Phase", "StudyDesign",
+        "OutcomeDesignation", "EligibilityCriterion", "Sponsor", "Phase", "StudyDesign", "Variable", "Constraint", "RegistrationEvent",
     }
     rels = {r.type: (r.from_.types, r.to.types) for r in schema.relations}
     assert rels["USES_INTERVENTION"] == (["Trial"], ["Intervention"])
