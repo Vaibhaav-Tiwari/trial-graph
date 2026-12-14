@@ -7,7 +7,7 @@ and LightRAG rows are not replayed.
 
 | Item | Value |
 |---|---|
-| Code | main `a27a841` (PR #45) plus the fastembed pin and `requirements.lock`, code commit `0feac02` (the PR head now adds only this report). Its parent is main `a27a841` (the PR #45 merge: `selfgraph[llm,kuzu]==0.3.0` and the ingest chunk-write guard); `0feac02` adds the fastembed pin and `requirements.lock`, which therefore also pins `selfgraph==0.3.0` and `kuzu==0.11.3` |
+| Code | main `a27a841` (PR #45) plus the fastembed pin and `requirements.lock`, code commit `0feac02` (the PR head now adds only this report). `a27a841` is the PR #45 merge (`selfgraph[llm,kuzu]==0.3.0` and the ingest chunk-write guard), so the lock also pins `selfgraph==0.3.0` and `kuzu==0.11.3` |
 | Checkout | fresh `git clone -b orchestrator/trial-graph-5/lock-env`, clean tree, venv from `make setup` |
 | Published results | `reports/eval_results.json`; the four replayed systems come from the 2026-12-13 run committed in `e36bfad` |
 | Run | 2026-12-14: smoke 22:01 to 22:06 IST, full 22:06 to 22:29 IST |
