@@ -42,11 +42,11 @@ def criteria_records(nct: str, study: dict) -> list[dict]:
     return out
 
 
-async def run(namespace: str) -> int:
+async def run(namespace: str, only: list[str] | None = None) -> int:
     if namespace == BENCHMARK_NAMESPACE:
         raise SystemExit(f"refusing to write {BENCHMARK_NAMESPACE}: it holds the published benchmark")
     settings = dataclasses.replace(Settings.from_env(), namespace=namespace)
-    ids = split_nct_ids("tier_a", settings)
+    ids = [n for n in split_nct_ids("tier_a", settings) if not only or n in only]
     studies = fetch_studies(ids, settings)
     with_history = set(history_trials(settings))
     start = time.perf_counter()
@@ -83,7 +83,9 @@ async def run(namespace: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--namespace", default="trialgraph_eval_v2")
-    return asyncio.run(run(p.parse_args(argv).namespace))
+    p.add_argument("--nct", action="append", help="only these trials (repeatable); each trial's write is idempotent")
+    args = p.parse_args(argv)
+    return asyncio.run(run(args.namespace, args.nct))
 
 
 if __name__ == "__main__":
