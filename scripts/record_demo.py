@@ -57,6 +57,10 @@ def digest(*parts: Any) -> str:
     return hashlib.sha1(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:16]
 
 
+class LeakError(RuntimeError):
+    pass
+
+
 class Recorder:
     def __init__(self, url: str, out: Path) -> None:
         self.http = httpx.Client(base_url=url.rstrip("/"), timeout=300)
@@ -68,7 +72,9 @@ class Recorder:
     def save(self, rel: str, data: Any) -> None:
         text = json.dumps(scrub(data), ensure_ascii=False, separators=(",", ":"))
         if m := LEAK.search(text):
-            raise RuntimeError(f"{rel}: response contains an internal name ({m.group(0)!r}); not saved")
+            Path("/tmp/record_demo_rejected").mkdir(exist_ok=True)
+            Path("/tmp/record_demo_rejected", rel.replace("/", "_")).write_text(text)
+            raise LeakError(f"{rel}: response contains an internal name ({m.group(0)!r}); not saved")
         path = self.out / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -122,7 +128,10 @@ class Recorder:
         if r.status_code != 200:
             self.failures.append(f"/query {r.status_code} {question[:80]!r}: {r.text[:200]}")
             return
-        self.put("query", key, r.json())
+        try:
+            self.put("query", key, r.json())
+        except LeakError as exc:
+            self.failures.append(str(exc))
 
     def compare(self, question: str) -> None:
         key = norm(question)
@@ -148,7 +157,10 @@ class Recorder:
             g = self.call("POST", "/benchmark/grade", {"question": question, "replies": {
                 "graph": (c.get("graph") or {}).get("answer") or "", "hybrid": (c.get("hybrid") or {}).get("answer") or ""}})
             grade = g.json() if g.status_code == 200 else None
-        self.put("compare", key, {"compare": c, "grade": grade})
+        try:
+            self.put("compare", key, {"compare": c, "grade": grade})
+        except LeakError as exc:
+            self.failures.append(str(exc))
 
     def draft_check(self, preset: dict[str, Any]) -> None:
         body = {"indication": preset["indication"], "text": preset["text"], "before": None}

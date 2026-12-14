@@ -9,7 +9,7 @@ with the repository link and the `make` commands to run TrialGraph locally.
 make ui                                                     # or any running server
 .venv/bin/python scripts/record_demo.py --url http://127.0.0.1:8000 --commit "$(git rev-parse HEAD)" [--with-check]
 .venv/bin/python scripts/build_recorded.py                  # -> dist/
-cd dist && vercel deploy --target=preview                   # protected preview
+cd dist && vercel deploy --project trialgraph-demo --target=preview   # protected preview; always name the project
 ```
 
 What is recorded (`scripts/record_demo.py`): `/query` for all 347 tier_a questions and the Ask examples; `/compare`
