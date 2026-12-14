@@ -1,0 +1,162 @@
+"""W3.1 aggregation templates: read-only checks, a scratch-namespace fixture in the agreed shape, and a read-only
+cross-check of the benchmark counts against an independent SQLite count from the same snapshots."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from datetime import date
+
+import pytest
+from conftest import drop_entities, hydradb_up, scratch_namespace
+
+from trialgraph import aggregate as agg
+from trialgraph.config import Settings, make_store
+from trialgraph.contracts import AggRow
+
+live = pytest.mark.skipif(not hydradb_up(), reason="HydraDB not reachable on 127.0.0.1:7687")
+
+
+def test_templates_are_read_only_and_namespaced():
+    for qid, q in agg.TEMPLATES.items():
+        assert not re.search(r"\b(CREATE|MERGE|SET|DELETE|REMOVE|DETACH)\b|CALL\s+dbms", q, re.IGNORECASE), qid
+        assert "$ns" in q, qid
+        rels = re.findall(r"\[(\w+):RELATES\]", q)
+        for alias in rels:  # every relation is filtered to its current revision
+            assert f"{alias}.is_current = true" in q, (qid, alias)
+
+
+def test_distribution_groups_by_kind_and_operator_family():
+    rows = [AggRow(key=k, value=1, members=["NCT1"]) for k in (
+        "egfr|inclusion|>=|30|mL/min/1.73m2", "egfr|inclusion|>|15|mL/min/1.73m2",
+        "egfr|inclusion|<|90|mL/min/1.73m2", "egfr|exclusion|<|30|mL/min/1.73m2",
+        "egfr|inclusion|>=|45|mL/s", "egfr|inclusion|>=|60|mL/min/1.73m2")]
+    lower = agg.select_distribution(rows, "inclusion", "lower", "mL/min/1.73m2")
+    assert [r.key.split("|")[3] for r in lower] == ["15", "30", "60"]  # sorted by value, other unit excluded
+    upper_excl = agg.select_distribution(rows, "exclusion", "upper", "mL/min/1.73m2")
+    assert [r.key for r in upper_excl] == ["egfr|exclusion|<|30|mL/min/1.73m2"]  # never mixed with inclusion
+
+
+# A tiny indication in the agreed W1.5 shape (3 trials):
+#   A (2012): eGFR >= 30 and eGFR < 90 (inclusion), one unparsed clause
+#   B (2015): eGFR >= 30 (inclusion), stated by two clauses -> still one HAS_CONSTRAINT edge
+#   C (2020): eGFR < 15 (exclusion)
+def _fixture():
+    ents, rels = [], []
+
+    def ent(eid, etype, name):
+        ents.append({"id": eid, "type": etype, "name": name})
+
+    def rel(src, rtype, dst, quote):
+        rels.append({"from_entity": src, "type": rtype, "to_entity": dst, "evidence": [{"quote": quote}]})
+
+    ent("variable:egfr", "Variable", "egfr")
+    ent("parsestatus:unparsed", "ParseStatus", "unparsed")
+    ent("parsestatus:parsed", "ParseStatus", "parsed")
+    cons = {"ge30": "egfr|inclusion|>=|30|mL/min/1.73m2", "lt90": "egfr|inclusion|<|90|mL/min/1.73m2",
+            "lt15x": "egfr|exclusion|<|15|mL/min/1.73m2"}
+    for name in cons.values():
+        ent(f"constraint:{name}", "Constraint", name)
+        rel(f"constraint:{name}", "OF_VARIABLE", "variable:egfr", name)
+    trials = {"A": ("2012-03-01", ["ge30", "lt90"], 1), "B": ("2015-06-01", ["ge30", "ge30"], 0),
+              "C": ("2020-01-15", ["lt15x"], 0)}
+    for t, (posted, cs, unparsed) in trials.items():
+        tid = f"trial:nct0000000{ord(t) - 64}"
+        ent(tid, "Trial", tid.split(":")[1].upper())
+        ent(f"firstposted:{posted}", "FirstPosted", posted)
+        rel(tid, "FIRST_POSTED", f"firstposted:{posted}", f"First posted: {posted}")
+        for i, c in enumerate(cs):
+            name = cons[c]
+            crit = f"eligibilitycriterion:{t.lower()}-{i}"
+            ent(crit, "EligibilityCriterion", f"{t} clause {i}")
+            rel(tid, "REQUIRES_CRITERION", crit, f"{t} clause {i}")
+            rel(crit, "HAS_PARSE_STATUS", "parsestatus:parsed", f"{t} clause {i}")
+            rel(crit, "CONSTRAINS", f"constraint:{name}", f"{t} clause {i}")
+            rel(tid, "HAS_CONSTRAINT", f"constraint:{name}", f"{t} clause {i}")
+            kind = name.split("|")[1]
+            rel(tid, agg.KIND_REL[kind], "variable:egfr", f"{t} clause {i}")
+        for j in range(unparsed):
+            crit = f"eligibilitycriterion:{t.lower()}-u{j}"
+            ent(crit, "EligibilityCriterion", f"{t} unparsed {j}")
+            rel(tid, "REQUIRES_CRITERION", crit, f"{t} unparsed {j}")
+            rel(crit, "HAS_PARSE_STATUS", "parsestatus:unparsed", f"{t} unparsed {j}")
+    return ents, rels
+
+
+@pytest.fixture(scope="module")
+def scratch():
+    from selfgraph import SelfGraph
+
+    async def setup():
+        ns = scratch_namespace("w3agg")
+        graph = SelfGraph(make_store(Settings.from_env()), namespace=ns)
+        await graph.__aenter__()
+        ents, rels = _fixture()
+        for i in range(0, len(rels), 25):  # ingest.WRITE_BATCH
+            await graph.insert.text("fixture", source_id="fixture", facts={
+                "entities": ents if i == 0 else [], "relations": rels[i:i + 25]})
+        return graph
+
+    loop = asyncio.new_event_loop()
+    graph = loop.run_until_complete(setup())
+    yield loop, graph
+    loop.run_until_complete(drop_entities(graph))
+    loop.run_until_complete(graph.__aexit__(None, None, None))
+    loop.close()
+
+
+@pytest.mark.integration
+@live
+def test_every_row_lists_members(scratch):
+    loop, graph = scratch
+    share = loop.run_until_complete(agg.variable_share(graph, "egfr", "inclusion", before=None))
+    assert share.rows[0].value == 2 and share.rows[0].members == ["NCT00000001", "NCT00000002"]
+    assert share.rows[0].evidence and share.total_trials == 3
+    dist = loop.run_until_complete(
+        agg.threshold_distribution(graph, "egfr", "inclusion", "lower", "mL/min/1.73m2", before=None))
+    assert [(r.key.split("|")[3], r.value, r.members) for r in dist.rows] == [
+        ("30", 2, ["NCT00000001", "NCT00000002"])]  # B states it twice but counts once
+    assert loop.run_until_complete(agg.unparsed_clauses(graph, before=None)) == 1
+
+
+@pytest.mark.integration
+@live
+def test_before_excludes_trials_first_posted_on_or_after(scratch):
+    loop, graph = scratch
+    assert loop.run_until_complete(agg.trials_in_scope(graph, before=date(2015, 6, 1))) == ["NCT00000001"]
+    share = loop.run_until_complete(agg.variable_share(graph, "egfr", "inclusion", before=date(2015, 6, 2)))
+    assert share.rows[0].members == ["NCT00000001", "NCT00000002"] and share.total_trials == 2
+    excl = loop.run_until_complete(agg.variable_share(graph, "egfr", "exclusion", before=date(2020, 1, 15)))
+    assert excl.rows[0].value == 0 and excl.rows[0].members == []
+
+
+@pytest.mark.integration
+@live
+def test_benchmark_counts_match_an_independent_count_from_the_snapshots():
+    """Read-only on trialgraph_eval; the expected counts come straight from the frozen CT.gov snapshot files."""
+    import json
+
+    from trialgraph.ingest import open_graph
+    from trialgraph.schema import INTERVENTION_TYPES
+
+    settings = Settings.from_env()
+    by_type: dict[str, set[str]] = {}
+    for path in sorted((settings.data_dir / "ctgov" / "snapshots").glob("NCT*.json")):
+        study = json.loads(path.read_text())
+        for iv in study["protocolSection"].get("armsInterventionsModule", {}).get("interventions", []):
+            by_type.setdefault(INTERVENTION_TYPES[iv["type"]], set()).add(path.stem)
+
+    async def go():
+        async with open_graph(settings) as graph:
+            return await agg.rank_values(graph, "intervention_type", {})
+
+    ranked = asyncio.run(go())
+    assert {r.key: r.value for r in ranked.rows} == {t: len(n) for t, n in by_type.items()}
+    assert {r.key: set(r.members) for r in ranked.rows} == by_type
+    assert ranked.params["counted_by"].startswith("python")
+    assert all(len(r.members) == r.value for r in ranked.rows)
+
+
+def test_parse_constraint_round_trip():
+    assert agg.parse_constraint("egfr|exclusion|<|30|mL/min/1.73m2") == {
+        "variable": "egfr", "kind": "exclusion", "operator": "<", "value": "30", "unit": "mL/min/1.73m2"}

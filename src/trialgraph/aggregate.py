@@ -1,0 +1,224 @@
+"""Read-only aggregation over an indication namespace (Shape A plan, W3.1).
+
+HydraDB 0.5.0 Cypher can't read SelfGraph entity or relation properties (they are stored as JSON) and has no
+count(DISTINCT). So normalized criteria are encoded structurally (see W1.5 and contracts.py), and the shape has
+exactly one current path per (trial, key):
+
+    Trial -[FIRST_POSTED]-> FirstPosted{name: 'YYYY-MM-DD'}
+    Trial -[INCLUDES_VARIABLE | EXCLUDES_VARIABLE]-> Variable{sid: 'variable:<key>'}
+    Trial -[HAS_CONSTRAINT]-> Constraint{name: '<variable>|<kind>|<op>|<value>|<unit>'}
+    Constraint -[OF_VARIABLE]-> Variable
+    EligibilityCriterion -[HAS_PARSE_STATUS]-> ParseStatus{sid: 'parsestatus:unparsed' | 'parsestatus:parsed'}
+
+Every count is `count(*)` in Cypher. Every member list comes from `RETURN DISTINCT`. Python only selects groups
+by the fixed Constraint name format and formats results; it never counts. Each template filters `ns`, `etype` and
+`is_current = true` on every relation, and the `before` date on FirstPosted (strictly before).
+
+Benchmark functions (`count_trials`, `rank_values`, `share_of`) read `trialgraph_eval`, which is read-only and
+predates the structural encoding: a trial can reach one intervention type through two interventions. There the
+value is the number of distinct members Cypher returned, counted in Python, and the result says so in
+`params["counted_by"]`.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from typing import Any, Literal
+
+from trialgraph.contracts import AggResult, AggRow, Kind
+
+OperatorFamily = Literal["lower", "upper", "equal"]
+NO_BEFORE = "9999-12-31"  # FirstPosted names are ISO dates, so every trial is before this
+
+_REL = "WHERE {a}.ns = $ns AND {a}.etype = '{etype}' AND {a}.is_current = true"
+_SCOPE = ("MATCH (fp:FirstPosted)<-[f:RELATES]-(t:Trial){tail} "
+          "WHERE f.ns = $ns AND f.etype = 'FIRST_POSTED' AND f.is_current = true AND fp.name < $before{extra}")
+
+TEMPLATES: dict[str, str] = {
+    "in_scope.count": _SCOPE.format(tail="", extra="") + " RETURN count(*) AS n",
+    "in_scope.members": _SCOPE.format(tail="", extra="") + " RETURN DISTINCT t.sid AS t",
+    "share.count": _SCOPE.format(
+        tail="-[r:RELATES]->(v:Variable {sid: $variable_id})",
+        extra=" AND r.etype = $kind_rel AND r.is_current = true") + " RETURN count(*) AS n",
+    "share.members": _SCOPE.format(
+        tail="-[r:RELATES]->(v:Variable {sid: $variable_id})",
+        extra=" AND r.etype = $kind_rel AND r.is_current = true") + " RETURN DISTINCT t.sid AS t, r.sid AS rid",
+    "distribution.count": _SCOPE.format(
+        tail="-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_id})",
+        extra=" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
+              "AND o.is_current = true") + " RETURN c.name AS k, count(*) AS n",
+    "distribution.members": _SCOPE.format(
+        tail="-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_id})",
+        extra=" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
+              "AND o.is_current = true") + " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid",
+    "unparsed.count": _SCOPE.format(
+        tail="-[r:RELATES]->(e:EligibilityCriterion)-[p:RELATES]->(s:ParseStatus {sid: 'parsestatus:unparsed'})",
+        extra=" AND r.etype = 'REQUIRES_CRITERION' AND r.is_current = true AND p.etype = 'HAS_PARSE_STATUS' "
+              "AND p.is_current = true") + " RETURN count(*) AS n",
+    # Benchmark (trialgraph_eval): no FirstPosted nodes there, so no before filter.
+    "bench.trials.members": "MATCH (t:Trial) WHERE t.ns = $ns RETURN DISTINCT t.sid AS t",
+    "bench.intervention_type.members": (
+        "MATCH (t:Trial)-[r:RELATES]->(i:Intervention)-[s:RELATES]->(k:InterventionType) "
+        "WHERE r.ns = $ns AND r.etype = 'USES_INTERVENTION' AND r.is_current = true "
+        "AND s.etype = 'HAS_INTERVENTION_TYPE' AND s.is_current = true "
+        "RETURN DISTINCT k.name AS k, t.sid AS t, s.sid AS rid"),
+}
+
+_WRITE = re.compile(r"\b(CREATE|MERGE|SET|DELETE|REMOVE|DETACH|DROP|LOAD|FOREACH)\b|CALL\s+dbms", re.IGNORECASE)
+KIND_REL = {"inclusion": "INCLUDES_VARIABLE", "exclusion": "EXCLUDES_VARIABLE"}
+FAMILY = {">": "lower", ">=": "lower", "<": "upper", "<=": "upper", "==": "equal", "!=": "equal",
+          "present": "equal", "absent": "equal"}
+
+
+def _nct(sid: str) -> str:
+    return sid.split(":", 1)[1].upper() if ":" in sid else sid
+
+
+def _before(before: date | None) -> str:
+    return before.isoformat() if before else NO_BEFORE
+
+
+async def _run(graph, query_id: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    query = TEMPLATES[query_id]
+    if _WRITE.search(query):  # templates are fixed, but never run anything that writes
+        raise ValueError(f"{query_id} is not read-only")
+    res = await graph.run_cypher(query, {"ns": graph.namespace, **params})
+    return res.rows
+
+
+async def trials_in_scope(graph, *, before: date | None) -> list[str]:
+    rows = await _run(graph, "in_scope.members", {"before": _before(before)})
+    return sorted({_nct(r["t"]) for r in rows})
+
+
+async def _total(graph, before: date | None) -> int:
+    return int((await _run(graph, "in_scope.count", {"before": _before(before)}))[0]["n"])
+
+
+async def variable_share(graph, variable: str, kind: Kind, *, before: date | None) -> AggResult:
+    """Trials (first posted before `before`) with an `kind` criterion on `variable`: one row, key 'uses'."""
+    params = {"before": _before(before), "variable_id": f"variable:{variable}", "kind_rel": KIND_REL[kind]}
+    n = int((await _run(graph, "share.count", params))[0]["n"])
+    rows = await _run(graph, "share.members", params)
+    members = sorted({_nct(r["t"]) for r in rows})
+    if len(members) != n:  # the shape guarantees one path per trial; a mismatch means the encoding broke
+        raise RuntimeError(f"share.count {n} != {len(members)} distinct members for {variable}/{kind}")
+    return AggResult(query_id="share", params={"variable": variable, "kind": kind}, before=before,
+                     total_trials=await _total(graph, before),
+                     rows=[AggRow(key="uses", value=n, members=members, evidence=sorted({r["rid"] for r in rows}))])
+
+
+def parse_constraint(name: str) -> dict[str, str]:
+    """'<variable>|<kind>|<op>|<value>|<unit>' -> its parts (the fixed format from contracts.constraint_name)."""
+    variable, kind, op, value, unit = name.split("|")
+    return {"variable": variable, "kind": kind, "operator": op, "value": value, "unit": unit}
+
+
+def select_distribution(rows: list[AggRow], kind: Kind, family: OperatorFamily, unit: str) -> list[AggRow]:
+    """Keep the groups for one kind, operator family and unit; sorted by threshold value. No counting."""
+    out = []
+    for row in rows:
+        p = parse_constraint(row.key)
+        if p["kind"] == kind and FAMILY.get(p["operator"]) == family and p["unit"] == unit:
+            out.append(row)
+
+    def sort_key(row: AggRow):
+        v = parse_constraint(row.key)["value"]
+        try:
+            return (0, float(v), row.key)
+        except ValueError:
+            return (1, 0.0, row.key)
+
+    return sorted(out, key=sort_key)
+
+
+async def threshold_distribution(graph, variable: str, kind: Kind, operator_family: OperatorFamily, unit: str, *,
+                                 before: date | None) -> AggResult:
+    """One row per threshold (Constraint) on `variable` for this kind, operator family and canonical unit."""
+    params = {"before": _before(before), "variable_id": f"variable:{variable}"}
+    counts = {r["k"]: int(r["n"]) for r in await _run(graph, "distribution.count", params)}
+    members: dict[str, set[str]] = {}
+    evidence: dict[str, set[str]] = {}
+    for r in await _run(graph, "distribution.members", params):
+        members.setdefault(r["k"], set()).add(_nct(r["t"]))
+        evidence.setdefault(r["k"], set()).add(r["rid"])
+    rows = []
+    for key, n in counts.items():
+        if len(members.get(key, ())) != n:
+            raise RuntimeError(f"distribution.count {n} != {len(members.get(key, ()))} members for {key}")
+        rows.append(AggRow(key=key, value=n, members=sorted(members[key]), evidence=sorted(evidence[key])))
+    return AggResult(query_id="distribution",
+                     params={"variable": variable, "kind": kind, "operator_family": operator_family, "unit": unit},
+                     before=before, total_trials=await _total(graph, before),
+                     rows=select_distribution(rows, kind, operator_family, unit))
+
+
+async def unparsed_clauses(graph, *, before: date | None) -> int:
+    return int((await _run(graph, "unparsed.count", {"before": _before(before)}))[0]["n"])
+
+
+async def amended_variable(graph, variable: str, *, before: date | None) -> AggResult:
+    raise NotImplementedError("amended_variable is filled in by Shape A W5.2")
+
+
+# Benchmark (trialgraph_eval)
+
+_BENCH_ATTRS = {"intervention_type": "bench.intervention_type.members"}
+
+
+async def _bench_groups(graph, attribute: str) -> dict[str, tuple[set[str], set[str]]]:
+    if attribute not in _BENCH_ATTRS:
+        raise KeyError(f"no benchmark template for {attribute!r}; available: {sorted(_BENCH_ATTRS)}")
+    groups: dict[str, tuple[set[str], set[str]]] = {}
+    for r in await _run(graph, _BENCH_ATTRS[attribute], {}):
+        m, e = groups.setdefault(r["k"], (set(), set()))
+        m.add(_nct(r["t"]))
+        e.add(r["rid"])
+    return groups
+
+
+def _bench_params(**kw) -> dict[str, Any]:
+    return {**kw, "counted_by": "python: distinct members of Cypher RETURN DISTINCT rows (no count(DISTINCT) in "
+                                "HydraDB 0.5.0; trialgraph_eval predates the one-path encoding)"}
+
+
+async def count_trials(graph, filters: dict[str, str], *, before: date | None = None) -> AggResult:
+    """Trials matching every filter (attribute -> value), e.g. {"intervention_type": "Drug"}."""
+    members = set(await _bench_members(graph))
+    evidence: set[str] = set()
+    for attribute, value in filters.items():
+        m, e = (await _bench_groups(graph, attribute)).get(value, (set(), set()))
+        members &= m
+        evidence |= e
+    return AggResult(query_id="bench.count", params=_bench_params(filters=filters), before=before,
+                     total_trials=len(await _bench_members(graph)),
+                     rows=[AggRow(key="count", value=len(members), members=sorted(members), evidence=sorted(evidence))])
+
+
+async def rank_values(graph, attribute: str, filters: dict[str, str], *, before: date | None = None) -> AggResult:
+    """Values of `attribute` ranked by the number of (filtered) trials using them, most first."""
+    scope = (await count_trials(graph, filters)).rows[0].members if filters else await _bench_members(graph)
+    rows = []
+    for value, (m, e) in (await _bench_groups(graph, attribute)).items():
+        inside = sorted(set(m) & set(scope))
+        if inside:
+            rows.append(AggRow(key=value, value=len(inside), members=inside, evidence=sorted(e)))
+    rows.sort(key=lambda r: (-int(r.value), r.key))
+    return AggResult(query_id="bench.rank", params=_bench_params(attribute=attribute, filters=filters),
+                     before=before, total_trials=len(scope), rows=rows)
+
+
+async def share_of(graph, attribute: str, value: str, filters: dict[str, str], *,
+                   before: date | None = None) -> AggResult:
+    """Share of the (filtered) trials whose `attribute` includes `value`; value is the matching count."""
+    scope = (await count_trials(graph, filters)).rows[0].members if filters else await _bench_members(graph)
+    m, e = (await _bench_groups(graph, attribute)).get(value, (set(), set()))
+    inside = sorted(set(m) & set(scope))
+    return AggResult(query_id="bench.share", params=_bench_params(attribute=attribute, value=value, filters=filters),
+                     before=before, total_trials=len(scope),
+                     rows=[AggRow(key=value, value=len(inside), members=inside, evidence=sorted(e))])
+
+
+async def _bench_members(graph) -> list[str]:
+    return sorted({_nct(r["t"]) for r in await _run(graph, "bench.trials.members", {})})
