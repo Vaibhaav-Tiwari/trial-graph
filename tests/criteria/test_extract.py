@@ -386,3 +386,78 @@ def test_entry_without_fingerprint_is_a_miss(tmp_path):
     llm = FakeLLM({DIABETES: [_crit("type_1_diabetes", "present")]})
     [[p]] = asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
     assert p.variable == "type_1_diabetes" and len(llm.calls) == 1
+
+
+# --- targeted eGFR component extraction ----------------------------------------------------------------------
+
+from trialgraph.criteria.extract import EgfrBatchOut, extract_egfr_components
+
+
+class FakeEgfrLLM:
+    model = "anthropic/claude-sonnet-4-6"
+
+    def __init__(self, answers):
+        self.answers, self.calls = answers, []
+
+    async def generate_with_cost(self, *, system, user, output):
+        self.calls.append(user)
+        out = []
+        for line in user.splitlines():
+            if line.startswith("["):
+                i = int(line[1:line.index("]")]); text = line.split("| ", 1)[1]
+                if text in self.answers:
+                    span, crit = self.answers[text]
+                    out.append({"i": i, "s": span, "c": crit})
+        return output.model_validate({"r": out}), 0.0
+
+
+def _b(o, x, u="mL/min/1.73m2", p=0.95):
+    return {"o": o, "x": x, "u": u, "p": p}
+
+
+STAGE34 = "Meet the diagnostic criteria for CKD stage 3-4 (15 ≤eGFR<60 ml/(min*1.73m2)) in the 2012 KDIGO guideline."
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "answer", "expected"),
+    [
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 60, "ml/(min*1.73m2)")]),
+         [(">=", 15.0), ("<", 60.0)]),
+        # span not verbatim
+        (STAGE34, "inclusion", ("15 <= eGFR < 60", [_b(">=", 15), _b("<", 60)]), None),
+        # a number in the span unused (the bound 60 dropped)
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)")]), None),
+        # value not in the span (computed)
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 59, "ml/(min*1.73m2)")]), None),
+        # unit not written in the span
+        (STAGE34, "inclusion", ("15 ≤eGFR<60", [_b(">=", 15), _b("<", 60)]), None),
+        # inclusion joined by "or" outside the span
+        ("eGFR of 15 to 60 mL/min/1.73m2 or UACR ≥30 mg/g", "inclusion",
+         ("eGFR of 15 to 60 mL/min/1.73m2", [_b(">=", 15), _b("<=", 60)]), None),
+        # range in an exclusion clause
+        ("Stage 4 CKD (eGFR of 15 to 29 mL/min/1.73m2)", "exclusion",
+         ("eGFR of 15 to 29 mL/min/1.73m2", [_b(">=", 15), _b("<=", 29)]), None),
+        # low confidence
+        (STAGE34, "inclusion", ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)", 0.7), _b("<", 60, "ml/(min*1.73m2)")]), None),
+    ],
+)
+def test_egfr_component_extraction_guards(tmp_path, text, kind, answer, expected):
+    llm = FakeEgfrLLM({text: answer})
+    [out] = asyncio.run(extract_egfr_components([_item(text, kind)], llm=llm, cache=ExtractCache(tmp_path / "c.json"),
+                                                price=_price(0.0)))
+    got = None if out is None else [(p.operator, p.value) for p in out]
+    assert got == expected
+    if out is not None:
+        assert all(p.variable == "egfr" and p.unit == "ml/(min*1.73m2)" and p.parser == "selfgraph" for p in out)
+
+
+def test_egfr_component_extraction_is_cached_and_budgeted(tmp_path):
+    llm = FakeEgfrLLM({STAGE34: ("15 ≤eGFR<60 ml/(min*1.73m2)", [_b(">=", 15, "ml/(min*1.73m2)"), _b("<", 60, "ml/(min*1.73m2)")])})
+    path = tmp_path / "c.json"
+    asyncio.run(extract_egfr_components([_item(STAGE34, "inclusion")], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    asyncio.run(extract_egfr_components([_item(STAGE34, "inclusion")], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert len(llm.calls) == 1
+    with pytest.raises(RuntimeError, match=r"\$0\.01"):
+        asyncio.run(extract_egfr_components([_item("eGFR stage 3 other clause 30 mL/min/1.73m2", "inclusion")], llm=llm,
+                                            cache=ExtractCache(path), price=_price(0.02), budget_usd=0.01))
+    assert EgfrBatchOut.model_json_schema(by_alias=True)

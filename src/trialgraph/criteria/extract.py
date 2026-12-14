@@ -31,7 +31,7 @@ import re
 import tempfile
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError as PydanticValidationError
@@ -476,3 +476,163 @@ async def extract_clauses(
         raise BudgetExceeded(state["stopped"])
 
     return [_props(cache.get(clause_key(text, kind), fp), kind, ev) for text, kind, ev in items]
+
+
+# --- targeted eGFR component extraction ----------------------------------------------------------------------
+#
+# For CKD clauses whose eGFR part the rules can't read ("15 ≤eGFR<60 ml/(min*1.73m2)", odd unit spellings), the
+# model returns the exact span of the eGFR requirement and its bounds. It is kept only when it holds on its own,
+# by the same clause-level checks as rules.parse_egfr_component, and when deterministic guards pass:
+# - the span is a verbatim substring of the clause, and contains every value;
+# - every number in the span outside the unit is used by a bound;
+# - the unit is written in the span and converts to mL/min/1.73m2;
+# - confidence >= CONFIDENCE_MIN; no range inside an exclusion clause.
+
+EGFR_PROFILE = "egfr-component"
+
+EGFR_PROMPT = """Each numbered clause is an eligibility clause that mentions eGFR (estimated glomerular filtration rate).
+
+Return only the clauses whose eGFR requirement holds on its own, as a necessary condition of an inclusion
+clause or a sufficient condition of an exclusion clause. For each, give:
+- s: the exact text span, copied character for character from the clause, that states the eGFR threshold or
+  range including its unit;
+- c: the bounds, each with o (one of < <= > >=), x (the number exactly as written in the span), u (the unit
+  exactly as written in the span) and p (your confidence 0-1).
+
+Leave a clause out when the eGFR requirement is one of several alternatives ("eGFR < 60 or UACR >= 30"),
+depends on a condition, cohort, age or time trend, is a decline or change, or has no unit written. Never
+convert units or compute values. Do not guess."""
+
+
+class EgfrBound(BaseModel):
+    model_config = _WIRE
+
+    operator: Literal["<", "<=", ">", ">="] = Field(alias="o")
+    value: float = Field(alias="x")
+    unit: str = Field(alias="u")
+    confidence: float = Field(ge=0.0, le=1.0, alias="p")
+
+
+class EgfrClause(BaseModel):
+    model_config = _WIRE
+
+    index: int = Field(alias="i")
+    span: str = Field(alias="s")
+    bounds: list[EgfrBound] = Field(default_factory=list, alias="c")
+
+
+class EgfrBatchOut(BaseModel):
+    model_config = _WIRE
+
+    clauses: list[EgfrClause] = Field(alias="r", description="only clauses whose eGFR requirement holds alone")
+
+
+def _check_egfr(clause: EgfrClause | None, text: str, kind: Kind) -> list[dict[str, Any]] | None:
+    from trialgraph.criteria import rules
+    from trialgraph.criteria.units import normalize_unit, to_canonical
+
+    if clause is None or not clause.bounds:
+        return None
+    norm = " ".join(text.split())
+    span = " ".join(clause.span.split())
+    if not span or span not in norm or (kind == "exclusion" and len(clause.bounds) > 1):
+        return None
+    outside = rules._clean(norm.replace(span, " ", 1))
+    whole = rules._clean(norm)
+    if rules._COMPONENT_REFUSE.search(whole) or rules._TRAILING_CONNECTOR.search(whole):
+        return None
+    if any(v == "egfr" for _s, _e, v in rules._mentions(outside)) or re.search(r"1[.,]73", outside):
+        return None
+    blocked = {"or", "and/or"} if kind == "inclusion" else {"and", "with", "plus", "and/or"}
+    if rules._outside_words(outside) & blocked:
+        return None
+    squash = re.sub(r"\s+", "", span)
+    without_units = span
+    out = []
+    for b in clause.bounds:
+        if b.confidence < CONFIDENCE_MIN or re.sub(r"\s+", "", b.unit) not in squash:
+            return None
+        unit = normalize_unit(b.unit)
+        if unit is None or to_canonical("egfr", b.value, unit) is None:
+            return None
+        without_units = without_units.replace(b.unit, " ")
+        out.append({"variable": "egfr", "operator": b.operator, "value": b.value, "unit": b.unit,
+                    "category": "lab", "confidence": b.confidence})
+    values = {o["value"] for o in out}
+    if values - _numbers_in(span) or _numbers_in(without_units) - values:
+        return None
+    return out
+
+
+def _egfr_fingerprint(model: str) -> str:
+    import inspect
+
+    parts = [str(EXTRACTOR_VERSION), EGFR_PROFILE, EGFR_PROMPT,
+             json.dumps(EgfrBatchOut.model_json_schema(by_alias=True), sort_keys=True),
+             inspect.getsource(_check_egfr), _GUARD_SOURCES(), model]
+    return hashlib.sha256("\n\x1f".join(parts).encode()).hexdigest()[:16]
+
+
+async def extract_egfr_components(
+    items: list[Item],
+    *,
+    llm: Any,
+    cache: ExtractCache,
+    budget_usd: float = 2.0,
+    price: Price | None = None,
+    batch_size: int = BATCH_SIZE,
+    stats: dict[str, Any] | None = None,
+) -> list[list[CriterionProps] | None]:
+    """The eGFR bounds of each clause that hold on their own, or None. Cached under its own profile key and
+    fingerprint; raises ``BudgetExceeded`` before passing ``budget_usd``."""
+    price = price or worst_case_price()
+    fp = _egfr_fingerprint(_model_of(llm))
+
+    def key(text: str, kind: Kind) -> str:
+        return clause_key(f"{EGFR_PROFILE}\n{text}", kind)
+
+    misses: list[tuple[str, Kind]] = []
+    seen: set[str] = set()
+    for text, kind, _ev in items:
+        k = key(text, kind)
+        if cache.get(k, fp) is None and k not in seen:
+            seen.add(k)
+            misses.append((text, kind))
+    spent = 0.0
+    calls = 0
+    stopped = None
+    try:
+        for i in range(0, len(misses), batch_size):
+            batch = misses[i:i + batch_size]
+            user = build_user_prompt(batch)
+            reserve = price(EGFR_PROMPT, user)
+            if spent + reserve > budget_usd:
+                stopped = (f"extraction budget ${budget_usd:g} would be passed: spent ${spent:.4f}, next call may "
+                           f"cost up to ${reserve:.4f}.")
+                break
+            spent += reserve
+            calls += 1
+            cost = None
+            try:
+                raw, cost = await llm.generate_with_cost(system=EGFR_PROMPT, user=user, output=EgfrBatchOut)
+                reply = EgfrBatchOut.model_validate(raw, from_attributes=True)
+            except Exception as exc:  # noqa: BLE001 - one batch can't stop the run
+                if classify_failure(exc) == "provider":
+                    continue  # not cached: retried by a later run
+                reply = EgfrBatchOut(clauses=[])
+            if cost is not None and not math.isnan(cost):
+                spent += cost - reserve
+            by_index = {c.index: c for c in reply.clauses}
+            for j, (text, kind) in enumerate(batch):
+                cache.put(key(text, kind), {"criteria": _check_egfr(by_index.get(j), text, kind), "fp": fp})
+    finally:
+        cache.save()
+        if stats is not None:
+            stats.update(calls=calls, spent_usd=spent)
+    if stopped:
+        raise BudgetExceeded(stopped)
+    out: list[list[CriterionProps] | None] = []
+    for text, kind, ev in items:
+        entry = cache.get(key(text, kind), fp)
+        out.append(_props(entry, kind, ev) if entry and entry.get("criteria") else None)
+    return out

@@ -13,11 +13,12 @@ clause unparsed: values are never compared in units the table doesn't define. Th
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 
 from trialgraph.contracts import CriterionProps, Evidence, Kind
 from trialgraph.criteria.concepts import canonical_variable, load_concepts
-from trialgraph.criteria.rules import IMPLICIT_UNITS, UNPARSED_CONFIDENCE, parse_rules
+from trialgraph.criteria.rules import IMPLICIT_UNITS, UNPARSED_CONFIDENCE, parse_egfr_component, parse_rules
 from trialgraph.criteria.units import CANONICAL, normalize_unit, to_canonical
 
 Item = tuple[str, Kind, Evidence]
@@ -59,19 +60,36 @@ def _finish(props: list[CriterionProps], kind: Kind, evidence: Evidence) -> list
     return out  # type: ignore[return-value]
 
 
+def _component(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProps] | None:
+    """Last resort: the eGFR part of a compound clause, when it holds on its own (``rules.parse_egfr_component``)."""
+    props = parse_egfr_component(text, kind, evidence)
+    if props is None:
+        return None
+    done = _finish(props, kind, evidence)
+    return done if done[0].parse_status == "parsed" else None
+
+
 def normalize_sync(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProps]:
-    """Rules only, for ``ingest.build_document``: a clause no rule handles is unparsed."""
+    """Rules only, for ``ingest.build_document``: full rules, then the eGFR component; otherwise unparsed."""
     props = parse_rules(text, kind, evidence)
-    return _unparsed(kind, evidence) if props is None else _finish(props, kind, evidence)
+    done = _unparsed(kind, evidence) if props is None else _finish(props, kind, evidence)
+    if done[0].parse_status == "unparsed":
+        return _component(text, kind, evidence) or done
+    return done
 
 
-async def normalize_clauses(items: list[Item], *, extract: Extractor | None = None) -> list[list[CriterionProps]]:
+EgfrExtractor = Callable[[list[Item]], Awaitable[list[list[CriterionProps] | None]]]
+_MENTIONS_EGFR = re.compile(r"egfr|glomerular filtration|\bgfr\b", re.IGNORECASE)
+
+
+async def normalize_clauses(items: list[Item], *, extract: Extractor | None = None,
+                            extract_egfr: EgfrExtractor | None = None) -> list[list[CriterionProps]]:
     """Criteria for each clause.
 
     ``extract`` (e.g. a partial of ``extract.extract_clauses``) sees every clause the rules didn't fully parse:
     clauses no rule applies to, and clauses a rule matched only partly ("CKD stage 3 or 4, with eGFR 15-59").
-    A rule's partial match is never kept over the extractor's validated output; when the extractor can't parse
-    the clause either, it stays unparsed. Without ``extract`` those clauses are unparsed.
+    A rule's partial match is never kept over the extractor's validated output. When neither represents the
+    clause, the eGFR component rule may still read its eGFR part; otherwise it stays unparsed.
     """
     results: list[list[CriterionProps]] = []
     misses: list[int] = []
@@ -87,4 +105,18 @@ async def normalize_clauses(items: list[Item], *, extract: Extractor | None = No
             finished = _finish(props, items[i][1], items[i][2])
             if finished[0].parse_status == "parsed":
                 results[i] = finished
+    # Last resort, after the extractor's full parse: the eGFR part of a compound clause.
+    for i in misses:
+        if results[i][0].parse_status == "unparsed":
+            results[i] = _component(*items[i]) or results[i]
+    # Optional: the targeted eGFR extraction (extract.extract_egfr_components) for eGFR clauses still unparsed.
+    if extract_egfr is not None:
+        left = [i for i in range(len(items))
+                if results[i][0].parse_status == "unparsed" and _MENTIONS_EGFR.search(items[i][0])]
+        if left:
+            for i, props in zip(left, await extract_egfr([items[i] for i in left]), strict=True):
+                if props:
+                    finished = _finish(props, items[i][1], items[i][2])
+                    if finished[0].parse_status == "parsed":
+                        results[i] = finished
     return results

@@ -79,9 +79,9 @@ def test_extractor_variable_names_are_canonicalized():
 
 
 def test_one_bad_criterion_unparses_the_clause():
-    text = "eGFR 20-60 mL/min/1.73m2 and UACR 30-5000 mg/furlong"
+    text = "Hemoglobin 9-11 g/dL and UACR 30-5000 mg/furlong"
     ex = RecordingExtractor({text: lambda t, k: [
-        _parsed(t, k, "egfr", ">=", 20.0, "mL/min/1.73m2", "lab"),
+        _parsed(t, k, "hemoglobin", ">=", 9.0, "g/dL", "lab"),
         _parsed(t, k, "uacr", ">=", 30.0, "mg/furlong", "lab")]})
     out = asyncio.run(normalize_clauses([_item(text)], extract=ex))
     assert len(out[0]) == 1 and out[0][0].parse_status == "unparsed"
@@ -123,7 +123,38 @@ def test_rule_partial_match_goes_to_the_extractor():
 
 
 def test_partial_match_stays_unparsed_when_the_extractor_also_fails():
-    text = "Diagnosed with chronic kidney disease (CKD) stage 3 or 4, with eGFR of 15-59 mL/min/1.73 m2"
+    text = "Diagnosed with type 2 diabetes at least 6 months ago, with HbA1c 7-10%"
     ex = RecordingExtractor({text: _unparsed_from_extractor})
     [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=ex))
     assert p.parse_status == "unparsed" and p.evidence.quote == text
+
+
+def test_egfr_component_is_the_last_resort():
+    text = "Chronic kidney disease stage 3-4 (eGFR 15-59 mL/min/1.73m2 body surface area)"
+    # The extractor represents the whole clause: its output wins.
+    full = RecordingExtractor({text: lambda t, k: [
+        _parsed(t, k, "ckd_stage", "==", "3-4"), _parsed(t, k, "egfr", ">=", 15.0, "mL/min/1.73m2", "lab"),
+        _parsed(t, k, "egfr", "<=", 59.0, "mL/min/1.73m2", "lab")]})
+    [out] = asyncio.run(normalize_clauses([_item(text)], extract=full))
+    assert [p.variable for p in out] == ["ckd_stage", "egfr", "egfr"]
+    # It can't: the eGFR part alone, from the rules.
+    none = RecordingExtractor({text: _unparsed_from_extractor})
+    [out] = asyncio.run(normalize_clauses([_item(text)], extract=none))
+    assert [(p.variable, p.operator, p.value, p.parser) for p in out] == [
+        ("egfr", ">=", 15.0, "rules"), ("egfr", "<=", 59.0, "rules")]
+    assert out[0].evidence.quote == text
+    assert [p.variable for p in normalize_sync(text, "inclusion", _ev(text))] == ["egfr", "egfr"]
+
+
+def test_targeted_egfr_extraction_sees_only_unparsed_egfr_clauses():
+    seen = []
+    text = "Meet the criteria for CKD stage 3-4 (15 ≤eGFR<60 ml/(min*1.73m2)) in the KDIGO guideline."
+
+    async def egfr(items):
+        seen.extend(t for t, _k, _e in items)
+        return [[_parsed(t, k, "egfr", ">=", 15.0, "ml/(min*1.73m2)", "lab")] for t, k, _e in items]
+
+    out = asyncio.run(normalize_clauses([_item(text), _item("eGFR ≥ 30 mL/min/1.73m2"), _item("Prior kidney transplant")],
+                                        extract_egfr=egfr))
+    assert seen == [text]
+    assert (out[0][0].variable, out[0][0].value, out[0][0].unit) == ("egfr", 15.0, "mL/min/1.73m2")
