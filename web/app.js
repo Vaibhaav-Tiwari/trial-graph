@@ -637,6 +637,13 @@ async function runCompare({ id = null, question = null } = {}) {
       }
     }
     if (stale()) { stops.forEach((s) => s()); return; }
+    // Both sides failed for the same server-wide reason (no model key, graph down): one shared message.
+    if (r.graph_error && r.hybrid_error && r.graph_error.detail === r.hybrid_error.detail) {
+      stops.forEach((s) => s());
+      $("#compare-columns").hidden = true;
+      compareStatus(errorHtml({ message: r.graph_error.detail }, "The comparison did not finish."), "failed");
+      return;
+    }
     let verdict = { graph: null, hybrid: null };
     if (r.gold != null) {
       try {

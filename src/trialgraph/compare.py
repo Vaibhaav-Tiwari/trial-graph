@@ -136,8 +136,9 @@ class RequestGuard:
 
     def check(self) -> None:
         if self.max_spend_usd > 0 and self.spent_usd >= self.max_spend_usd:
-            raise HTTPException(429, "This server has reached its spending limit for model calls "
-                                     f"(${self.max_spend_usd:.2f}), so new answers are paused.",
+            cap = f" (${self.max_spend_usd:.2f})" if self.max_spend_usd >= 0.01 else ""
+            raise HTTPException(429, f"This server has reached its spending limit for model calls{cap}, so new "
+                                     "answers are paused.",
                                 headers={"X-Error-Kind": "spend_cap"})
         if self.rate_per_min > 0:
             now = self._clock()
