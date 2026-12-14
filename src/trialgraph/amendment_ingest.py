@@ -98,16 +98,20 @@ def selfgraph_writer() -> str:
     return f"selfgraph {dist.version} ({dist.read_text('direct_url.json') or 'package index'})"
 
 
-def _require_chunk_safe(chunks: int) -> None:
-    """trialgraph.ingest.require_chunk_safe_selfgraph (PR #45) once it is on main; this ingest writes each trial in
-    one call, so it never splits a source."""
+async def _require_chunk_safe(chunks: int) -> None:
+    """trialgraph.ingest.require_chunk_safe_selfgraph (PR #45, async) once it is on main; this ingest writes each
+    trial in one call, so it never splits a source (the guard is a no-op for one chunk)."""
+    import inspect
+
     try:
         from trialgraph.ingest import require_chunk_safe_selfgraph
     except ImportError:
         if chunks > 1:
             raise RuntimeError("a chunked write needs trialgraph.ingest.require_chunk_safe_selfgraph (PR #45)") from None
         return
-    require_chunk_safe_selfgraph(chunks)
+    result = require_chunk_safe_selfgraph(chunks)
+    if inspect.isawaitable(result):
+        await result
 
 
 async def ingest_amendments(settings: Any, namespace: str, trials: dict[str, str],
@@ -121,7 +125,7 @@ async def ingest_amendments(settings: Any, namespace: str, trials: dict[str, str
         raise ValueError(f"amendment ingest never writes to {BENCHMARK_NAMESPACE}")
     out = {"trials": 0, "relations": 0, "retired": 0}
     writer = selfgraph_writer()
-    _require_chunk_safe(1)  # one insert.text call per trial: the source is never split
+    await _require_chunk_safe(1)  # one insert.text call per trial: the source is never split
     start = time.perf_counter()
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=namespace)) as graph:
         for nct, coverage in sorted(trials.items()):

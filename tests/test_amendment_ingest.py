@@ -106,7 +106,25 @@ def test_cli_refuses_a_namespace_it_was_not_asked_to_write(tmp_path):
 
 
 def test_writer_is_recorded_and_single_call_writes_pass_the_chunk_guard():
+    import asyncio
+
     from trialgraph.amendment_ingest import _require_chunk_safe, selfgraph_writer
 
     assert selfgraph_writer().startswith("selfgraph 0.3.0 (")
-    _require_chunk_safe(1)
+    asyncio.run(_require_chunk_safe(1))
+
+
+def test_chunk_guard_awaits_an_async_guard(monkeypatch):
+    import asyncio
+
+    from trialgraph import ingest
+    from trialgraph.amendment_ingest import _require_chunk_safe
+
+    seen = []
+
+    async def guard(n):
+        seen.append(n)
+
+    monkeypatch.setattr(ingest, "require_chunk_safe_selfgraph", guard, raising=False)
+    asyncio.run(_require_chunk_safe(1))
+    assert seen == [1]
