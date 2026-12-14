@@ -29,3 +29,7 @@ and 390 px wide: no 5xx, no console errors, no internal names on the page, no ho
 
 Vercel note: the first deployment of a new project is assigned the production domain even with `--target=preview`.
 Create the first one with `vercel deploy --prod --skip-domain` (no domain assigned), then use `--target=preview`.
+
+Keep the Vercel project disconnected from git (`vercel git disconnect`). Linking from `dist/`, which sits inside the
+repository, connects the project to the GitHub repo, and a connected project deploys the repository root (no site) on
+every push to main, replacing the demo with a 404.
