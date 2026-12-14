@@ -37,10 +37,12 @@ from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
 from trialgraph.public_errors import (
     QuerySlots,
+    StreamScrubber,
     answer_timeout_s,
     check_question_length,
     public_error,
     raise_public,
+    scrub_payload,
 )
 
 log = logging.getLogger(__name__)
@@ -592,14 +594,18 @@ def create_app(
         async def events():
             # The slot is taken inside the stream so a client that disconnects (Starlette cancels this generator)
             # always releases it, and the cancellation stops the graph and model work with it.
+            text = StreamScrubber()
             try:
                 async with slots.slot(), asyncio.timeout(answer_timeout_s()):
                     async for event in answer_stream_fn(body.question, as_of=as_of, options=options):
                         if event[0] == "stage":
                             yield _sse("stage", {"name": event[1], "status": event[2]})
                         elif event[0] == "text":
-                            yield _sse("text", {"delta": event[1]})
+                            if delta := text.feed(event[1]):
+                                yield _sse("text", {"delta": delta})
                         elif event[0] == "answer":
+                            if rest := text.flush():
+                                yield _sse("text", {"delta": rest})
                             guard.add(event[1].cost_usd)
                             yield _sse("done", _graph_payload(event[1], options, options_source, options_status))
             except HTTPException as exc:  # no slot: the UI retries
@@ -615,7 +621,8 @@ def create_app(
     def _graph_payload(result: GraphAnswer, options, options_source, options_status) -> dict[str, Any]:
         body_out = result.model_dump()
         final, reasoning = split_answer(result.answer)
-        return {
+        # Every user-visible string is scrubbed: an error text echoed into an answer never shows a host or path.
+        return scrub_payload({
             **body_out,
             "final_answer": final,
             "reasoning": reasoning,
@@ -624,7 +631,7 @@ def create_app(
             "options_source": options_source,
             "options_status": options_status,
             "backend": backend,
-        }
+        })
 
     register_compare(app, answer_fn=answer_fn, bench_options=bench_options, hybrid=hybrid, guard=guard,
                      graph_payload=_graph_payload, parse_as_of=_parse_as_of, slots=slots)

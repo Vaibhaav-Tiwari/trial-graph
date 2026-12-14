@@ -120,7 +120,10 @@ def test_query_stream_sends_stages_text_and_the_query_payload():
         assert r.headers["content-type"].startswith("text/event-stream")
         events = parse_sse(r.text)
         plain = client.post("/query", json={"question": "Which intervention types?"}).json()
-    assert [e for e, _ in events] == ["stage", "stage", "text", "text", "done"]
+    # Text is released a whole word at a time (the leak scrubber holds back a word still being written), so the
+    # number of text events can differ from the model's chunks; their order and joined text cannot.
+    kinds = [e for e, _ in events]
+    assert kinds[:2] == ["stage", "stage"] and kinds[-1] == "done" and set(kinds[2:-1]) == {"text"}
     assert events[0][1] == {"name": "gate", "status": "start"}
     assert "".join(d["delta"] for e, d in events if e == "text") == REPLY
     done = events[-1][1]
@@ -131,7 +134,9 @@ def test_query_stream_sends_stages_text_and_the_query_payload():
 def test_query_stream_adapts_a_non_streaming_answerer():
     with TestClient(_app()) as client:
         events = parse_sse(client.post("/query/stream", json={"question": "q"}).text)
-    assert [e for e, _ in events] == ["stage", "text", "stage", "done"]
+    kinds = [e for e, _ in events]
+    assert kinds[0] == "stage" and kinds[-1] == "done" and kinds.count("stage") == 2 and "text" in kinds
+    assert "".join(d["delta"] for e, d in events if e == "text") == REPLY
     assert events[-1][1]["citations"][0]["nct_id"] == "NCT00000001"
 
 

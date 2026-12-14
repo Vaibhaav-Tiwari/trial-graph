@@ -24,7 +24,13 @@ from pydantic import BaseModel
 from trialgraph.config import Settings
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
-from trialgraph.public_errors import BUSY, answer_timeout_s, check_question_length, public_error
+from trialgraph.public_errors import (
+    BUSY,
+    answer_timeout_s,
+    check_question_length,
+    public_error,
+    scrub_payload,
+)
 
 log = logging.getLogger(__name__)
 
@@ -217,7 +223,7 @@ def register(
             return {"status": status, "detail": detail, "kind": "busy" if status == 503 and detail == BUSY else kind}
 
         graph_err, hyb_err = side_error(graph_res), side_error(hyb)
-        return {
+        return scrub_payload({
             "question_id": item["id"] if item else None,
             "gold": item["gold"] if item else None,
             "options": options,
@@ -229,4 +235,4 @@ def register(
             "hybrid_error": hyb_err,
             "graph_trials_covered": [] if graph_err else graph_res.trials_in_context,
             "corpus_trials": len({c.nct_id for c in hybrid.index.chunks}),
-        }
+        })

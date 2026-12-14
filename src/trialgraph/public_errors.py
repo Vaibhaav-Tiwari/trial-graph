@@ -13,6 +13,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 
 from fastapi import HTTPException
 
@@ -96,3 +97,71 @@ def check_question_length(question: str) -> None:
     if len(question) > MAX_QUESTION_CHARS:
         raise HTTPException(422, f"The question is {len(question):,} characters long; the limit is "
                                  f"{MAX_QUESTION_CHARS:,}. Ask about one thing at a time.")
+
+
+# Internal locations that must never reach a user, even inside an otherwise successful answer (an error text can
+# be echoed by the model or land in a reason field): Bolt/S3 URIs, host:port pairs, server file paths. Ordinary
+# http(s) links stay, because protocol text quotes them.
+_URI = re.compile(r"\b(?:neo4j|bolt|neo4j\+s|bolt\+s|s3)://[^\s'\")\]]+", re.IGNORECASE)
+_HOST_PORT = re.compile(r"(?<![\w/.-])(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|[a-z][\w-]*(?:\.[\w-]+)*)"
+                        r":(?:7[0-9]{3}|8[0-9]{3}|9[0-9]{3}|6379|5432)\b(?!\s*[/\d])", re.IGNORECASE)
+_PATH = re.compile(r"(?<![\w.])/(?:Users|home|tmp|private|srv|var|opt|app)/[^\s'\")\]]*")
+_STORE_ERROR = re.compile(r"HydraDB query failed|defunct connection|connection pool|ConnectionAcquisition|"
+                          r"ServiceUnavailable|Unable to retrieve routing|Couldn't connect to", re.IGNORECASE)
+
+
+def scrub(text: str) -> str:
+    """A user-visible string with internal locations removed; a store error text becomes the plain message."""
+    if not text:
+        return text
+    if _STORE_ERROR.search(text):
+        return GRAPH_DOWN
+    text = _URI.sub("[server address]", text)
+    text = _PATH.sub("[server path]", text)
+    return _HOST_PORT.sub("[server address]", text)
+
+
+def scrub_payload(value):
+    """``scrub`` applied to every string in a response body (dicts and lists walked recursively)."""
+    if isinstance(value, str):
+        return scrub(value)
+    if isinstance(value, dict):
+        return {k: scrub_payload(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [scrub_payload(v) for v in value]
+    return value
+
+
+class StreamScrubber:
+    """``scrub`` for text that arrives in chunks. Model chunks are a few tokens each, so an address can arrive as
+    ``trialgraph``, ``-hydr``, ``adb``, ``:76``, ``87`` and no single chunk matches. The whole accumulated text is
+    scrubbed on every chunk, and only the scrubbed text up to its last whitespace is released: a word still being
+    written is held back until it is complete. Once the text reads as a store error nothing more is released;
+    the final payload carries the plain message."""
+
+    def __init__(self) -> None:
+        self.raw = ""
+        self.sent = ""
+        self.blocked = False
+
+    def _release(self, final: bool) -> str:
+        if self.blocked:
+            return ""
+        clean = scrub(self.raw)
+        if _STORE_ERROR.search(self.raw):
+            self.blocked = True
+            return ""
+        cut = len(clean) if final else max(clean.rfind(" "), clean.rfind("\n")) + 1
+        safe = clean[:cut]
+        if not safe.startswith(self.sent):  # scrubbing changed text already sent: hold the rest for the payload
+            self.blocked = True
+            return ""
+        delta, self.sent = safe[len(self.sent):], safe
+        return delta
+
+    def feed(self, chunk: str) -> str:
+        self.raw += chunk
+        return self._release(final=False)
+
+    def flush(self) -> str:
+        return self._release(final=True)
