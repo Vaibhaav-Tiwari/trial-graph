@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from trialgraph.api import BenchmarkOptions, create_app
-from trialgraph.compare import INDEX_WARMING, HybridBaseline, RequestGuard
+from trialgraph.compare import INDEX_FAILED, INDEX_WARMING, HybridBaseline, RequestGuard
 from trialgraph.config import Settings
 from trialgraph.llm import LLMReply
 from trialgraph.models import Citation, GraphAnswer
@@ -144,8 +144,8 @@ def test_503_names_the_error_when_the_index_fails():
     assert hybrid.ready.wait(5)
     with TestClient(make_app(hybrid=hybrid)) as client:
         r = client.post("/compare", json={"question": QUESTION})
-    assert r.status_code == 503 and "eval_results.json is missing" in r.json()["detail"]
-    assert "X-Compare-Index" not in r.headers  # a real failure, so the UI shows it instead of waiting
+    assert r.status_code == 503 and r.json()["detail"] == INDEX_FAILED  # cause logged, no file paths shown
+    assert r.headers["X-Compare-Index"] == "failed"  # a real failure, so the UI shows it instead of waiting
 
 
 def test_rate_limit_applies_to_compare_and_query():

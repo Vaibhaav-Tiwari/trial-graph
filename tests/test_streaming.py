@@ -138,9 +138,11 @@ def test_query_stream_adapts_a_non_streaming_answerer():
 def test_query_stream_reports_failures_as_an_error_event():
     async def broken(question, *, as_of=None, options=None):
         yield ("stage", "gate", "start")
-        raise RuntimeError("HydraDB unreachable")
+        raise OSError("could not connect to neo4j://127.0.0.1:7687")
 
     with TestClient(_app(stream_fn=broken)) as client:
         events = parse_sse(client.post("/query/stream", json={"question": "q"}).text)
         assert client.post("/query/stream", json={"question": "  "}).status_code == 422
-    assert events[-1][0] == "error" and "HydraDB unreachable" in events[-1][1]["detail"]
+    # A plain cause, never the Bolt URI.
+    assert events[-1][0] == "error" and events[-1][1]["kind"] == "graph"
+    assert "not responding" in events[-1][1]["detail"] and "neo4j://" not in events[-1][1]["detail"]

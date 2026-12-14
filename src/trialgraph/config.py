@@ -95,8 +95,16 @@ class Settings:
         return self.llm_api_key
 
 
-def make_store(settings: Settings):
+def serve_driver_options() -> dict:
+    """Bolt driver limits for the web app, set deliberately: a bounded pool, and a short wait for a connection
+    so a saturated node fails fast (the app reports it) instead of stalling requests. Ingest keeps the defaults."""
+    return {"max_connection_pool_size": int(os.environ.get("TRIALGRAPH_POOL_SIZE", "8")),
+            "connection_acquisition_timeout": float(os.environ.get("TRIALGRAPH_POOL_WAIT_S", "5")),
+            "connection_timeout": float(os.environ.get("TRIALGRAPH_CONNECT_TIMEOUT_S", "5"))}
+
+
+def make_store(settings: Settings, **driver_options):
     """Open a HydraDBStore for the configured node. HydraDB takes any non-empty user and the token as password."""
     from selfgraph import HydraDBStore
 
-    return HydraDBStore(settings.hydradb_uri, auth=("neo4j", settings.hydradb_token))
+    return HydraDBStore(settings.hydradb_uri, auth=("neo4j", settings.hydradb_token), **driver_options)

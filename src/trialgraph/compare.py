@@ -7,6 +7,7 @@ Baseline B here is the `make eval` code path, not a copy of it. `api.create_app`
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
@@ -23,10 +24,13 @@ from pydantic import BaseModel
 from trialgraph.config import Settings
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
+from trialgraph.public_errors import BUSY, answer_timeout_s, public_error
 
 log = logging.getLogger(__name__)
 
 
+INDEX_FAILED = ("The hybrid RAG index could not be built on this server, so the comparison cannot run. "
+                "The error has been logged.")
 INDEX_WARMING = "The comparison index is still being prepared (about 15 s after the server starts). Try again shortly."
 
 
@@ -156,6 +160,7 @@ def register(
     guard: RequestGuard,
     graph_payload: Callable[..., dict[str, Any]],
     parse_as_of: Callable[[str | None], Any],
+    slots: Any = None,
 ) -> None:
     """Add POST /compare to `app`. `graph_payload` renders a GraphAnswer exactly as /query does."""
 
@@ -172,7 +177,8 @@ def register(
         if hybrid.status != "ready":
             hybrid.start()
             if hybrid.status == "failed":
-                raise HTTPException(503, f"The hybrid RAG index could not be built: {hybrid.error}")
+                log.warning("compare refused, hybrid index failed: %s", hybrid.error)
+                raise HTTPException(503, INDEX_FAILED, headers={"X-Compare-Index": "failed"})
             # Machine-readable for the UI, which waits on /health and resubmits; no internal names in the text.
             raise HTTPException(503, INDEX_WARMING, headers={"Retry-After": "5", "X-Compare-Index": "warming"})
         as_of = parse_as_of(body.as_of)
@@ -180,24 +186,41 @@ def register(
         options = item["options"] if item else None
         options_source = "benchmark:tier_a" if options else None
         guard.check()
+
+        async def graph_side():
+            async with (slots.slot() if slots is not None else contextlib.nullcontext()):
+                return await asyncio.wait_for(answer_fn(body.question, as_of=as_of, options=options),
+                                              answer_timeout_s())
+
         graph_res, hyb = await asyncio.gather(
-            answer_fn(body.question, as_of=as_of, options=options),
-            hybrid.answer(body.question, options),
+            graph_side(), asyncio.wait_for(hybrid.answer(body.question, options), answer_timeout_s()),
             return_exceptions=True,
         )
         guard.add(*(r.cost_usd if isinstance(r, GraphAnswer) else r.get("cost_usd") if isinstance(r, dict)
                     else None for r in (graph_res, hyb)))
-        for r in (graph_res, hyb):
-            if isinstance(r, BaseException):
+
+        def side_error(r):
+            """Each side renders its own result or its own error; one side failing never hides the other."""
+            if not isinstance(r, BaseException):
+                return None
+            if isinstance(r, asyncio.CancelledError):
                 raise r
+            status, detail, kind = public_error(r)
+            if kind != "http":
+                log.warning("compare side failed (%s): %r", kind, r)
+            return {"status": status, "detail": detail, "kind": "busy" if status == 503 and detail == BUSY else kind}
+
+        graph_err, hyb_err = side_error(graph_res), side_error(hyb)
         return {
             "question_id": item["id"] if item else None,
             "gold": item["gold"] if item else None,
             "options": options,
             "options_source": options_source,
             "options_status": options_status,
-            "graph": graph_payload(graph_res, options, options_source, options_status),
-            "hybrid": hyb,
-            "graph_trials_covered": graph_res.trials_in_context,
+            "graph": None if graph_err else graph_payload(graph_res, options, options_source, options_status),
+            "graph_error": graph_err,
+            "hybrid": None if hyb_err else hyb,
+            "hybrid_error": hyb_err,
+            "graph_trials_covered": [] if graph_err else graph_res.trials_in_context,
             "corpus_trials": len({c.nct_id for c in hybrid.index.chunks}),
         }
