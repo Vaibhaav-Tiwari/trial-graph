@@ -134,6 +134,32 @@ def parse_status_id(status: ParseStatus) -> str:
     return f"parsestatus:{status}"
 
 
+# Benchmark carry-over structure (W3.4, trialgraph_eval_v2). The tier_a questions ask about outcome designations
+# from posted results, intervention types and start dates. Those live in entity properties, which Cypher can't read,
+# so build_document(structural=True) also writes them as structure:
+#   OutcomeMeasure -[HAS_SOURCE]-> OutcomeSource      'outcomesource:results' | 'outcomesource:registered'
+#   Trial -[USES_INTERVENTION_TYPE]-> InterventionType  one path per (trial, type); Intervention nodes are shared
+#   Trial -[STARTED]-> StartDate                        name = ISO start date, compared as text
+#   Trial -[HAS_TITLE]-> TrialTitle                     official and brief title, so a question can name a trial
+OutcomeSourceName = Literal["results", "registered"]
+
+
+def outcome_source_id(source: OutcomeSourceName) -> str:
+    return f"outcomesource:{source}"
+
+
+def title_id(title: str) -> str:
+    """``trialtitle:<sha1 of the lowercased, whitespace-collapsed title>``."""
+    import hashlib
+
+    return "trialtitle:" + hashlib.sha1(" ".join(title.split()).lower().encode()).hexdigest()[:16]
+
+
+def start_date_id(day: str) -> str:
+    """``startdate:<YYYY-MM-DD>``; the node's name is the date, shared by every trial that started that day."""
+    return f"startdate:{day}"
+
+
 class Indication(BaseModel):
     """One indication corpus: its CT.gov query and its own HydraDB namespace."""
 
