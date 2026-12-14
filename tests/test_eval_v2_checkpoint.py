@@ -31,3 +31,6 @@ def test_results_carry_full_and_test_summaries(tmp_path):
     data = json.loads(out.read_text())
     assert data["summary"]["trialgraph_v2"]["n"] == 2 and data["summary"]["trialgraph_v2_test"]["n"] == 1
     assert data["meta"]["errors"] == 0 and data["meta"]["routed_to_templates"] == 2
+    # Routed answers cite template rows, so grounding doesn't apply to them and they leave the rate out.
+    assert all(r["grounded"] is None for r in data["records"])
+    assert data["summary"]["trialgraph_v2"]["citation_grounding_rate"] is None

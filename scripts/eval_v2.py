@@ -33,15 +33,20 @@ SYSTEM = "trialgraph_v2"
 
 
 GROUNDING_NOTE = ("Routed answers (route 'aggregate:*') cite template rows, not protocol passages, so they carry no "
-                  "items or citations and are recorded grounded=false; citation grounding covers only the questions "
-                  "that took the normal TrialGraph path.")
+                  "items or citations and are recorded grounded=null (not applicable); citation grounding covers "
+                  "only the questions that took the normal TrialGraph path.")
+
+
+def _routed(route: Any) -> bool:
+    return str(route or "").startswith("aggregate:")
 
 
 def write_results(path: Path, meta: dict[str, Any], records: list[dict[str, Any]]) -> None:
     """Results with summaries over all records and over the held-out test half."""
     test = set(json.loads((path.parent / "split" / "test.json").read_text())["ids"])
+    records = [{**r, "grounded": None} if _routed(r.get("route")) else r for r in records]
     meta = {**meta, "errors": sum(1 for r in records if r.get("error")),
-            "routed_to_templates": sum(1 for r in records if str(r.get("route") or "").startswith("aggregate:")),
+            "routed_to_templates": sum(1 for r in records if _routed(r.get("route"))),
             "grounding_note": GROUNDING_NOTE}
     summary = {SYSTEM: summarize(records, (SYSTEM,)).get(SYSTEM, {}),
                f"{SYSTEM}_test": summarize([r for r in records if r["id"] in test], (SYSTEM,)).get(SYSTEM, {})}
@@ -107,7 +112,7 @@ async def run(args: argparse.Namespace) -> int:
                            "correct": g.correct, "kind": g.kind, "grade_detail": g.detail,
                            "judged_by_llm": g.judged_by_llm, "abstained": r.answer.abstained,
                            "abstain_reason": r.answer.abstain_reason, "cited": cited,
-                           "grounded": grounded(cited, r.items, lines), "retrieved_tokens": r.answer.retrieved_tokens,
+                           "grounded": None if _routed(r.verdict) else grounded(cited, r.items, lines), "retrieved_tokens": r.answer.retrieved_tokens,
                            "latency_ms": r.answer.latency_ms,
                            "cost_usd": r.answer.cost_usd if r.raw_reply else 0.0,
                            "input_tokens": r.input_tokens, "output_tokens": r.output_tokens,
