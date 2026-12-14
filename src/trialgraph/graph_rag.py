@@ -20,6 +20,8 @@ The fact table is what lets the LLM compare all trials at once.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -414,27 +416,37 @@ class TrialGraphQA:
                         raw_reply=reply.text, verdict=verdict,
                         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
 
+    async def _route(self, question: str):
+        """The aggregate template result for the question, or None when no template fits."""
+        from trialgraph.benchmark_aggregate import answer_aggregate, load_facts
+
+        if self._aggregate_facts is None:
+            self._aggregate_facts = await load_facts(self.graph)
+        return answer_aggregate(question, self._aggregate_facts)
+
+    def _finish_aggregate(self, start: float, result, reply) -> GraphRun:
+        context = result.context()
+        members = sorted({m for row in result.rows for m in row["members"]})
+        computed = {"intent": result.intent, "template_ids": list(result.template_ids), "answer": result.answer,
+                    "rows": [{"label": r["label"], "value": r["value"], "members": list(r["members"])}
+                             for r in result.rows]}
+        ans = GraphAnswer(answer=reply.text.strip(), abstained=is_abstention(reply.text),
+                          retrieved_tokens=count_tokens(context), latency_ms=(time.perf_counter() - start) * 1000,
+                          cost_usd=reply.cost_usd, trials_in_context=members, computed=computed)
+        return GraphRun(ans, context=context, raw_reply=reply.text, verdict=f"aggregate:{result.intent}",
+                        input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+
     async def run_aggregate(self, question: str, options: list[str] | None = None) -> GraphRun | None:
         """The template answer for an aggregate-intent question, or None when no template fits. The rows and the
         computed result come from benchmark_aggregate; the LLM only phrases them, with the shared answer prompt."""
-        from trialgraph.benchmark_aggregate import answer_aggregate, load_facts
-
         start = time.perf_counter()
-        if self._aggregate_facts is None:
-            self._aggregate_facts = await load_facts(self.graph)
-        result = answer_aggregate(question, self._aggregate_facts)
+        result = await self._route(question)
         if result is None:
             return None
         if self.llm is None:
             raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
-        context = result.context()
-        reply = await answer_from_context(self.llm, question, context, options)
-        members = sorted({m for row in result.rows for m in row["members"]})
-        ans = GraphAnswer(answer=reply.text.strip(), abstained=is_abstention(reply.text),
-                          retrieved_tokens=count_tokens(context), latency_ms=(time.perf_counter() - start) * 1000,
-                          cost_usd=reply.cost_usd, trials_in_context=members)
-        return GraphRun(ans, context=context, raw_reply=reply.text, verdict=f"aggregate:{result.intent}",
-                        input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+        reply = await answer_from_context(self.llm, question, result.context(), options)
+        return self._finish_aggregate(start, result, reply)
 
     async def run(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None) -> GraphRun:
         if self.aggregate_routing and as_of is None:
@@ -453,6 +465,24 @@ class TrialGraphQA:
         """``run`` as a stream of events, in order: ``("stage", name, status)`` as each stage starts and ends,
         ``("text", delta)`` as the model writes, then ``("result", GraphRun)``. The same prompt and context as
         ``run``; only delivery differs."""
+        if self.aggregate_routing and as_of is None:
+            start = time.perf_counter()
+            yield ("stage", "aggregate", "start")
+            result = await self._route(question)
+            yield ("stage", "aggregate", "done")
+            if result is not None:
+                if self.llm is None:
+                    raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
+                yield ("stage", "answer", "start")
+                reply = None
+                async for part in stream_from_context(self.llm, question, result.context(), options):
+                    if isinstance(part, str):
+                        yield ("text", part)
+                    else:
+                        reply = part
+                yield ("stage", "answer", "done")
+                yield ("result", self._finish_aggregate(start, result, reply))
+                return
         events: asyncio.Queue = asyncio.Queue()
         prep = asyncio.ensure_future(self._prepare(question, as_of,
                                                    lambda name, status: events.put_nowait(("stage", name, status))))
@@ -490,6 +520,23 @@ class TrialGraphQA:
             await self.cache.ensure_fresh()
         await self.gate("Which intervention types appear in trials?", None)
         await asyncio.gather(*(self.trial_facts(t, list(ATTRIBUTES), None) for t in await self.trial_ids()))
+        if self.aggregate_routing:
+            await self._route("")  # loads the aggregate facts
+
+
+SERVE_NAMESPACE = "trialgraph_eval_v2"
+
+
+def serve_settings() -> Settings:
+    """Settings for the served app: TrialGraph v2 (the trialgraph_eval_v2 graph) unless
+    TRIALGRAPH_SERVE_NAMESPACE names another namespace."""
+    return dataclasses.replace(Settings.from_env(),
+                               namespace=os.environ.get("TRIALGRAPH_SERVE_NAMESPACE") or SERVE_NAMESPACE)
+
+
+def serve_aggregate_routing() -> bool:
+    """W3.4 aggregate routing for the served app: on unless TRIALGRAPH_AGGREGATE_ROUTING=0."""
+    return os.environ.get("TRIALGRAPH_AGGREGATE_ROUTING", "1") != "0"
 
 
 _default: TrialGraphQA | None = None
@@ -507,10 +554,10 @@ async def _qa() -> TrialGraphQA:
         from trialgraph.ingest import open_graph
         from trialgraph.llm import LiteLLM
 
-        settings = Settings.from_env()
+        settings = serve_settings()
         graph = open_graph(settings)
         await graph.__aenter__()
-        qa = TrialGraphQA(graph, LiteLLM(settings))
+        qa = TrialGraphQA(graph, LiteLLM(settings), aggregate_routing=serve_aggregate_routing())
         if hasattr(getattr(graph, "store", None), "_exec"):  # HydraDBStore; test doubles have no store
             qa.cache = VersionedCache(graph)
             qa.cache.listeners.append(qa.forget_corpus)
@@ -526,7 +573,7 @@ async def warm() -> None:
 async def answer(
     question: str, *, as_of: datetime | None = None, options: list[str] | None = None
 ) -> GraphAnswer:
-    """Answer one question from the trialgraph_eval graph. Shared interface for the API and UI.
+    """Answer one question from the served graph (``serve_settings``). Shared interface for the API and UI.
 
     `options` are the question's answer options, passed through to the prompt as the eval does.
     """

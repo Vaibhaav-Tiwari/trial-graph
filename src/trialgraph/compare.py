@@ -27,6 +27,9 @@ from trialgraph.models import GraphAnswer
 log = logging.getLogger(__name__)
 
 
+INDEX_WARMING = "The comparison index is still being prepared (about 15 s after the server starts). Try again shortly."
+
+
 class CompareIn(BaseModel):
     question: str
     as_of: str | None = None
@@ -60,7 +63,7 @@ class HybridBaseline:
 
             results = settings.reports_dir / "eval_results.json"
             if not results.is_file():
-                raise RuntimeError(f"{results} is missing; run make eval to fix the Baseline B token target")
+                raise RuntimeError(f"{results} is missing; run make eval to fix the hybrid RAG token target")
             target = json.loads(results.read_text())["meta"]["hybrid_target_tokens"]
             embed_docs, embed_query = fastembed_embedder()
             return VectorIndex.from_documents(corpus_documents(settings), embed_docs, embed_query), int(target)
@@ -168,9 +171,10 @@ def register(
             raise HTTPException(422, "question is empty")
         if hybrid.status != "ready":
             hybrid.start()
-            detail = (f"Baseline B index failed: {hybrid.error}" if hybrid.status == "failed"
-                      else "Baseline B index is still building (about 15 s after startup); retry shortly")
-            raise HTTPException(503, detail)
+            if hybrid.status == "failed":
+                raise HTTPException(503, f"The hybrid RAG index could not be built: {hybrid.error}")
+            # Machine-readable for the UI, which waits on /health and resubmits; no internal names in the text.
+            raise HTTPException(503, INDEX_WARMING, headers={"Retry-After": "5", "X-Compare-Index": "warming"})
         as_of = parse_as_of(body.as_of)
         item, options_status = bench_options.item(body.question)
         options = item["options"] if item else None

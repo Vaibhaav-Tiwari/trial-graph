@@ -411,6 +411,10 @@ def create_app(
         backend = getattr(answer_fn, "backend", "injected")
         answer_stream_fn = answer_stream_fn or _stream_from_answer_fn(answer_fn)
     warm_graph = answer_fn is _graph_rag_answer
+    from trialgraph.graph_rag import serve_aggregate_routing, serve_settings
+
+    # What /query and /compare answer from (TrialGraph v2 by default); the other endpoints read settings.namespace.
+    served = {"answer_namespace": serve_settings().namespace, "aggregate_routing": serve_aggregate_routing()}
     if isinstance(options_lookup, BenchmarkOptions):
         bench_options = options_lookup
     elif options_lookup is not None:
@@ -456,6 +460,7 @@ def create_app(
             "namespace": settings.namespace,
             "review_namespace": review_ns,
             "answer_backend": backend,
+            **(served if backend == "graph_rag" else {}),
             "llm_key_present": bool(settings.llm_api_key),
             "compare_index": hybrid.status,
             "compare_index_error": hybrid.error,
