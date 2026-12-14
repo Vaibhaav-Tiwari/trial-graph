@@ -471,6 +471,24 @@ async def clear_namespace(graph, *, allow_protected: bool = False) -> int:
 # grows with ids x stored edges (one 101-relation write took HydraDB from 0.4 to 3.4 GiB).
 WRITE_BATCH = 25
 
+# SelfGraph versions whose replace_source keeps every relation of a version written over several calls. Upstream
+# commit 493d7d7a (after 0.3.0) makes a call that repeats a stored text restate the whole source, so the last chunk
+# retires what the earlier chunks of the same version wrote. "0.3.0" also covers the local 0.3.0 build with the
+# keyed-seek patch, which reports the same version.
+CHUNK_SAFE_SELFGRAPH = frozenset({"0.3.0"})
+
+
+def require_chunk_safe_selfgraph(chunks: int) -> None:
+    """Refuse a write split into several calls unless the installed SelfGraph keeps chunked versions intact."""
+    import selfgraph
+
+    if chunks > 1 and selfgraph.__version__ not in CHUNK_SAFE_SELFGRAPH:
+        raise RuntimeError(
+            f"selfgraph {selfgraph.__version__} retires relations written by earlier chunks of the same source "
+            f"version (upstream 493d7d7a); chunked writes need selfgraph in {sorted(CHUNK_SAFE_SELFGRAPH)}. "
+            "See AGENTS.md, Known issues."
+        )
+
 
 async def ingest_documents(
     graph, docs: list[TrialDocument], *, contradiction: str = "supersede", batch: int = WRITE_BATCH
@@ -485,6 +503,7 @@ async def ingest_documents(
     for doc in docs:
         rels = doc.facts["relations"]
         chunks = [rels[i : i + batch] for i in range(0, len(rels), batch)] or [[]]
+        require_chunk_safe_selfgraph(len(chunks))
         for i, chunk in enumerate(chunks):
             res = await graph.insert.text(
                 doc.markdown,

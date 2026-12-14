@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-    "selfgraph[llm]>=0.3.0,<0.4",
+    "selfgraph[llm]==0.3.0",  # exact: later SelfGraph retires chunked replace_source writes (AGENTS.md)
     "datasets>=3.0",
     "huggingface_hub>=0.25",
     "pandas>=2.2",

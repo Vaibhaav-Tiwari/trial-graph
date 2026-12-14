@@ -124,7 +124,7 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
                           version: str, batch: int = 100, progress_every: int = 25) -> dict[str, int]:
     """Write the criteria structure for ``ncts`` into the indication namespace on the indication node."""
     from trialgraph.contracts import BENCHMARK_NAMESPACE
-    from trialgraph.ingest import open_graph
+    from trialgraph.ingest import open_graph, require_chunk_safe_selfgraph
 
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"criteria ingest never writes to {BENCHMARK_NAMESPACE}")
@@ -137,6 +137,7 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
             text = render_criteria(nct, clauses, version)
             rels = facts["relations"]
             chunks = [rels[j:j + batch] for j in range(0, len(rels), batch)] or [[]]
+            require_chunk_safe_selfgraph(len(chunks))
             for j, chunk in enumerate(chunks):
                 # Only the last call replaces: by then every relation of this version is attached to the source.
                 res = await graph.insert.text(
