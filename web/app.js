@@ -741,8 +741,22 @@ function membersDrawer(title, row, note) {
 }
 
 function distributionStrip(c, idx) {
-  const rows = c.distribution;
-  const pts = rows.map((r, i) => ({ ...thresholdOf(r.key), n: Number(r.value), i }));
+  // One point per threshold value: rows that differ only in operator (">= 30" and "> 30") or unit spelling
+  // share a value, so their counts add and their member trials are listed together.
+  const byValue = new Map();
+  c.distribution.forEach((r) => {
+    const t = thresholdOf(r.key);
+    const cur = byValue.get(t.value);
+    if (cur) {
+      cur.row = { ...cur.row, value: Number(cur.row.value) + Number(r.value),
+        members: [...new Set(cur.row.members.concat(r.members))].sort() };
+      cur.ops.add(t.op);
+    } else {
+      byValue.set(t.value, { t, row: { ...r }, ops: new Set([t.op]) });
+    }
+  });
+  const rows = [...byValue.values()].map((v) => v.row);
+  const pts = [...byValue.values()].map((v, i) => ({ ...v.t, op: [...v.ops].join(" or "), n: Number(v.row.value), i }));
   const draft = Number(c.draft.value);
   // Rank scale: thresholds evenly spaced in order (close values such as 59 and 60 stay readable); the draft
   // takes its own slot, or shares the slot of the threshold it equals.

@@ -3,10 +3,13 @@
 The check itself is W3.2's ``draft_check`` (aggregation over the indication namespace). This module is only the
 HTTP edge: it validates the request, calls the check, and labels where the numbers came from.
 
-Until the live check is wired in, ``stub_draft_check`` answers with a fixed, clearly labelled sample
-(``source: "stub"``), so the UI can be built and tested; the UI shows that label. A live function is plugged in
-with ``create_app(draft_check_fn=...)`` or the ``TRIALGRAPH_DRAFT_CHECK`` environment variable
-(``module:function``), and then the response says ``source: "live"``.
+The check is chosen in this order: ``create_app(draft_check_fn=...)``; the ``TRIALGRAPH_DRAFT_CHECK``
+environment variable (``module:function``); ``trialgraph.draft_check.draft_check`` when it is installed (W3.2,
+``await draft_check(draft_text, indication, before)``); otherwise ``stub_draft_check``, a fixed and clearly
+labelled sample (``source: "stub"``) so the UI can be built and tested. The UI shows the label.
+
+Errors: an empty draft is 422; an unknown indication (``KeyError``/``LookupError``) is 404; a draft over 50 kB or
+200 lines is 413.
 """
 
 from __future__ import annotations
@@ -111,13 +114,32 @@ async def stub_draft_check(req: DraftCheckRequest) -> DraftCheckResponse:
     return stub_response(req)
 
 
+MAX_BYTES = 50_000
+MAX_LINES = 200
+
+
+def _live_w32() -> DraftCheckFn | None:
+    """W3.2's entry point, adapted to the request model; None when it is not installed yet."""
+    try:
+        from trialgraph.draft_check import draft_check  # type: ignore[attr-defined]
+    except ImportError:
+        return None
+
+    async def live(req: DraftCheckRequest) -> DraftCheckResponse:
+        return await draft_check(req.text, req.indication, req.before)
+
+    return live
+
+
 def _from_env() -> tuple[DraftCheckFn, str]:
     target = os.environ.get("TRIALGRAPH_DRAFT_CHECK", "")
-    if not target:
-        return stub_draft_check, "stub"
-    module, _, name = target.partition(":")
-    fn = getattr(importlib.import_module(module), name)
-    return fn, "live"
+    if target:
+        module, _, name = target.partition(":")
+        return getattr(importlib.import_module(module), name), "live"
+    live = _live_w32()
+    if live is not None:
+        return live, "live"
+    return stub_draft_check, "stub"
 
 
 def make_router(draft_check_fn: DraftCheckFn | None = None, *, source: str | None = None) -> APIRouter:
@@ -136,10 +158,16 @@ def make_router(draft_check_fn: DraftCheckFn | None = None, *, source: str | Non
         distribution and the draft's position. Unparsed clauses are listed, never guessed."""
         if not body.text.strip():
             raise HTTPException(422, "Paste the draft's eligibility criteria first.")
+        if len(body.text.encode()) > MAX_BYTES:
+            raise HTTPException(413, f"The draft is over {MAX_BYTES // 1000} kB. Paste only the eligibility section.")
+        if sum(1 for line in body.text.splitlines() if line.strip()) > MAX_LINES:
+            raise HTTPException(413, f"The draft has over {MAX_LINES} lines. Paste only the eligibility section.")
         try:
             result = await draft_check_fn(body)
-        except LookupError as exc:  # unknown indication
-            raise HTTPException(404, str(exc)) from exc
+        except LookupError as exc:  # unknown indication (KeyError included)
+            raise HTTPException(404, f"No precedent corpus for indication {body.indication!r}.") from exc
+        except ValueError as exc:  # the check found nothing to read in the text
+            raise HTTPException(422, str(exc)) from exc
         return {**result.model_dump(mode="json"), "source": source}
 
     return router
