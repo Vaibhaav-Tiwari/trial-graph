@@ -448,6 +448,6 @@ def test_web_keeps_clause_line_breaks_and_renders_final_answer_and_path_groups()
     clause = css[css.index(".clause {"):]
     assert "white-space: pre-wrap" in clause[: clause.index("}")]
     for needle in ("r.final_answer", "Show reasoning", "trial-group", "toggle-all", "r.path_meta",
-                   'r.options_source !== "benchmark:tier_a"', "Answer options supplied from the benchmark (tier_a)",
+                   'r.options_source !== "benchmark:tier_a"', "Answer options supplied from the 13-trial benchmark set",
                    'r.options_status === "loading"'):
         assert needle in js

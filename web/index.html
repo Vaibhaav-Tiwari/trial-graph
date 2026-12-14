@@ -3,80 +3,177 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TrialGraph</title>
+  <title>TrialGraph: protocol questions answered from a graph, with citations</title>
+  <meta name="description" content="TrialGraph answers questions across ClinicalTrials.gov protocols from a knowledge graph and cites the protocol text for every claim.">
+  <link rel="preload" href="fonts/PublicSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4' cy='8' r='3' fill='%230b5cad'/%3E%3Ccircle cx='12' cy='8' r='3' fill='%230b5cad'/%3E%3Cpath d='M7 8h2' stroke='%230b5cad' stroke-width='1.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">TrialGraph <span class="brand-sub">protocol QA over HydraDB</span></div>
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="query" role="tab">Query</button>
-      <button class="tab" data-tab="amend" role="tab">Amendments</button>
-      <button class="tab" data-tab="bench" role="tab">Benchmark</button>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="wordmark" href="#/" aria-label="TrialGraph overview">TrialGraph</a>
+    <nav class="site-nav" aria-label="Sections">
+      <a href="#/" data-route="overview">Overview</a>
+      <a href="#/compare" data-route="compare">Compare</a>
+      <a href="#/ask" data-route="ask">Ask</a>
+      <a href="#/amendments" data-route="amendments">Amendments</a>
+      <a href="#/benchmark" data-route="benchmark">Benchmark</a>
     </nav>
-    <div id="health" class="health">checking graph…</div>
+    <p id="health" class="health" role="status">Checking the graph</p>
   </header>
 
-  <main>
-    <section id="tab-query" class="panel">
-      <form id="query-form" class="query-bar">
-        <input id="question" type="text" autocomplete="off"
-               placeholder="Ask about the 13 tier_a protocols">
-        <input id="query-asof" type="date" title="Answer as of this date (optional)">
-        <button type="submit" class="primary">Ask</button>
-      </form>
-      <div class="presets">
-        <span class="muted">Presets:</span>
-        <button class="preset" data-q="Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?">Cross-protocol intersection</button>
-        <button class="preset" data-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Two-trial eligibility</button>
-        <button class="preset" data-q="What is the per-patient site budget of the abatacept uveitis trial?">Unanswerable (abstain)</button>
+  <main id="main" tabindex="-1">
+    <!-- Overview -->
+    <section id="view-overview" class="view" aria-labelledby="overview-title">
+      <div class="lede">
+        <h1 id="overview-title">Questions about a set of trials need every trial in the set.</h1>
+        <p class="lede-text">Similarity search returns the passages closest to the question and stops, so a question
+          like "which intervention types appear in both Primary and Other Pre-specified outcome trials" is answered from
+          the handful of protocols it happened to retrieve. TrialGraph reads the protocols as a graph, collects the
+          asked-for facts from every trial, and cites the protocol line behind each one.</p>
       </div>
 
-      <div class="grid">
-        <article class="card">
-          <h2>Answer</h2>
-          <div id="answer" class="answer muted">No question asked yet.</div>
-          <dl id="metrics" class="metrics hidden"></dl>
-        </article>
-        <article class="card">
-          <h2>Traversal path</h2>
-          <p class="muted small">Nodes and typed edges read from HydraDB. Certify signs off one relation.</p>
-          <div id="path" class="path muted">No path yet.</div>
-        </article>
+      <div class="results" aria-labelledby="results-title">
+        <h2 id="results-title" class="visually-hidden">Benchmark results</h2>
+        <div id="overview-results" class="result-rows" aria-busy="true"><p class="muted">Loading benchmark results</p></div>
+        <p id="overview-caption" class="caption"></p>
       </div>
+
+      <div class="actions">
+        <a class="button primary" href="#/compare?id=653d8a1dc9af87b2">Try the question vector RAG gets wrong</a>
+        <a class="button" href="#/benchmark">Read the full benchmark</a>
+      </div>
+
+      <div class="how" aria-labelledby="how-title">
+        <h2 id="how-title">How an answer is made</h2>
+        <ol class="steps">
+          <li><strong>ClinicalTrials.gov records.</strong> Each protocol's structured fields and amendment history,
+            frozen in the repository so every run reads the same text.</li>
+          <li><strong>A graph on HydraDB.</strong> SelfGraph stores trials, interventions, outcomes and eligibility
+            clauses as typed facts, each with the protocol line it came from and the date it took effect.</li>
+          <li><strong>A cited answer.</strong> For a question, the graph gathers the facts from every trial in the set;
+            the model answers from them and cites each protocol line as [1], [2].</li>
+        </ol>
+      </div>
+
+      <p id="overview-loses" class="loses"></p>
     </section>
 
-    <section id="tab-amend" class="panel hidden">
-      <div class="card">
-        <h2>Protocol amendment time travel</h2>
-        <div class="controls">
-          <label>Trial <select id="trial-select"></select></label>
-          <label>Earlier date <input id="since" type="date"></label>
-          <label>As of <input id="asof" type="date"></label>
-          <button id="run-diff" class="primary">Show redline</button>
+    <!-- Compare -->
+    <section id="view-compare" class="view" hidden aria-labelledby="compare-title">
+      <h1 id="compare-title">Compare</h1>
+      <p class="intro">The same question to hybrid RAG (BM25 and embeddings, matched to TrialGraph's token budget) and
+        to TrialGraph, with the same model and the same prompt.</p>
+      <form id="compare-form" class="question-form">
+        <label for="compare-question">Question</label>
+        <div class="field-row">
+          <textarea id="compare-question" rows="3" required></textarea>
+          <button type="submit" class="button primary">Compare</button>
         </div>
-        <div id="versions" class="versions"></div>
-        <p class="muted small">The redline compares two point-in-time reads of the trial (earlier date vs. as-of
-          date). Clause ids hash the clause text, so an edited clause is a retired relation plus an added one;
-          pairs with similar text are shown as revised.</p>
+        <div class="presets" role="group" aria-label="Example questions">
+          <span class="muted">Examples:</span>
+          <button type="button" class="link-button" data-compare-id="653d8a1dc9af87b2">Intervention types in both outcome groups</button>
+          <button type="button" class="link-button" data-compare-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Adult eligibility of two trials</button>
+        </div>
+      </form>
+      <p id="compare-gold" class="gold" hidden></p>
+      <div id="compare-columns" class="columns" hidden>
+        <article class="column" id="col-hybrid" aria-labelledby="col-hybrid-title">
+          <h2 id="col-hybrid-title">Hybrid RAG, token-matched</h2>
+          <div class="column-body"></div>
+        </article>
+        <article class="column" id="col-graph" aria-labelledby="col-graph-title">
+          <h2 id="col-graph-title">TrialGraph</h2>
+          <div class="column-body"></div>
+        </article>
       </div>
-      <div id="redline" class="card hidden"></div>
-      <div id="snapshot" class="card hidden"></div>
+      <div id="compare-evidence" class="evidence" hidden>
+        <h2>TrialGraph's evidence</h2>
+        <div class="evidence-graph"></div>
+      </div>
     </section>
 
-    <section id="tab-bench" class="panel hidden">
-      <div id="bench" class="card bench">Loading reports/eval_summary.md…</div>
+    <!-- Ask -->
+    <section id="view-ask" class="view" hidden aria-labelledby="ask-title">
+      <h1 id="ask-title">Ask the graph</h1>
+      <form id="query-form" class="question-form">
+        <label for="question">Question</label>
+        <div class="field-row">
+          <textarea id="question" rows="3" required placeholder="For example: which trials use a Device intervention, and what is each trial's minimum age?"></textarea>
+          <button type="submit" class="button primary">Ask</button>
+        </div>
+        <div class="field-inline">
+          <label for="query-asof">Answer as the protocol stood on</label>
+          <input id="query-asof" type="date">
+          <span class="muted small">Leave empty for the current record.</span>
+        </div>
+        <div class="presets" role="group" aria-label="Example questions">
+          <span class="muted">Examples:</span>
+          <button type="button" class="link-button preset" data-q="Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?">Intervention types in both outcome groups</button>
+          <button type="button" class="link-button preset" data-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Adult eligibility of two trials</button>
+          <button type="button" class="link-button preset" data-q="What is the per-patient site budget of the abatacept uveitis trial?">A question the protocols cannot answer</button>
+        </div>
+      </form>
+      <div class="ask-grid">
+        <section class="answer-panel" aria-labelledby="answer-title" aria-live="polite">
+          <h2 id="answer-title">Answer</h2>
+          <div id="answer" class="answer muted">Ask a question, or pick an example.</div>
+          <dl id="metrics" class="metrics hidden"></dl>
+        </section>
+        <section class="evidence" aria-labelledby="path-title">
+          <h2 id="path-title">Evidence</h2>
+          <div id="ask-graph" class="evidence-graph"></div>
+          <details class="edge-list">
+            <summary>Edges as a list, with sign-off</summary>
+            <p class="muted small">Typed edges read from HydraDB. Certify records a Medical Monitor's sign-off on one relation in the review namespace.</p>
+            <div id="path" class="path muted">No evidence yet.</div>
+          </details>
+        </section>
+      </div>
+    </section>
+
+    <!-- Amendments -->
+    <section id="view-amendments" class="view" hidden aria-labelledby="amend-title">
+      <h1 id="amend-title">Protocol amendments</h1>
+      <p class="intro">Read a trial as its protocol stood on any date, and redline it against an earlier date.</p>
+      <div class="controls">
+        <label>Trial <select id="trial-select"></select></label>
+        <label>Earlier date <input id="since" type="date"></label>
+        <label>As of <input id="asof" type="date"></label>
+        <button id="run-diff" class="button primary" type="button">Show redline</button>
+      </div>
+      <div id="versions" class="versions"></div>
+      <p class="muted small">Clause ids hash the clause text, so an edited clause reads as one retired and one added
+        relation; pairs with similar text are shown as revised.</p>
+      <div id="redline" class="redline" hidden></div>
+      <div id="snapshot" class="snapshot" hidden></div>
+    </section>
+
+    <!-- Benchmark -->
+    <section id="view-benchmark" class="view" hidden aria-labelledby="bench-title">
+      <h1 id="bench-title">Benchmark</h1>
+      <div id="bench" aria-busy="true"><p class="muted">Loading benchmark results</p></div>
     </section>
   </main>
 
-  <aside id="drawer" class="drawer" aria-hidden="true">
+  <footer class="site-footer">
+    <p>Protocol records from <a href="https://clinicaltrials.gov/">ClinicalTrials.gov</a> (processed 2026-12-11;
+      frozen snapshot, reformatted; see <a href="https://github.com/Vaibhaav-Tiwari/trial-graph#attribution">Attribution</a>). Questions from
+      <a href="https://huggingface.co/datasets/Parexel/clinical-trials-qa">Parexel/clinical-trials-qa</a> (CC BY 4.0).
+      Graph storage on <a href="https://github.com/hydra-db/hydradb">HydraDB</a> with
+      <a href="https://github.com/hydra-db/selfgraph">SelfGraph</a>.</p>
+  </footer>
+
+  <aside id="drawer" class="drawer" aria-hidden="true" aria-labelledby="drawer-title" role="dialog">
     <div class="drawer-head">
-      <span id="drawer-title">Citation</span>
-      <button id="drawer-close" class="ghost" aria-label="Close">×</button>
+      <h2 id="drawer-title">Citation</h2>
+      <button id="drawer-close" class="icon-button" type="button" aria-label="Close citation">×</button>
     </div>
     <div id="drawer-body"></div>
   </aside>
 
+  <script src="graph.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
