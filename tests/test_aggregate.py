@@ -187,3 +187,17 @@ def test_parse_constraint_round_trip():
     assert name == "egfr|exclusion|<|30|mL/min/1.73m2"
     assert agg.parse_constraint(name) == {
         "variable": "egfr", "kind": "exclusion", "operator": "<", "value": 30.0, "unit": "mL/min/1.73m2"}
+
+
+@pytest.mark.integration
+@writes
+def test_grouped_queries_equal_the_per_variable_ones(scratch):
+    loop, graph = scratch
+    keys = [("egfr", "inclusion"), ("egfr", "exclusion")]
+    grouped = loop.run_until_complete(agg.variable_shares(graph, keys, before=None, total=3))
+    for variable, kind in keys:
+        single = loop.run_until_complete(agg.variable_share(graph, variable, kind, before=None))
+        assert grouped[(variable, kind)].rows == single.rows
+    th = loop.run_until_complete(agg.thresholds_for(graph, ["egfr"], before=date(2016, 1, 1), total=2))
+    single_th = loop.run_until_complete(agg.all_thresholds(graph, "egfr", before=date(2016, 1, 1)))
+    assert th["egfr"].rows == single_th.rows

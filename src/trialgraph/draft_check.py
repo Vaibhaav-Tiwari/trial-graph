@@ -119,13 +119,11 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
     share_keys = sorted({(p.variable, p.kind) for p in props})
     numeric_vars = sorted({p.variable for p in props
                            if p.operator not in ("present", "absent") and isinstance(p.value, int | float)})
-    # Every distinct query once, all concurrently.
-    share_results = await asyncio.gather(*(aggregate.variable_share(graph, v, k, before=before, total=total)
-                                           for v, k in share_keys))
-    threshold_results = await asyncio.gather(*(aggregate.all_thresholds(graph, v, before=before, total=total)
-                                               for v in numeric_vars))
-    shares = dict(zip(share_keys, share_results, strict=True))
-    thresholds = dict(zip(numeric_vars, threshold_results, strict=True))
+    # Two grouped queries for every share and two for every threshold set, one after the other: HydraDB runs
+    # concurrent queries one at a time, so fewer queries is what keeps the check fast.
+    shares = await aggregate.variable_shares(graph, share_keys, before=before, total=total) if share_keys else {}
+    thresholds = (await aggregate.thresholds_for(graph, numeric_vars, before=before, total=total)
+                  if numeric_vars else {})
     criteria: list[CriterionResult] = []
     for p in props:
         share = shares[(p.variable, p.kind)]
@@ -201,7 +199,6 @@ def default_coverage_of(nct: str) -> tuple[str, date | None]:
 
 
 async def _graph_for(ind: Indication):
-    import asyncio
 
     from selfgraph import SelfGraph
 

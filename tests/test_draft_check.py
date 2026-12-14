@@ -35,6 +35,12 @@ class FakeAgg:
                          rows=[AggRow(key="uses", value=len(members), members=members,
                                       evidence=[f"relation:{variable}-{m}" for m in members])])
 
+    async def variable_shares(self, graph, keys, *, before, total):
+        return {k: await self.variable_share(graph, *k, before=before, total=total) for k in keys}
+
+    async def thresholds_for(self, graph, variables, *, before, total):
+        return {v: await self.all_thresholds(graph, v, before=before, total=total) for v in variables}
+
     async def all_thresholds(self, graph, variable, *, before, total=None):
         self.calls.append(f"thresholds:{variable}")
         return AggResult(query_id="distribution", params={"variable": variable}, before=before,
