@@ -5,7 +5,8 @@ read-only). This module is only the HTTP edge: it validates the request, calls t
 ``DraftCheckResponse`` as is. Tests inject another function with ``create_app(draft_check_fn=...)``.
 
 Errors: an empty draft is 422; an unknown indication (``KeyError``/``LookupError``) is 404; ``ValueError`` from the
-check is 422; a ``RuntimeError`` (W3.2's guard against counts that disagree, e.g. while the indication graph is
+check is 422; an unreachable or unconfigured indication graph (``OSError``, ``SelfGraphError``) is 503; a
+``RuntimeError`` (W3.2's guard against counts that disagree, e.g. while the indication graph is
 being rebuilt) is 503 with its message; a draft over 50 kB or 200 lines is 413.
 """
 
@@ -16,6 +17,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from selfgraph.errors import SelfGraphError
 
 from trialgraph.contracts import DraftCheckRequest, DraftCheckResponse
 
@@ -71,6 +73,10 @@ def make_router(draft_check_fn: DraftCheckFn | None = None) -> APIRouter:
             raise HTTPException(404, f"No precedent corpus for indication {body.indication!r}.") from exc
         except ValueError as exc:  # the check found nothing to read in the text
             raise HTTPException(422, str(exc)) from exc
+        except (OSError, SelfGraphError) as exc:  # the indication graph is down or not configured
+            log.warning("draft check could not reach the indication graph: %s", exc)
+            raise HTTPException(503, "The precedent graph for this indication is not reachable, so the draft "
+                                     f"was not checked. Start it with make up-ind, then try again. Detail: {exc}") from exc
         except RuntimeError as exc:  # W3.2's consistency guard: counts disagreed between its queries
             log.warning("draft check refused inconsistent counts: %s", exc)
             raise HTTPException(503, "The precedent data returned inconsistent counts (it may be changing while "
