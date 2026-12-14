@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Protocol
@@ -166,6 +167,46 @@ class LiteLLM:
             cache_write_tokens=int(getattr(usage, "cache_creation_input_tokens", 0) or 0),
         )
 
+    async def stream(self, system: str, user: str) -> AsyncIterator[str | LLMReply]:
+        """The same call as ``complete`` (model, messages, temperature, max_tokens), streamed.
+
+        Yields text deltas as the model writes them, then one ``LLMReply`` with the full text, usage and cost.
+        """
+        import litellm
+
+        start = time.perf_counter()
+        resp = await litellm.acompletion(
+            model=self.model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            **({"temperature": self.temperature} if self.temperature is not None else {}),
+            max_tokens=self.max_tokens,
+            api_key=self.api_key,
+            num_retries=3,
+            stream=True,
+            stream_options={"include_usage": True},
+        )
+        chunks, parts = [], []
+        async for chunk in resp:
+            chunks.append(chunk)
+            delta = chunk.choices[0].delta.content if chunk.choices and chunk.choices[0].delta else None
+            if delta:
+                parts.append(delta)
+                yield delta
+        latency = (time.perf_counter() - start) * 1000
+        built = litellm.stream_chunk_builder(chunks)
+        usage = getattr(built, "usage", None)
+        try:
+            cost = float(litellm.completion_cost(completion_response=built))
+        except Exception:  # noqa: BLE001 - model missing from litellm's price table
+            cost = float("nan")
+        yield LLMReply(
+            text="".join(parts),
+            input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+            output_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
+            cost_usd=cost,
+            latency_ms=latency,
+        )
+
 
 async def answer_from_context(
     llm: LLM, question: str, context: str, options: list[str] | None = None, *, cache_context: bool = False
@@ -175,3 +216,20 @@ async def answer_from_context(
     if cache_context:
         return await llm.complete(SYSTEM_PROMPT, user, cache_prefix=len(f"Context:\n{context}\n\n"))
     return await llm.complete(SYSTEM_PROMPT, user)
+
+
+async def stream_from_context(
+    llm: LLM, question: str, context: str, options: list[str] | None = None
+) -> AsyncIterator[str | LLMReply]:
+    """``answer_from_context`` as a stream: the same prompt, yielding text deltas and then the ``LLMReply``.
+
+    An LLM without ``stream`` (a test double) yields its whole reply as one delta.
+    """
+    user = build_user_prompt(question, context, options)
+    if hasattr(llm, "stream"):
+        async for part in llm.stream(SYSTEM_PROMPT, user):
+            yield part
+        return
+    reply = await llm.complete(SYSTEM_PROMPT, user)
+    yield reply.text
+    yield reply

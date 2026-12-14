@@ -28,7 +28,15 @@ from typing import Any
 
 from trialgraph.config import Settings
 from trialgraph.ingest import _date
-from trialgraph.llm import LLM, answer_from_context, cited_numbers, count_tokens, final_answer, is_abstention
+from trialgraph.llm import (
+    LLM,
+    answer_from_context,
+    cited_numbers,
+    count_tokens,
+    final_answer,
+    is_abstention,
+    stream_from_context,
+)
 from trialgraph.models import Citation, GraphAnswer, PathEdge
 
 # Passage budget for stage 2. The fact table is added on top of this.
@@ -118,7 +126,13 @@ class TrialGraphQA:
         self.llm = llm
         self.ppr_budget = ppr_budget
         self._trial_ids: list[str] | None = None
-        self._start_lines: dict[str, dict[str, set[str]]] = {}
+        self._start_lines: dict[str, asyncio.Future] = {}
+        self.cache = None  # graph_cache.VersionedCache when the read cache is installed
+
+    def forget_corpus(self) -> None:
+        """Drop per-corpus values cached on this object (the graph changed)."""
+        self._trial_ids = None
+        self._start_lines.clear()
 
     async def trial_ids(self) -> list[str]:
         if self._trial_ids is None:
@@ -182,17 +196,27 @@ class TrialGraphQA:
         (``2013-01``), so a citation must quote the passage, not the property.
         """
         key = as_of.isoformat() if as_of else ""
+        # Single flight: the 13 trial_facts calls of one question ask at once, and one search serves them all.
         if key not in self._start_lines:
-            res = await self.graph.search("Start date", kinds=["passage"], k=1000, as_of=as_of)
-            lines: dict[str, set[str]] = {}
-            for hit in res.hits:
-                if hit.passage is None:
-                    continue
-                nct = hit.passage.source_id.removeprefix("ctgov:")
-                for m in re.finditer(r"^- (Start date: .+)$", hit.passage.text, flags=re.MULTILINE):
-                    lines.setdefault(nct, set()).add(m.group(1).strip())
-            self._start_lines[key] = lines
-        return self._start_lines[key]
+            self._start_lines[key] = asyncio.ensure_future(self._search_start_lines(as_of))
+        fut = self._start_lines[key]
+        try:
+            return await asyncio.shield(fut)
+        except Exception:
+            if self._start_lines.get(key) is fut:
+                del self._start_lines[key]  # let the next caller retry
+            raise
+
+    async def _search_start_lines(self, as_of: datetime | None) -> dict[str, set[str]]:
+        res = await self.graph.search("Start date", kinds=["passage"], k=1000, as_of=as_of)
+        lines: dict[str, set[str]] = {}
+        for hit in res.hits:
+            if hit.passage is None:
+                continue
+            nct = hit.passage.source_id.removeprefix("ctgov:")
+            for m in re.finditer(r"^- (Start date: .+)$", hit.passage.text, flags=re.MULTILINE):
+                lines.setdefault(nct, set()).add(m.group(1).strip())
+        return lines
 
     async def _evidence(self, rel_id: str) -> tuple[str, str]:
         """(quote, nct_id) of a relation's first stored evidence; the NCT id comes from ``ctgov:<NCT>``."""
@@ -297,12 +321,15 @@ class TrialGraphQA:
                 lines.append(f"  - {label}")
         return "\n".join(lines), items
 
-    async def build_context(self, question: str, as_of: datetime | None, matched_types: set[str]):
+    async def build_context(self, question: str, as_of: datetime | None, matched_types: set[str],
+                            passages_task: asyncio.Future | None = None):
+        """Fact table plus PPR passages. ``passages_task``: PPR already started by ``run`` (it does not depend
+        on the gate), otherwise it starts here."""
         attrs = select_attributes(question, matched_types)
         trial_ids = await self.trial_ids()
         facts, passages = await asyncio.gather(
             asyncio.gather(*(self.trial_facts(t, attrs, as_of) for t in trial_ids)),
-            self.passages(question, as_of),
+            passages_task if passages_task is not None else self.passages(question, as_of),
         )
         numbered: dict[int, _Item] = {}
         blocks = ["Graph facts (one block per trial, from typed HydraDB edges):"]
@@ -324,19 +351,39 @@ class TrialGraphQA:
                 blocks.append(f"[{n}] {nct} > {sec}\n{body}")
         return "\n".join(blocks), numbered, attrs
 
-    async def run(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None) -> GraphRun:
+    async def _prepare(self, question: str, as_of: datetime | None, on_stage=None):
+        """Gate, PPR and fact table. Returns (early GraphRun when the gate abstains, else None, context bits).
+
+        ``on_stage(name, status)`` hears each stage start and finish: ``gate`` and ``passages`` start together
+        (PPR does not depend on the gate); ``facts`` starts once the gate has matched the question's types.
+        """
+        emit = on_stage or (lambda name, status: None)
         start = time.perf_counter()
-        reason, rep = await self.gate(question, as_of)
+        if self.cache is not None:
+            self.cache.schedule_check()
+        emit("gate", "start")
+        emit("passages", "start")
+        passages_task = asyncio.ensure_future(self.passages(question, as_of))
+        passages_task.add_done_callback(lambda t: None if t.cancelled() else emit("passages", "done"))
+        try:
+            reason, rep = await self.gate(question, as_of)
+        except BaseException:
+            passages_task.cancel()
+            raise
+        emit("gate", "done")
         verdict = rep.verdict
         if reason:
-            return GraphRun(GraphAnswer(answer="", abstained=True, abstain_reason=reason,
-                                        latency_ms=(time.perf_counter() - start) * 1000), verdict=verdict)
+            passages_task.cancel()
+            early = GraphRun(GraphAnswer(answer="", abstained=True, abstain_reason=reason,
+                                         latency_ms=(time.perf_counter() - start) * 1000), verdict=verdict)
+            return early, start, verdict, "", {}
         matched = {m for t in rep.terms if t.status == "type" for m in t.matches}
-        context, numbered, _ = await self.build_context(question, as_of, matched)
-        tokens = count_tokens(context)
-        if self.llm is None:
-            raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
-        reply = await answer_from_context(self.llm, question, context, options)
+        emit("facts", "start")
+        context, numbered, _ = await self.build_context(question, as_of, matched, passages_task)
+        emit("facts", "done")
+        return None, start, verdict, context, numbered
+
+    def _finish(self, start: float, reply, verdict, context: str, numbered: dict) -> GraphRun:
         cited = [k for k in cited_numbers(reply.text) if k in numbered]
         abstained = is_abstention(reply.text)
         path: list[PathEdge] = []
@@ -350,7 +397,7 @@ class TrialGraphQA:
             abstain_reason="The retrieved graph facts and passages do not contain the answer." if abstained else None,
             citations=[numbered[k].citation for k in cited],
             path=path,
-            retrieved_tokens=tokens,
+            retrieved_tokens=count_tokens(context),
             latency_ms=(time.perf_counter() - start) * 1000,
             cost_usd=reply.cost_usd,
             trials_in_context=sorted({it.citation.nct_id for it in numbered.values() if it.citation.nct_id}),
@@ -360,6 +407,57 @@ class TrialGraphQA:
                         fact_table_tokens=count_tokens(facts), fact_table_trials=facts.count("\nTrial NCT"),
                         raw_reply=reply.text, verdict=verdict,
                         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+
+    async def run(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None) -> GraphRun:
+        early, start, verdict, context, numbered = await self._prepare(question, as_of)
+        if early is not None:
+            return early
+        if self.llm is None:
+            raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
+        reply = await answer_from_context(self.llm, question, context, options)
+        return self._finish(start, reply, verdict, context, numbered)
+
+    async def run_stream(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None):
+        """``run`` as a stream of events, in order: ``("stage", name, status)`` as each stage starts and ends,
+        ``("text", delta)`` as the model writes, then ``("result", GraphRun)``. The same prompt and context as
+        ``run``; only delivery differs."""
+        events: asyncio.Queue = asyncio.Queue()
+        prep = asyncio.ensure_future(self._prepare(question, as_of,
+                                                   lambda name, status: events.put_nowait(("stage", name, status))))
+        try:
+            while not prep.done() or not events.empty():
+                getter = asyncio.ensure_future(events.get())
+                await asyncio.wait({getter, prep}, return_when=asyncio.FIRST_COMPLETED)
+                if getter.done():
+                    yield getter.result()
+                else:
+                    getter.cancel()
+            early, start, verdict, context, numbered = prep.result()
+            if early is not None:
+                yield ("result", early)
+                return
+            if self.llm is None:
+                raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
+            yield ("stage", "answer", "start")
+            reply = None
+            async for part in stream_from_context(self.llm, question, context, options):
+                if isinstance(part, str):
+                    yield ("text", part)
+                else:
+                    reply = part
+            yield ("stage", "answer", "done")
+            yield ("result", self._finish(start, reply, verdict, context, numbered))
+        finally:
+            if not prep.done():
+                prep.cancel()
+
+    async def warm(self) -> None:
+        """Fill the read cache with the per-corpus reads every question makes: the gate's edge scans, the
+        trial list, every trial's fact rows for every attribute, and the start-date lines."""
+        if self.cache is not None:
+            await self.cache.ensure_fresh()
+        await self.gate("Which intervention types appear in trials?", None)
+        await asyncio.gather(*(self.trial_facts(t, list(ATTRIBUTES), None) for t in await self.trial_ids()))
 
 
 _default: TrialGraphQA | None = None
@@ -373,14 +471,24 @@ async def _qa() -> TrialGraphQA:
     async with _default_lock:
         if _default is not None:
             return _default
+        from trialgraph.graph_cache import VersionedCache
         from trialgraph.ingest import open_graph
         from trialgraph.llm import LiteLLM
 
         settings = Settings.from_env()
         graph = open_graph(settings)
         await graph.__aenter__()
-        _default_graph, _default = graph, TrialGraphQA(graph, LiteLLM(settings))
+        qa = TrialGraphQA(graph, LiteLLM(settings))
+        if hasattr(getattr(graph, "store", None), "_exec"):  # HydraDBStore; test doubles have no store
+            qa.cache = VersionedCache(graph)
+            qa.cache.listeners.append(qa.forget_corpus)
+        _default_graph, _default = graph, qa
         return _default
+
+
+async def warm() -> None:
+    """Warm the shared instance's caches (the API calls this in the background at startup)."""
+    await (await _qa()).warm()
 
 
 async def answer(
@@ -391,6 +499,15 @@ async def answer(
     `options` are the question's answer options, passed through to the prompt as the eval does.
     """
     return (await (await _qa()).run(question, as_of=as_of, options=options)).answer
+
+
+async def answer_stream(question: str, *, as_of: datetime | None = None, options: list[str] | None = None):
+    """Streaming ``answer``: stage and text events, ending with ``("answer", GraphAnswer)``."""
+    async for event in (await _qa()).run_stream(question, as_of=as_of, options=options):
+        if event[0] == "result":
+            yield ("answer", event[1].answer)
+        else:
+            yield event
 
 
 def short_answer(run: GraphRun) -> str:

@@ -153,6 +153,14 @@ textarea { resize: vertical; width: 100%; }
 .loading { display: flex; align-items: baseline; gap: var(--s3); color: var(--muted); }
 .loading .elapsed { font-weight: 600; color: var(--ink); min-width: 4ch; }
 .error { color: var(--incorrect); max-width: var(--measure); }
+.stages { list-style: none; padding: 0; margin: var(--s3) 0 var(--s4); font-size: 14px; }
+.stages li { display: flex; align-items: center; gap: var(--s2); padding: 2px 0; color: var(--muted); }
+.stage-mark { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--rule); flex: none; }
+.stages li[data-status="running"] { color: var(--ink); }
+.stages li[data-status="running"] .stage-mark { border-color: var(--graph); border-right-color: transparent; animation: spin .9s linear infinite; }
+.stages li[data-status="done"] .stage-mark { background: var(--graph); border-color: var(--graph); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.live-text { color: var(--muted); font-size: 14px; max-height: 18em; overflow-y: auto; }
 .error strong { display: block; }
 
 /* Compare */
