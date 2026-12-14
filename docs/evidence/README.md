@@ -22,9 +22,9 @@ screenshot folders) refer to the machine they ran on; screenshots are not includ
   (micro sign µ U+00B5 becomes Greek μ U+03BC; `>`, `~`, `-` are kept). Writing one namespace with both
   builds made 9 duplicate Intervention entities in those 5 trials. Each was checked to be referenced only by
   its own trial and to have a 0.3.0 counterpart, then deleted (`deleted: 9`).
-- `final_verify.log`: 39,092 entities; completeness over 876 trials: 94,596 expected relations, 0 missing,
+- `final_verify.txt`: 39,092 entities; completeness over 876 trials: 94,596 expected relations, 0 missing,
   0 failing trials, 0 extra current relations.
-- `verify_final.out`: entity and edge counts by type, 0 critical lint issues, 0 consistency mismatches, eGFR
+- `verify_final.txt`: entity and edge counts by type, 0 critical lint issues, 0 consistency mismatches, eGFR
   criteria in 179 inclusion and 30 exclusion trials.
 
 These verify the graph written with the **v3** criteria. PR #52's fixed `ckd_criteria_v4.json` changes 76
