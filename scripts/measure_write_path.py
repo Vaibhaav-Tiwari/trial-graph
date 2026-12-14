@@ -85,6 +85,23 @@ def docker_restarts() -> int:
                               capture_output=True, text=True, check=True).stdout.strip())
 
 
+PPR_QUESTIONS = ["Which trials exclude patients with eGFR below 30?", "Phase 3 trials in chronic kidney disease",
+                 "trials requiring HbA1c above 7%"]
+
+
+async def ppr_latency(graph, repeats: int = 3) -> dict:
+    """Wall time of graph_rag's PPR retrieve on the measured namespace, after the last stage."""
+    from trialgraph.graph_rag import PPR_BUDGET_TOKENS
+
+    runs = []
+    for q in PPR_QUESTIONS:
+        for _ in range(repeats):
+            t = time.perf_counter()
+            await graph.retrieve(q, strategy="ppr", skip_hubs=True, numbered=True, budget_tokens=PPR_BUDGET_TOKENS)
+            runs.append(round((time.perf_counter() - t) * 1000))
+    return {"questions": PPR_QUESTIONS, "runs_ms": runs, "median_ms": sorted(runs)[len(runs) // 2]}
+
+
 async def _run(args: argparse.Namespace) -> int:
     import dataclasses
 
@@ -107,11 +124,12 @@ async def _run(args: argparse.Namespace) -> int:
 
         try:
             records = await measure(sizes, ingest, docker_mem_gib, docker_restarts)
+            ppr = await ppr_latency(graph) if args.ppr else None
         finally:
             await clear_namespace(graph)
     ok, reasons = gate(records)
     report = {"indication": args.indication, "namespace": namespace, "write_batch": args.batch,
-              "generated_at": datetime.now(UTC).isoformat(timespec="seconds"), "records": records,
+              "generated_at": datetime.now(UTC).isoformat(timespec="seconds"), "records": records, "ppr": ppr,
               "gate": {"passed": ok, "reasons": reasons, "mem_cap_gib": MEM_CAP_GIB, "growth_cap": GROWTH_CAP}}
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -120,6 +138,8 @@ async def _run(args: argparse.Namespace) -> int:
         print(f"{r['trials']:>4} trials  {r['relations']:>6} relations  {r['seconds']:>8.1f} s  "
               f"{r['seconds_per_trial']:.3f} s/trial  mem {r['start_mem_gib']:.2f} -> {r['peak_mem_gib']:.2f} GiB  "
               f"restarts {r['restarts']}")
+    if ppr:
+        print(f"ppr retrieve: median {ppr['median_ms']} ms over {len(ppr['runs_ms'])} runs")
     print("gate:", "PASS" if ok else "FAIL: " + "; ".join(reasons))
     return 0 if ok else 1
 
@@ -129,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--indication", required=True)
     p.add_argument("--sizes", default="25,100,250")
     p.add_argument("--batch", type=int, default=25, help="relations per insert call (ingest.WRITE_BATCH is 25)")
+    p.add_argument("--ppr", action="store_true", help="also time PPR retrieval after the last stage")
     p.add_argument("--out", default="reports/write_path.json")
     return asyncio.run(_run(p.parse_args(argv)))
 
