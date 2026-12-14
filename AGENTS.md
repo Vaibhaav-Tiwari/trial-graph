@@ -49,7 +49,7 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 |---|---|
 | Accuracy against a fair baseline | `reports/eval_summary.md`, `reports/eval_results.json` (`summary.*`), `claims.json` |
 | Fairness: token-matched baseline, same LLM, prompt and grader | `src/trialgraph/vector_rag.py:220` (`retrieve_hybrid`, filled to TrialGraph's token count), `src/trialgraph/llm.py` (`SYSTEM_PROMPT`, `build_user_prompt`), `src/trialgraph/grader.py:101` |
-| Structural work a vector index cannot do | Set questions over every trial through the fact table: `src/trialgraph/graph_rag.py:220`; trace `653d8a1dc9af87b2` in `docs/x_article.md` |
+| Structural work a vector index cannot do | Set questions over every trial through the fact table: `src/trialgraph/graph_rag.py:244`; trace `653d8a1dc9af87b2` in `docs/x_article.md` |
 | Reproducibility | `make verify`, `make eval-replay`, `make eval`; README "Rerunning the benchmark" |
 | GTM: buyer, pain, wedge | `docs/gtm_brief.md` (buyer, Tufts amendment costs, pricing hypothesis, product comparison) |
 
@@ -61,11 +61,11 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 | Graph opened on HydraDB with strict schema validation | `src/trialgraph/ingest.py:448` (`open_graph`, `schema_mode="strict"` at line 455) |
 | Deterministic ingestion of each protocol version with its `event_time` | `src/trialgraph/ingest.py:343`, `src/trialgraph/ingest.py:429` (`insert.text`) |
 | Write batches of 25 relations (HydraDB full-scan workaround) | `src/trialgraph/ingest.py:412` |
-| No-LLM answerability gate | `src/trialgraph/graph_rag.py:143` (`check_answerable`) |
-| PPR passage retrieval with numbered evidence | `src/trialgraph/graph_rag.py:156` (`retrieve(..., strategy="ppr", numbered=True)`) |
-| Per-trial typed-edge traversal (the fact table) | `src/trialgraph/graph_rag.py:220` (`neighbors(trial, depth=2)`) |
-| Point-in-time reads (`as_of`) for the amendment redline | `src/trialgraph/api.py:493` (`neighbors(..., as_of=at)`), `src/trialgraph/api.py:93` (`redline`) |
-| Reviewer sign-off in a separate namespace | `src/trialgraph/api.py:585` (`relations.certify`) |
+| No-LLM answerability gate | `src/trialgraph/graph_rag.py:157` (`check_answerable`) |
+| PPR passage retrieval with numbered evidence | `src/trialgraph/graph_rag.py:170` (`retrieve(..., strategy="ppr", numbered=True)`) |
+| Per-trial typed-edge traversal (the fact table) | `src/trialgraph/graph_rag.py:244` (`neighbors(trial, depth=2)`) |
+| Point-in-time reads (`as_of`) for the amendment redline | `src/trialgraph/api.py:567` (`neighbors(..., as_of=at)`), `src/trialgraph/api.py:94` (`redline`) |
+| Reviewer sign-off in a separate namespace | `src/trialgraph/api.py:659` (`relations.certify`) |
 
 ## Where TrialGraph loses or is limited
 
