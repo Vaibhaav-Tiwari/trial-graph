@@ -4,13 +4,15 @@
 
 Output: web/ with web/recorded.js loaded before app.js, the recordings under /_recorded/, the repo's published
 reports under /reports/ (the files the pages link to, verbatim), and vercel.json. No server, database or model key is
-involved; `vercel deploy dist` publishes it. Fails if a recording contains an internal name.
+involved; `vercel deploy dist` publishes it. Fails if a recording contains an internal name, or if index.html
+loads a local file the build does not have.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -26,6 +28,14 @@ WORDING = [
      "The last columns show the live app's system (v2) on the same question; Compare shows its recorded answer."),
     (">Compare live</a>", ">Compare (recorded)</a>"),
 ]
+
+
+def missing_assets(out: Path) -> list[str]:
+    """Local files index.html loads (src/href) that are not in the build, e.g. a directory a gitignore kept out."""
+    html = (out / "index.html").read_text()
+    refs = re.findall(r"""(?:src|href)=["']([^"'#?]+)""", html)
+    local = {r.lstrip("/") for r in refs if not re.match(r"(https?:|data:|mailto:|//)", r) and r.strip("/")}
+    return sorted(r for r in local if not (out / r).is_file())
 
 
 def build(out: Path) -> None:
@@ -61,6 +71,8 @@ def build(out: Path) -> None:
              if (m := LEAK.search(p.read_text()))]
     if leaks:
         sys.exit("internal names in the build:\n" + "\n".join(leaks))
+    if missing := missing_assets(out):
+        sys.exit("index.html references files the build does not have (not committed?):\n" + "\n".join(missing))
     meta = index["meta"]
     print(f"built {out}: {meta['questions']} questions, {meta['comparisons']} comparisons, "
           f"recorded {meta['recorded_at']} at {meta['commit'][:7]}")
