@@ -18,7 +18,7 @@ from fastapi import HTTPException
 
 log = logging.getLogger(__name__)
 
-GRAPH_DOWN = "The graph database is not responding right now, so no answer was produced. Try again in a minute."
+GRAPH_DOWN = "The graph database is not responding right now. Try again in a minute."
 NO_KEY = "This server has no language model key configured, so it cannot write answers."
 LLM_FAILED = "The language model service returned an error, so no answer was produced. Try again in a minute."
 TIMED_OUT = "The answer took too long and was stopped. The graph may be busy; try again in a minute."
