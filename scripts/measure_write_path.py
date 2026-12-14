@@ -101,7 +101,7 @@ async def _run(args: argparse.Namespace) -> int:
         async def ingest(start: int, stop: int) -> int:
             total = 0
             for nct in ncts[start:stop]:
-                total += (await ingest_trial(graph, trial_documents(corpus[nct])))["relations_written"]
+                total += (await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True)))["relations_written"]
             return total
 
         try:

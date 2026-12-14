@@ -163,10 +163,13 @@ class _Builder:
             rec["evidence"].append({"quote": quote})
 
 
-def build_document(study: dict[str, Any], *, event_time: str | None = None) -> TrialDocument:
+def build_document(study: dict[str, Any], *, event_time: str | None = None, first_posted: bool = False,
+                   ) -> TrialDocument:
     """Render one CT.gov v2 study as markdown and build its facts. Pure and deterministic.
 
     ``event_time`` defaults to the first-posted date; protocol versions pass their effective date.
+    ``first_posted`` adds Trial -[FIRST_POSTED]-> FirstPosted (contracts.first_posted_id), the anchor of the
+    aggregation ``before`` filter. Indication ingest sets it; the benchmark documents stay as they were.
     """
     ps = study["protocolSection"]
     ident = ps["identificationModule"]
@@ -205,7 +208,12 @@ def build_document(study: dict[str, Any], *, event_time: str | None = None) -> T
         b.line(f"Start date: {start}")
     first_post = (status.get("studyFirstPostDateStruct") or {}).get("date")
     if first_post:
-        b.line(f"First posted: {first_post}")
+        q = b.line(f"First posted: {first_post}")
+        if first_posted:
+            from trialgraph.contracts import first_posted_id
+
+            day = _date(first_post)
+            b.relate(trial, "FIRST_POSTED", b.entity("FirstPosted", day, eid=first_posted_id(day)), q)
 
     sponsor = (ps.get("sponsorCollaboratorsModule") or {}).get("leadSponsor", {}).get("name")
     if sponsor:
@@ -329,7 +337,8 @@ def build_document(study: dict[str, Any], *, event_time: str | None = None) -> T
     return TrialDocument(nct, markdown, facts, event_time or _date(first_post), version, b.lines)
 
 
-def trial_documents(study: dict[str, Any], versions: list | None = None) -> list[TrialDocument]:
+def trial_documents(study: dict[str, Any], versions: list | None = None, *, first_posted: bool = False,
+                    ) -> list[TrialDocument]:
     """Documents to write for one trial, oldest first.
 
     Without history this is the current record dated at first posting. With history, each protocol
@@ -339,12 +348,13 @@ def trial_documents(study: dict[str, Any], versions: list | None = None) -> list
     protocolSection would re-split unchanged criteria and look like an amendment.
     """
     if not versions:
-        return [build_document(study)]
-    docs = [build_document(v.study, event_time=v.effective_at) for v in versions]
+        return [build_document(study, first_posted=first_posted)]
+    docs = [build_document(v.study, event_time=v.effective_at, first_posted=first_posted) for v in versions]
     status = study["protocolSection"].get("statusModule", {})
     last_update = _date((status.get("lastUpdatePostDateStruct") or {}).get("date")) or versions[-1].effective_at
     final = {**study, "protocolSection": versions[-1].study["protocolSection"]}
-    docs.append(build_document(final, event_time=max(last_update, versions[-1].effective_at)))
+    docs.append(build_document(final, event_time=max(last_update, versions[-1].effective_at),
+                               first_posted=first_posted))
     return docs
 
 
@@ -408,7 +418,7 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
     start = time.perf_counter()
     async with open_graph(dataclasses.replace(settings, namespace=ind.namespace)) as graph:
         for i, nct in enumerate(sorted(corpus), 1):
-            result = await ingest_trial(graph, trial_documents(corpus[nct]))
+            result = await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True))
             out["unchanged" if result["skipped"] else "trials_written"] += 1
             out["entities"] += result["entities_written"]
             out["relations"] += result["relations_written"]
