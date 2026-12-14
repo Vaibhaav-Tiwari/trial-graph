@@ -155,14 +155,12 @@ def test_benchmark_and_certify(page):
         img.scroll_into_view_if_needed()
         page.wait_for_function("(i) => i.complete && i.naturalWidth > 0", arg=img)
     check_page(page)
-    # Sign-off stores nothing on the hosted demo; it says so instead of pretending.
+    # Read-only: no write action is offered.
     page.goto(page.site + "/#/ask")
     page.click(f'.preset[data-q="{ASK_EXAMPLE}"]')
     page.wait_for_selector("#answer .recorded-note")
     page.click("#view-ask .edge-list summary")
     page.evaluate("document.querySelectorAll('#path details').forEach((d) => { d.open = true; })")
-    btn = page.query_selector("#path .certify")
-    if btn:
-        btn.click()
-        page.wait_for_selector("#path .error")
-        assert "hosted demo" in page.inner_text("#path .error")
+    assert "turned off on this public demo" in page.inner_text("#signoff-note")
+    assert page.query_selector_all("#path .edge"), "no edges shown"
+    assert not page.query_selector_all("button.certify, .certify")

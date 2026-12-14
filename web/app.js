@@ -100,10 +100,17 @@ function setAnswersOff(off) {
 }
 const NO_KEY_NOTE = "Answers are off: this server has no language model key configured.";
 
+let READ_ONLY = false; // the public demo turns sign-off off (TRIALGRAPH_READ_ONLY)
+
 async function loadHealth() {
   const el = $("#health");
   try {
     const h = await api("/health", { signal: AbortSignal.timeout(8000) });
+    READ_ONLY = Boolean(h.read_only);
+    if (READ_ONLY) {
+      const note = $("#signoff-note");
+      if (note) note.textContent = "Typed edges read from HydraDB. Sign-off (Certify) is turned off on this public demo.";
+    }
     el.className = `health ${h.hydradb ? "ok" : "bad"}`;
     el.textContent = h.recorded ? "Recorded answers" : h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key")
       : "Graph not responding";
@@ -437,7 +444,8 @@ function edgeRow(e, i) {
       <span class="node"><span class="type">${esc(e.src_type)}</span><span class="label" title="${esc(e.src_label)}">${esc(e.src_label)}</span></span>
       <span class="rel">${esc(relWords(e.rel_type))}</span>
       <span class="node"><span class="type">${esc(e.dst_type)}</span><span class="label" title="${esc(e.dst_label)}">${esc(e.dst_label)}</span></span>
-      <span class="sign">${c ? badgeHtml(c) : `<button type="button" class="certify">Certify</button>`}</span>
+      <span class="sign">${c ? badgeHtml(c) : READ_ONLY ? `<span class="muted small">Sign-off off on this demo</span>`
+        : `<button type="button" class="certify">Certify</button>`}</span>
     </div>`;
 }
 

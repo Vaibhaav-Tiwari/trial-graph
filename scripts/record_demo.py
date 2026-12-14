@@ -98,7 +98,8 @@ class Recorder:
         h = self.call("GET", "/health").json()
         if not (h.get("hydradb") and h.get("llm_key_present")):
             sys.exit(f"the server is not ready to record from: {({k: h.get(k) for k in PUBLIC_HEALTH})}")
-        self.save("get/health.json", {k: h.get(k) for k in PUBLIC_HEALTH})
+        # The hosted demo is read-only whatever the recorded server was: the UI hides sign-off.
+        self.save("get/health.json", {**{k: h.get(k) for k in PUBLIC_HEALTH}, "read_only": True})
         trials = self.call("GET", "/trials").json()
         for path, rel in (("/trials", "get/trials.json"), ("/benchmark/summary", "get/benchmark_summary.json"),
                           ("/reports/charts", "get/reports_charts.json")):
@@ -209,6 +210,9 @@ def main() -> None:
     ap.add_argument("--url", required=True, help="running TrialGraph server, e.g. http://127.0.0.1:8000")
     ap.add_argument("--commit", default=None, help="git commit the server runs (default: this checkout's HEAD)")
     ap.add_argument("--with-check", action="store_true", help="also record the Protocol check preset (indication node)")
+    ap.add_argument("--only", choices=("all", "answers", "amendments"), default="all",
+                    help="answers: /query and /compare only; amendments: /trials data (and --with-check) only")
+    ap.add_argument("--workers", type=int, choices=(1, 2), default=2, help="requests at once (at most 2)")
     ap.add_argument("--limit", type=int, default=None, help="record only the first N tier_a questions (a dry run)")
     ap.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args()
@@ -233,12 +237,14 @@ def main() -> None:
             print(f"  {done} done, {len(rec.failures)} failed", flush=True)
             (a.out / "index.json").write_text(json.dumps(rec.index, ensure_ascii=False, indent=0))
 
-    rec.amendments(trials)
-    if a.with_check:
-        rec.draft_check(json.loads((a.out / "get" / "draft_check_preset.json").read_text()))
-    with ThreadPoolExecutor(max_workers=2) as pool:  # never more than two requests at once
-        list(pool.map(lambda q: one(rec.compare, q), compares))
-        list(pool.map(lambda q: one(rec.query, q), asks))
+    if a.only in ("all", "amendments"):
+        rec.amendments(trials)
+        if a.with_check:
+            rec.draft_check(json.loads((a.out / "get" / "draft_check_preset.json").read_text()))
+    if a.only in ("all", "answers"):
+        with ThreadPoolExecutor(max_workers=a.workers) as pool:  # never more than two requests at once
+            list(pool.map(lambda q: one(rec.compare, q), compares))
+            list(pool.map(lambda q: one(rec.query, q), asks))
 
     rec.index["meta"] = {
         "recorded_at": datetime.now(UTC).isoformat(timespec="seconds"),
