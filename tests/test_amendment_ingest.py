@@ -105,26 +105,28 @@ def test_cli_refuses_a_namespace_it_was_not_asked_to_write(tmp_path):
         _main(["--indication", "ckd", "--amendments", str(tmp_path / "x.json"), "--confirm-namespace", "trialgraph_eval"])
 
 
-def test_writer_is_recorded_and_single_call_writes_pass_the_chunk_guard():
-    import asyncio
-
-    from trialgraph.amendment_ingest import _require_chunk_safe, selfgraph_writer
+def test_writer_is_recorded():
+    from trialgraph.amendment_ingest import selfgraph_writer
 
     assert selfgraph_writer().startswith("selfgraph 0.3.0 (")
-    asyncio.run(_require_chunk_safe(1))
 
 
-def test_chunk_guard_awaits_an_async_guard(monkeypatch):
+def test_ingest_awaits_mains_chunk_guard_for_its_single_call(monkeypatch):
     import asyncio
 
     from trialgraph import ingest
-    from trialgraph.amendment_ingest import _require_chunk_safe
+    from trialgraph.amendment_ingest import ingest_amendments
 
     seen = []
 
     async def guard(n):
         seen.append(n)
+        raise RuntimeError("stop before opening a graph")
 
-    monkeypatch.setattr(ingest, "require_chunk_safe_selfgraph", guard, raising=False)
-    asyncio.run(_require_chunk_safe(1))
+    monkeypatch.setattr(ingest, "require_chunk_safe_selfgraph", guard)
+    import pytest
+
+    from trialgraph.config import Settings
+    with pytest.raises(RuntimeError, match="stop before"):
+        asyncio.run(ingest_amendments(Settings(), "trialgraph_scratch_x", {}, {}, version="v"))
     assert seen == [1]
