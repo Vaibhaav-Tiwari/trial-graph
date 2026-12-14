@@ -10,8 +10,8 @@ dated to the wrong version. The diff is per (variable, kind):
   canonical units ("egfr >= 30 mL/min/1.73m2" becomes ">= 30 mL/min/1.73m2");
 - "uncertain": an apparent add/remove that may not be one. Either the other state has an unparsed clause that
   mentions the variable (it may only have moved into a clause the normalizer can't read), or the variable is not in
-  the concept table (an extractor slug, which can change when a clause is merely reworded). Shown with that caveat,
-  never counted as an amendment.
+  the concept table (an extractor slug, which can change when a clause is merely reworded; any change to a slug is
+  uncertain). Shown with that caveat, never counted as an amendment.
 
 No arithmetic is done on values: they are compared as the normalizer stored them.
 """
@@ -122,7 +122,9 @@ def diff_states(old: NormalizedState, new: NormalizedState, *, coverage: str) ->
         if b0 == b1:
             continue
         concept = variable in load_concepts()
-        if b0 and b1:
+        if not concept:
+            change = "uncertain"  # extractor slugs aren't stable identities across rewordings: never counted
+        elif b0 and b1:
             change = "threshold_changed"
         elif b1:
             change = "added" if concept and not _mentioned_in_unparsed(variable, kind, old) else "uncertain"

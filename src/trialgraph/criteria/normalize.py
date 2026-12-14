@@ -30,10 +30,33 @@ def _unparsed(kind: Kind, evidence: Evidence, parser=None) -> list[CriterionProp
                            parser=parser, evidence=evidence)]
 
 
+_ULN_TEXT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:x|×|\*|-?times)?\s*(?:the\s+)?(?:(?:institutional\s+)?upper\s+limit\s+of"
+                       r"\s+(?:the\s+)?normal(?:\s+range)?|uln)(?:\s*\(uln\))?\s*$", re.IGNORECASE)
+
+
+def _uln_from_text(p: CriterionProps) -> CriterionProps:
+    """"3 times the upper limit of normal" sent as text is the number 3 in xULN; the number must be in the clause."""
+    if isinstance(p.value, str) and p.unit is None:
+        m = _ULN_TEXT.match(p.value)
+        if m and re.search(rf"(?<![\d.]){re.escape(m.group(1))}(?![\d])", p.evidence.quote):
+            return p.model_copy(update={"value": float(m.group(1)), "unit": "xULN"})
+    return p
+
+
+def _measurement_in_text(value: str) -> bool:
+    """A string value that carries a number with words around it ("3-times the upper limit of normal"), as opposed to
+    a category that happens to use digits ("3 or 4", "3a", "III")."""
+    if not re.search(r"\d", value):
+        return False
+    words = [w for w in re.findall(r"[a-z]+", value.lower()) if len(w) > 1 and w not in ("or", "and", "to")]
+    return bool(words)
+
+
 def _canonical(p: CriterionProps) -> CriterionProps | None:
     """The criterion with a canonical variable and unit, or None when it can't be made comparable."""
     if p.parse_status != "parsed":
         return p
+    p = _uln_from_text(p)
     variable = p.variable or ""
     key = canonical_variable(variable) or canonical_variable(variable.replace("_", " ")) or variable
     concept = load_concepts().get(key)
@@ -49,6 +72,8 @@ def _canonical(p: CriterionProps) -> CriterionProps | None:
     else:
         if p.unit is not None:
             return None
+        if isinstance(p.value, str) and _measurement_in_text(p.value):
+            return None  # a number in text ("3-times the upper limit of normal") never goes in unchecked
         value, unit = p.value, None
     return p.model_copy(update={"variable": key, "category": category, "value": value, "unit": unit})
 
@@ -76,6 +101,9 @@ _EXCEPTION = re.compile(
     re.IGNORECASE,
 )
 _NEGATION = re.compile(r"\b(?:not|no|never|none|neither|nor|without|absence|absent|free of)\b|n't\b", re.IGNORECASE)
+_NON = re.compile(r"\bnon[- ]?\w", re.IGNORECASE)
+_CHANGE = re.compile(r"\b(?:declin\w*|decreas\w*|rising|reduction|change[sd]?|drop|slope|projected|"
+                     r"progression|variab\w*)\b", re.IGNORECASE)
 _NEGATED_COMPARATOR = re.compile(
     r"\b(?:must |should |shall |to )?(?:not|no|never)\s+(?:exceed\w*|more|less|greater|lower|higher|above|below|"
     r"under|over)\b(?:\s+than)?",
@@ -119,12 +147,17 @@ def _bounds_contradict_kind(kind: Kind, props: list[CriterionProps]) -> bool:
 
 
 def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> str | None:
-    """Why a parsed clause must be refused ("exception", "list continuation", "negated exclusion",
-    "unencoded negation"), or None when it may stand."""
+    """Why a parsed clause must be refused ("bounds contradict clause kind", "absent without negation",
+    "rate of change", "exception", "list continuation", "negated exclusion", "unencoded negation"), or None."""
     from trialgraph.criteria.rules import _NEGATED_RRT, _TRAILING_CONNECTOR
 
     if _bounds_contradict_kind(kind, props):
         return "bounds contradict clause kind"
+    raw = " ".join(text.replace("\\", "").split())
+    if any(p.operator == "absent" for p in props) and not (_NEGATION.search(raw) or _NON.search(raw)):
+        return "absent without negation"  # nothing in the clause negates: the extraction inverted it
+    if any(isinstance(p.value, (int, float)) for p in props) and _CHANGE.search(raw):
+        return "rate of change"  # a threshold on a decline or change is not a threshold on the level
     t = _NEGATED_RRT.sub(" ", _BENIGN.sub(" ", " ".join(text.replace("\\", "").split())))
     if _EXCEPTION.search(t):
         return "exception"
