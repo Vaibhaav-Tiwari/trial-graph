@@ -119,7 +119,7 @@ services:
       # Protocol check labels each precedent's amendment-history coverage from these (coverage.coverage_of); the
       # defaults point at a developer's home directory, so the container sets in-container paths.
       TRIALGRAPH_HISTORY_DIR: /app/data/ctgov/history
-      TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/daily-snapshots
+      TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/snapshots
     volumes:
       # The CT.gov version histories `make fetch-data` unpacked on the host (the same ones seed-ind ingests),
       # read-only: without them every precedent would read as "current record only".

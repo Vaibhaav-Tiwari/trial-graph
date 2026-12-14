@@ -85,7 +85,7 @@ def test_app_container_sees_the_version_histories():
     compose = (Path(__file__).resolve().parents[1] / "docker-compose.deploy.yml").read_text()
     app = compose[compose.index("\n  app:"):compose.index("\n  seed:")]
     assert "TRIALGRAPH_HISTORY_DIR: /app/data/ctgov/history" in app
-    assert "TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/daily-snapshots" in app
+    assert "TRIALGRAPH_SNAPSHOT_ROOT: /app/data/ctgov/snapshots" in app
     assert "${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history:ro" in app
 
 
@@ -114,7 +114,12 @@ def test_coverage_defaults_follow_the_data_dir_not_a_home_directory(monkeypatch,
     for var in ("TRIALGRAPH_HISTORY_DIR", "TRIALGRAPH_SNAPSHOT_ROOT", "TRIALGRAPH_DATA_DIR"):
         monkeypatch.delenv(var, raising=False)
     assert coverage.default_history_dir() == REPO_ROOT / "data" / "ctgov" / "history"
-    assert coverage.default_snapshot_root() == REPO_ROOT / "data" / "ctgov" / "daily-snapshots"
+    assert coverage.default_snapshot_root() == REPO_ROOT / "data" / "ctgov" / "snapshots"
+    # Review on #44: the reader's default must be where `make snapshot` writes.
+    from trialgraph.config import Settings
+    from trialgraph.snapshots import snapshot_root
+
+    assert coverage.default_snapshot_root() == snapshot_root(Settings.from_env())
     monkeypatch.setenv("TRIALGRAPH_DATA_DIR", str(tmp_path))
     assert coverage.default_history_dir() == tmp_path / "ctgov" / "history"
     monkeypatch.setenv("TRIALGRAPH_HISTORY_DIR", "/srv/h")

@@ -43,9 +43,10 @@ def default_history_dir() -> Path:
 
 
 def default_snapshot_root() -> Path:
-    """Daily CT.gov snapshots (``<day>/<NCT>.json``, made by a local job, not part of the release):
-    TRIALGRAPH_SNAPSHOT_ROOT, else ``data/ctgov/daily-snapshots``, which a fresh clone does not have."""
-    return Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT") or _data_dir() / "ctgov" / "daily-snapshots")
+    """Daily CT.gov snapshots (``<day>/<NCT>.json``, written by ``make snapshot``, not part of the release):
+    the same root ``snapshots.snapshot_root`` writes to, TRIALGRAPH_SNAPSHOT_ROOT else ``data/ctgov/snapshots``.
+    Only dated ``20*/`` subdirectories count, so the committed top-level files there are not snapshots."""
+    return Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT") or _data_dir() / "ctgov" / "snapshots")
 FULL = FULL_ELIGIBILITY_HISTORY
 CURRENT = CURRENT_ONLY
 PARTIAL_PREFIX = "eligibility history partial"
