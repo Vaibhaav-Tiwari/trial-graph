@@ -116,19 +116,24 @@ ENTITY_TYPES: list[dict] = [
     },
     {
         "name": "Variable",
-        "description": "A normalized eligibility variable, such as eGFR or age (contracts.variable_node_id).",
+        "description": "A normalized eligibility variable, such as eGFR or age (contracts.variable_id).",
         "synonyms": ["eligibility variable"],
     },
     {
         "name": "Constraint",
         "description": "One normalized threshold on a variable, shared by every clause that states it "
-        "(contracts.constraint_name and constraint_node_id).",
+        "(contracts.constraint_name and constraint_id).",
         "synonyms": ["threshold", "eligibility constraint"],
     },
     {
-        "name": "RegistrationEvent",
-        "description": "A trial's first posting; the REGISTERED relation's event_time is the first-posted date.",
+        "name": "FirstPosted",
+        "description": "A first-posted date, shared by the trials posted that day; its name is the ISO date.",
         "synonyms": ["first posted"],
+    },
+    {
+        "name": "ParseStatus",
+        "description": "Whether a clause was normalized: parsestatus:parsed or parsestatus:unparsed.",
+        "synonyms": ["parse status"],
     },
     {"name": "Sponsor", "description": "The lead sponsor organization.", "synonyms": ["sponsor"]},
     {"name": "Phase", "description": "The trial phase, such as Phase 2.", "synonyms": ["trial phase"]},
@@ -161,9 +166,13 @@ RELATION_TYPES: list[dict] = [
     _rel("HAS_MAX_AGE", "Trial", "EligibilityCriterion", from_max=1),
     _rel("HAS_PHASE", "Trial", "Phase", from_max=1),
     # Shape A normalized criteria as graph structure (see contracts.py): queryable in HydraDB Cypher.
+    _rel("HAS_CONSTRAINT", "Trial", "Constraint"),
+    _rel("INCLUDES_VARIABLE", "Trial", "Variable"),
+    _rel("EXCLUDES_VARIABLE", "Trial", "Variable"),
     _rel("CONSTRAINS", "EligibilityCriterion", "Constraint"),
     _rel("OF_VARIABLE", "Constraint", "Variable", from_max=1),
-    _rel("REGISTERED", "Trial", "RegistrationEvent", from_max=1),
+    _rel("HAS_PARSE_STATUS", "EligibilityCriterion", "ParseStatus", from_max=1),
+    _rel("FIRST_POSTED", "Trial", "FirstPosted", from_max=1),
     _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
     _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),
 ]
