@@ -123,8 +123,12 @@ class ExtractCache:
     def __contains__(self, key: str) -> bool:
         return key in self.entries
 
-    def get(self, key: str) -> dict[str, Any] | None:
-        return self.entries.get(key)
+    def get(self, key: str, fp: str | None = None) -> dict[str, Any] | None:
+        """The entry for ``key``; with ``fp``, only when it was made under that extractor fingerprint."""
+        entry = self.entries.get(key)
+        if entry is not None and fp is not None and entry.get("fp") != fp:
+            return None
+        return entry
 
     def put(self, key: str, entry: dict[str, Any]) -> None:
         self.entries[key] = entry
@@ -329,7 +333,34 @@ def is_lead_in(text: str) -> bool:
     return text.rstrip().endswith(":")
 
 
-def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int) -> list[list[tuple[str, Kind]]]:
+DEFAULT_MODEL = "anthropic/claude-sonnet-4-6"
+
+
+def _GUARD_SOURCES() -> str:
+    """The source of every check applied to a reply before it is cached."""
+    import inspect
+
+    return "".join(inspect.getsource(f) for f in (_check, _split_keeps_logic, _numbers_in, classify_failure,
+                                                               _root_cause, _parse_error_types))
+
+
+def extractor_fingerprint(model: str) -> str:
+    """Hash of everything that decides a cached result: version, prompt, wire schema, guards and model.
+
+    Each cache entry stores it; an entry with another fingerprint is a miss, so a change to any of these
+    re-extracts the affected clauses instead of reusing results made under other rules.
+    """
+    parts = [str(EXTRACTOR_VERSION), SYSTEM_PROMPT, json.dumps(BatchOut.model_json_schema(by_alias=True),
+             sort_keys=True), _GUARD_SOURCES(), model]
+    return hashlib.sha256("\n\x1f".join(parts).encode()).hexdigest()[:16]
+
+
+def _model_of(llm: Any) -> str:
+    return str(getattr(llm, "model", None) or DEFAULT_MODEL)
+
+
+def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int,
+             fp: str | None = None) -> list[list[tuple[str, Kind]]]:
     """Distinct cache misses, in input order, cut into batches."""
     seen: set[str] = set()
     misses: list[tuple[str, Kind]] = []
@@ -337,17 +368,18 @@ def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int) -> lis
         key = clause_key(text, kind)
         if is_lead_in(text):
             continue
-        if key not in cache and key not in seen:
+        if cache.get(key, fp) is None and key not in seen:
             seen.add(key)
             misses.append((text, kind))
     return [misses[i:i + batch_size] for i in range(0, len(misses), batch_size)]
 
 
 def estimate_cost(items: Sequence[Item], *, cache: ExtractCache, price: Price | None = None,
-                  batch_size: int = BATCH_SIZE) -> float:
+                  batch_size: int = BATCH_SIZE, model: str = DEFAULT_MODEL) -> float:
     """Cost of extracting the clauses not in the cache, priced per call by ``price``."""
     price = price or expected_price()
-    return sum(price(SYSTEM_PROMPT, build_user_prompt(b)) for b in _batches(items, cache, batch_size))
+    return sum(price(SYSTEM_PROMPT, build_user_prompt(b)) for b in _batches(items, cache, batch_size,
+                                                                     extractor_fingerprint(model)))
 
 
 class BudgetExceeded(RuntimeError):
@@ -376,7 +408,8 @@ async def extract_clauses(
     ``stats``, when given, receives ``calls``, ``spent_usd`` and ``failed_batches`` (one reason per batch).
     """
     price = price or worst_case_price()
-    batches = _batches(items, cache, batch_size)
+    fp = extractor_fingerprint(_model_of(llm))
+    batches = _batches(items, cache, batch_size, fp)
     state: dict[str, Any] = {"spent": 0.0, "calls": 0, "stopped": None, "failed": []}
     gate = asyncio.Semaphore(concurrency)
 
@@ -423,11 +456,11 @@ async def extract_clauses(
                 if reason and reason.startswith("provider"):
                     return  # not cached: a later run retries these clauses
                 for text, kind in batch:
-                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason, **failure})
+                    cache.put(clause_key(text, kind), {"criteria": None, "reason": reason, **failure, "fp": fp})
                 return
             by_index = {c.index: c for c in reply.clauses}
             for i, (text, kind) in enumerate(batch):
-                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text, kind)})
+                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text, kind), "fp": fp})
 
     try:
         # Every batch settles (return_exceptions) before the cache is saved, so no paid result is lost.
@@ -442,4 +475,4 @@ async def extract_clauses(
     if state["stopped"]:
         raise BudgetExceeded(state["stopped"])
 
-    return [_props(cache.get(clause_key(text, kind)), kind, ev) for text, kind, ev in items]
+    return [_props(cache.get(clause_key(text, kind), fp), kind, ev) for text, kind, ev in items]

@@ -347,3 +347,42 @@ def test_split_must_keep_the_clause_logic(tmp_path, text, kind, status):
     out = asyncio.run(extract_clauses([_item(text, kind)], llm=llm, cache=ExtractCache(tmp_path / "c.json"),
                                       price=_price(0.0)))
     assert out[0][0].parse_status == status
+
+
+def test_entries_carry_a_fingerprint_and_mismatches_are_misses(tmp_path):
+    from trialgraph.criteria.extract import extractor_fingerprint
+
+    path = tmp_path / "c.json"
+    llm = FakeLLM({DIABETES: [_crit("type_1_diabetes", "present")]})
+    llm.model = "anthropic/claude-sonnet-4-6"
+    asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    entry = ExtractCache(path).get(clause_key(DIABETES, "exclusion"))
+    assert entry["fp"] == extractor_fingerprint("anthropic/claude-sonnet-4-6")
+    # Same fingerprint: reused. Another model: a miss, extracted again.
+    asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert len(llm.calls) == 1
+    llm.model = "anthropic/claude-other"
+    asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert len(llm.calls) == 2
+
+
+def test_fingerprint_covers_prompt_schema_guards_and_model(monkeypatch):
+    from trialgraph.criteria import extract as X
+
+    base = X.extractor_fingerprint("m")
+    assert X.extractor_fingerprint("m2") != base
+    monkeypatch.setattr(X, "SYSTEM_PROMPT", X.SYSTEM_PROMPT + " ")
+    assert X.extractor_fingerprint("m") != base
+    monkeypatch.undo()
+    monkeypatch.setattr(X, "_GUARD_SOURCES", lambda: "changed guard")
+    assert X.extractor_fingerprint("m") != base
+
+
+def test_entry_without_fingerprint_is_a_miss(tmp_path):
+    path = tmp_path / "c.json"
+    cache = ExtractCache(path)
+    cache.put(clause_key(DIABETES, "exclusion"), {"criteria": [_crit("stale", "present")]})
+    cache.save()
+    llm = FakeLLM({DIABETES: [_crit("type_1_diabetes", "present")]})
+    [[p]] = asyncio.run(extract_clauses([_item(DIABETES)], llm=llm, cache=ExtractCache(path), price=_price(0.0)))
+    assert p.variable == "type_1_diabetes" and len(llm.calls) == 1
