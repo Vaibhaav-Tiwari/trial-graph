@@ -17,12 +17,14 @@ What `make verify` checks (`scripts/verify.py`):
   must match.
 - It recomputes each system's summary (accuracy, tokens, cost, grounding, the chart inputs) from the
   records. The result must equal the stored summary.
-- It checks each of the 31 claims in `claims.json` against its evidence file and JSON path.
+- It checks each of the 41 claims in `claims.json` against its evidence file and JSON path.
 - It runs `scripts/fill_article.py --check`, which fails on any number in the article or README `## Results`
-  that is not in `eval_results.json`.
+  that is not in `eval_results.json`. Numbers for the `trialgraph_v2` rerun may come from
+  `eval_v2_results.json`; its dev/test/all figures are recomputed from the records, and `--check` fails if
+  `eval_v2_compare.json` disagrees with them.
 - It runs the unit tests that need no HydraDB.
 
-The last line reads `PASS: 42/42 checks passed in N s`.
+The last line reads `PASS: 52/52 checks passed in N s`.
 
 ## Full reproduction
 
@@ -78,6 +80,25 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 | Per-trial typed-edge traversal (the fact table) | `src/trialgraph/graph_rag.py:244` (`neighbors(trial, depth=2)`) |
 | Point-in-time reads (`as_of`) for the amendment redline | `src/trialgraph/api.py:567` (`neighbors(..., as_of=at)`), `src/trialgraph/api.py:94` (`redline`) |
 | Reviewer sign-off in a separate namespace | `src/trialgraph/api.py:659` (`relations.certify`) |
+
+## Later rerun: `trialgraph_v2`
+
+A separate, disclosed rerun after the published run; the published TrialGraph row (89.6%) is unchanged.
+- What changed: `router.classify` sends aggregate questions to fixed, read-only Cypher templates in
+  `src/trialgraph/benchmark_aggregate.py`; the LLM only phrases the computed result. Other questions take the
+  normal path. It ran on namespace `trialgraph_eval_v2` (`scripts/ingest_eval_v2.py`, `scripts/eval_v2.py`).
+- The templates were written on the dev half only (`reports/split/dev.json`, seed 20261214). The held-out test
+  half (`reports/split/test.json`) is the headline: 96.0% (166/173), against 93.1% (161/173) for the SQL agent
+  and 89.0% (154/173) for published TrialGraph. All 347 questions, which include dev: 96.3% against 92.8%.
+- Against published TrialGraph: 24 wrong-to-right flips, 1 right-to-wrong.
+- 163 questions took a template. Those answers cite computed template rows, not protocol text, and are
+  recorded `grounded=null`; none has a checkable protocol citation. On the other path, 181 of 182 answers
+  (99.5%) pass the verbatim citation check.
+- Cost $2.43 for the run. Evidence: `reports/eval_v2_results.json`, `reports/eval_v2_compare.json`; `make verify`
+  checks the v2 claims in `claims.json` against them. It does not re-grade the v2 records; only
+  `eval_results.json` records are re-graded.
+- Not replayable: the LLM replay cache holds the four original systems only, so `make eval-replay` does not
+  cover `trialgraph_v2` (or the SQL agent and LightRAG).
 
 ## Where TrialGraph loses or is limited
 
