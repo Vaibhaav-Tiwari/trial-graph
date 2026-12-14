@@ -106,6 +106,7 @@ _SPELLINGS: dict[str, str] = {
     "x10^3/mm3": "10^3/uL",
     "kg/m2": "kg/m2",
     "mmhg": "mmHg",
+    "score": "score",
     "year": "years",
     "years": "years",
     "yearsold": "years",
