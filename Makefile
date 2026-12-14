@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache fetch-data
+.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache fetch-data fetch-graph graph-snapshot ingest-criteria
 
 # Installs the exact versions in requirements.lock, so a fresh clone gets the environment the published run
 # replays with (an embedding-library upgrade changes dense/hybrid retrieval and misses the LLM cache).
@@ -134,3 +134,33 @@ DATA_FROM ?=
 fetch-data:
 	@test -n "$(DATA_VERSION)" || { echo "set DATA_VERSION, e.g. make fetch-data DATA_VERSION=2026-12-14.1" >&2; exit 2; }
 	$(PY) scripts/fetch_data.py --version $(DATA_VERSION) $(if $(DATA_FROM),--from-dir $(DATA_FROM))
+
+# The normalized criteria for an indication (W2 output) into trialgraph_$(IND), after `make ingest-indication`.
+CRITERIA ?= data/cache/criteria/$(IND)_criteria_v3.json
+ingest-criteria: up-ind
+	$(PY) -m trialgraph.criteria_ingest --indication $(IND) --criteria $(CRITERIA)
+
+# Fast path: restore the verified indication graph from the release snapshot instead of rebuilding it.
+# Downloads trialgraph-graph-<v>.tar.gz (or reads it from GRAPH_FROM=<dir>), checks SHA256SUMS-graph, stops the
+# indication node, restores its store (REPLACE=1 moves an existing store aside first), starts the node and
+# checks trials, entities and sources against the snapshot manifest.
+GRAPH_VERSION ?= $(DATA_VERSION)
+GRAPH_FROM ?=
+fetch-graph:
+	@test -n "$(GRAPH_VERSION)" || { echo "set GRAPH_VERSION (or DATA_VERSION)" >&2; exit 2; }
+	$(PY) scripts/fetch_graph.py download --version $(GRAPH_VERSION) $(if $(GRAPH_FROM),--from-dir $(GRAPH_FROM))
+	$(MAKE) down-ind
+	$(PY) scripts/fetch_graph.py restore --version $(GRAPH_VERSION) --data-dir "$(INDICATION_HYDRADB_DATA_DIR)" \
+		--container $(IND_CONTAINER) $(if $(REPLACE),--replace)
+	$(MAKE) up-ind
+	$(PY) scripts/fetch_graph.py verify --version $(GRAPH_VERSION) --namespace trialgraph_$(IND)
+
+# Maintainers: snapshot the indication node for a release (counts first, then the store with the node stopped).
+graph-snapshot:
+	@test -n "$(GRAPH_VERSION)" || { echo "set GRAPH_VERSION" >&2; exit 2; }
+	mkdir -p release/$(GRAPH_VERSION)
+	$(PY) scripts/fetch_graph.py counts --namespace trialgraph_$(IND) > release/$(GRAPH_VERSION)/graph-counts.json
+	$(MAKE) down-ind
+	$(PY) scripts/fetch_graph.py build --version $(GRAPH_VERSION) --data-dir "$(INDICATION_HYDRADB_DATA_DIR)" \
+		--counts release/$(GRAPH_VERSION)/graph-counts.json --out-dir release/$(GRAPH_VERSION) --container $(IND_CONTAINER)
+	$(MAKE) up-ind
