@@ -132,3 +132,15 @@ def test_clock_change_keeps_tarball_checksum(release: Path, tmp_path: Path, monk
     assert (out / "SHA256SUMS").read_text() == first_sums
     notes = (out / "RELEASE_NOTES.md").read_text()
     assert "Packaged: 2031-01-01" in notes and notes != first_notes
+
+
+def test_build_info_goes_into_manifest_and_notes(release: Path, tmp_path: Path) -> None:
+    import tarfile
+    src, out = tmp_path / "src", tmp_path / "out_b"
+    build.build_release("t1", indication="ckd", corpus_dir=src / "indications/ckd/2026-12-14",
+                        history_dir=src / "history", criteria_file=src / "ckd_criteria_v3.json",
+                        extract_cache=src / "extract_v2.json", out_dir=out,
+                        build={"selfgraph": "0.3.0 + 11a2417122", "verification": {"trials": 2}})
+    with tarfile.open(out / "trialgraph-data-t1.tar.gz") as t:
+        assert json.loads(t.extractfile("MANIFEST.json").read())["build"]["selfgraph"] == "0.3.0 + 11a2417122"
+    assert "0.3.0 + 11a2417122" in (out / "RELEASE_NOTES.md").read_text()
