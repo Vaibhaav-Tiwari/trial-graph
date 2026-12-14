@@ -15,3 +15,4 @@ reports/replay-build
 
 # release tarballs (make release); not needed in the image
 release/
+dist/
