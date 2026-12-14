@@ -146,9 +146,30 @@ def _bounds_contradict_kind(kind: Kind, props: list[CriterionProps]) -> bool:
     return False
 
 
+_LOWER_WORDS = re.compile(r"≥|>|at least|or (?:more|greater|higher|above|older)|not less than|minimum|greater|more than|"
+                          r"above|\bover\b|exceed", re.IGNORECASE)
+_UPPER_WORDS = re.compile(r"≤|<|or (?:less|lower|below|younger)|not more than|no more than|maximum|up to|less than|"
+                          r"below|\bunder\b|lower than", re.IGNORECASE)
+
+
+def _direction_contradicts_words(raw: str, props: list[CriterionProps]) -> bool:
+    """One numeric bound whose direction the clause's comparator words contradict ("Under 18 years old" stored as
+    age >= 18). Only when the words point one way; strictness wording ("< or =") is not a conflict."""
+    nums = [p for p in props if isinstance(p.value, (int, float)) and p.operator in (">", ">=", "<", "<=")]
+    if len(nums) != 1:
+        return False
+    if re.search(r"\d\s*(?:≤|≥|<|>|=<|=>)\s*[A-Za-z(]", raw):
+        return False  # "15 ≤ eGFR": a comparator written before the name reverses the words; no verdict
+    text = re.sub(r"(?:<|>)\s*(?:or\s*)?=|</=|>/=", lambda m: "≤" if m.group().startswith("<") else "≥", raw)
+    lower, upper = bool(_LOWER_WORDS.search(text)), bool(_UPPER_WORDS.search(text))
+    if lower == upper:
+        return False
+    return (nums[0].operator in (">", ">=")) != lower
+
+
 def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> str | None:
     """Why a parsed clause must be refused ("bounds contradict clause kind", "absent without negation",
-    "rate of change", "exception", "list continuation", "negated exclusion", "unencoded negation"), or None."""
+    "rate of change", "operator contradicts clause", "exception", "list continuation", "negated exclusion", "unencoded negation"), or None."""
     from trialgraph.criteria.rules import _NEGATED_RRT, _TRAILING_CONNECTOR
 
     if _bounds_contradict_kind(kind, props):
@@ -158,6 +179,8 @@ def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> 
         return "absent without negation"  # nothing in the clause negates: the extraction inverted it
     if any(isinstance(p.value, (int, float)) for p in props) and _CHANGE.search(raw):
         return "rate of change"  # a threshold on a decline or change is not a threshold on the level
+    if _direction_contradicts_words(raw, props):
+        return "operator contradicts clause"
     t = _NEGATED_RRT.sub(" ", _BENIGN.sub(" ", " ".join(text.replace("\\", "").split())))
     if _EXCEPTION.search(t):
         return "exception"

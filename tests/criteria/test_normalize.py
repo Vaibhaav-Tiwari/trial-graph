@@ -347,3 +347,24 @@ def test_uln_text_becomes_a_number_in_xuln():
                                                          None, "lab")]})
     [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=ex))
     assert (p.variable, p.operator, p.value, p.unit) == ("bilirubin", "<=", 1.5, "xULN")
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "crit", "status"),
+    [
+        # NCT05510323: exclusion "Under 18 years old" stored as age >= 18 (inverted): refused
+        ("Under 18 years old", "exclusion", ("age", ">=", 18.0, "years", "demographic"), "unparsed"),
+        ("Under 18 years old", "exclusion", ("age", "<", 18.0, "years", "demographic"), "parsed"),
+        ("Serum albumin of at least 3.0 g/dL", "inclusion", ("albumin", "<", 3.0, "g/dL", "lab"), "unparsed"),
+        # both directions written: no verdict from the words, so the criterion stands
+        ("BMI below 18 or above 40 kg/m2", "exclusion", ("bmi", ">", 40.0, "kg/m2", "demographic"), "parsed"),
+        # reversed notation ("15 ≤ eGFR"): no verdict from the words
+        ("CKD stage 3-4 (15 ≤eGFR<60 ml/(min*1.73m2))", "inclusion", ("egfr", ">=", 15.0, "mL/min/1.73m2", "lab"), "parsed"),
+        # strictness wording is not a direction conflict
+        ("Serum potassium < or = 5.5 mEq/L", "inclusion", ("potassium", "<=", 5.5, "mEq/L", "lab"), "parsed"),
+    ],
+)
+def test_operator_direction_must_match_the_clause_words(text, kind, crit, status):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status
