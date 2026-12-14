@@ -114,7 +114,7 @@ def test_ask_outside_the_recording(page):
 
 def test_compare_example_link_and_showcase(page):
     page.goto(page.site + "/#/")
-    page.click("text=Try the question vector RAG gets wrong")
+    page.click("text=Try a question vector RAG gets wrong")
     page.wait_for_selector("#compare-status .recorded-note")
     page.wait_for_selector("#col-graph .final, #col-graph .reasoning-text")
     page.wait_for_selector("#col-hybrid .final, #col-hybrid .reasoning-text")
@@ -156,10 +156,12 @@ def test_benchmark_and_certify(page):
     page.goto(page.site + "/#/benchmark")
     page.wait_for_selector("#bench .result-row.is-graph")
     assert "Compare live" not in page.inner_text("#bench")
-    page.wait_for_selector("#bench .charts img")
-    for img in page.query_selector_all("#bench .charts img"):
-        img.scroll_into_view_if_needed()
-        page.wait_for_function("(i) => i.complete && i.naturalWidth > 0", arg=img)
+    # The accuracy chart at the top: one bar per system plus the labelled v2 rerun, highest first.
+    page.wait_for_selector("#bench-chart .bar-row")
+    labels = [t.strip() for t in page.locator("#bench-chart .bar-label").all_inner_texts()]
+    assert "TrialGraph v1 (published run)" in labels and any(t.startswith("TrialGraph v2") for t in labels)
+    values = [float(v.rstrip("%")) for v in page.locator("#bench-chart .bar-value").all_inner_texts()]
+    assert values == sorted(values, reverse=True)
     check_page(page)
     # Read-only: no write action is offered.
     page.goto(page.site + "/#/ask")
@@ -170,3 +172,25 @@ def test_benchmark_and_certify(page):
     assert "turned off on this public demo" in page.inner_text("#signoff-note")
     assert page.query_selector_all("#path .edge"), "no edges shown"
     assert not page.query_selector_all("button.certify, .certify")
+
+
+def test_overview_landing_judges_and_pickers(page):
+    """Site rework: plain value proposition, numbers from the results files, a judges' guide that says what this
+    deployment is, and question pickers that offer only questions this recording answers."""
+    page.goto(page.site + "/#/")
+    page.wait_for_selector('[data-stat="test"]')
+    assert "876 real kidney-disease trials" in page.inner_text("#overview-title")
+    page.wait_for_function("document.querySelector('[data-stat-label=\"test\"]').textContent.includes('of 173')")
+    assert "recorded answers" in page.inner_text("#judges-mode")
+    nav = [t.strip() for t in page.locator(".site-nav a").all_inner_texts()]
+    assert nav == ["Overview", "Protocol check", "Amendments", "Ask", "Compare", "Benchmark"]
+    check_page(page)
+    page.goto(page.site + "/#/compare")
+    page.click("#view-compare .picker summary")
+    page.wait_for_selector("#view-compare .picker-item")
+    note = page.inner_text("#view-compare .picker-note")
+    items = page.locator("#view-compare .picker-item").count()
+    assert "have recorded comparisons" in note and 0 < items < 347, note
+    page.locator("#view-compare .picker-item").first.click()  # a listed question really answers
+    page.wait_for_selector("#col-graph .final, #col-graph .reasoning-text")
+    check_page(page)

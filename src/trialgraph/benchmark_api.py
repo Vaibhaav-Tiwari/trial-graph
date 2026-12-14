@@ -104,6 +104,7 @@ def live_view(reports_dir: Path) -> dict[str, Any] | None:
         "published_test": acc["trialgraph"]["test"], "sql_test": acc["sql"]["test"],
         "routed": v2["meta"].get("routed_to_templates"), "generated_at": v2["meta"].get("generated_at"),
         "total_cost_usd": s.get("total_cost_usd"),
+        "citation_grounding_rate": s.get("citation_grounding_rate"),
         "correct_by_id": {r["id"]: r["correct"] for r in v2["records"]},
     }
 
@@ -154,6 +155,16 @@ def summary_view(results: EvalResults) -> dict[str, Any]:
         "latency_ratio_vs_hybrid": (tg["latency_p50_ms"] / hy["latency_p50_ms"])
         if tg.get("latency_p50_ms") and hy.get("latency_p50_ms") else None,
     }
+
+
+def questions_view(results: EvalResults) -> list[dict[str, Any]]:
+    if results.data() is None:
+        raise HTTPException(404, "Benchmark results have not been produced on this server yet.")
+    out = []
+    for qid, rs in results._by_id.items():
+        first = next(iter(rs.values()))
+        out.append({"id": qid, "question": first["question"], "question_type": first.get("question_type")})
+    return sorted(out, key=lambda q: (q["question_type"] or "", q["question"]))
 
 
 def question_view(results: EvalResults, qid: str) -> dict[str, Any]:
@@ -220,6 +231,11 @@ def make_router(results: EvalResults) -> APIRouter:
     @router.get("/benchmark/summary")
     async def benchmark_summary() -> dict[str, Any]:
         return summary_view(results)
+
+    @router.get("/benchmark/questions")
+    async def benchmark_questions() -> list[dict[str, Any]]:
+        """Every benchmark question, for the UI's question picker: id, text and question type, in a stable order."""
+        return questions_view(results)
 
     @router.get("/benchmark/questions/{qid}")
     async def benchmark_question(qid: str) -> dict[str, Any]:

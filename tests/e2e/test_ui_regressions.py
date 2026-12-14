@@ -285,3 +285,66 @@ def test_whitespace_submit_clears_old_output(browser):
     assert "Type a question first." in page.inner_text("#answer")
     assert "not responding" not in page.inner_text("#answer")
     server.should_exit = True
+
+
+# Site rework: tooltips, the guided tour, the question picker and the nav order.
+def test_tooltips_explain_terms_and_close(browser):
+    url, _state, server = serve()
+    for w in (1280, 390):
+        page = browser.new_page(viewport={"width": w, "height": 844})
+        page.goto(f"{url}/#/ask")
+        tip = page.locator('.tip[data-tip="as_of"]')
+        tip.focus()
+        page.wait_for_selector("#tooltip:not([hidden])")
+        assert "as it stood" in page.inner_text("#tooltip")
+        box = page.locator("#tooltip").bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= w + 1  # inside the viewport, also on a phone
+        page.keyboard.press("Escape")
+        assert page.is_hidden("#tooltip")
+        tip.click()  # a tap opens it (hover and focus fire first and must not cancel it)
+        assert page.is_visible("#tooltip")
+        page.wait_for_timeout(500)
+        tip.click()  # a second tap closes it
+        assert page.is_hidden("#tooltip")
+        page.close()
+    server.should_exit = True
+
+
+def test_guided_tour_walks_six_pages_and_can_be_skipped(browser):
+    url, _state, server = serve()
+    page = page_at(browser, f"{url}/#/")
+    page.click("#tour-start")
+    page.wait_for_selector(".driver-popover")
+    seen = [page.inner_text(".driver-popover-title")]
+    for _ in range(5):
+        page.click(".driver-popover-next-btn")
+        page.wait_for_timeout(700)
+        seen.append(page.inner_text(".driver-popover-title"))
+    assert seen == ["What TrialGraph is", "Protocol check", "Amendments", "Ask", "Compare", "Benchmark"]
+    assert page.evaluate("location.hash") == "#/benchmark"
+    page.click(".driver-popover-next-btn")  # Done
+    page.wait_for_timeout(300)
+    assert page.locator(".driver-popover").count() == 0
+    assert page.evaluate("localStorage.getItem('tg-tour-done')") == "1"
+    page.click("#tour-start")  # re-openable, and skippable with Escape
+    page.wait_for_selector(".driver-popover")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    assert page.locator(".driver-popover").count() == 0
+    server.should_exit = True
+
+
+def test_question_picker_searches_all_benchmark_questions(browser):
+    url, state, server = serve()
+    page = page_at(browser, f"{url}/#/ask")
+    page.click("#view-ask .picker summary")
+    page.wait_for_selector("#view-ask .picker-item")
+    assert "347 benchmark questions" in page.inner_text("#view-ask .picker-note")
+    page.fill("#ask-picker-search", "Device")
+    page.wait_for_timeout(200)
+    first = page.locator("#view-ask .picker-item").first
+    assert "device" in first.inner_text().lower()
+    first.click()
+    page.wait_for_selector("#metrics:not(.hidden)", timeout=20000)
+    assert state["calls"] == 1
+    server.should_exit = True

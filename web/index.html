@@ -7,6 +7,7 @@
   <meta name="description" content="TrialGraph answers questions across ClinicalTrials.gov protocols from a knowledge graph and cites the protocol text for every claim.">
   <link rel="preload" href="fonts/PublicSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='4' cy='8' r='3' fill='%230b5cad'/%3E%3Ccircle cx='12' cy='8' r='3' fill='%230b5cad'/%3E%3Cpath d='M7 8h2' stroke='%230b5cad' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/driver.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,34 +16,84 @@
     <a class="wordmark" href="#/" aria-label="TrialGraph overview">TrialGraph</a>
     <nav class="site-nav" aria-label="Sections">
       <a href="#/" data-route="overview">Overview</a>
-      <a href="#/compare" data-route="compare">Compare</a>
-      <a href="#/ask" data-route="ask">Ask</a>
-      <a href="#/amendments" data-route="amendments">Amendments</a>
       <a href="#/check" data-route="check">Protocol check</a>
+      <a href="#/amendments" data-route="amendments">Amendments</a>
+      <a href="#/ask" data-route="ask">Ask</a>
+      <a href="#/compare" data-route="compare">Compare</a>
       <a href="#/benchmark" data-route="benchmark">Benchmark</a>
     </nav>
+    <button type="button" id="tour-start" class="tour-button">Take the tour</button>
     <p id="health" class="health" role="status">Checking the graph</p>
   </header>
 
   <main id="main" tabindex="-1">
     <!-- Overview -->
     <section id="view-overview" class="view" aria-labelledby="overview-title">
-      <div class="lede">
-        <h1 id="overview-title">Questions about a set of trials need every trial in the set.</h1>
-        <p class="lede-text">Similarity search returns the passages closest to the question and stops, so a question
-          like "which intervention types appear in both Primary and Other Pre-specified outcome trials" is answered from
-          the handful of protocols it happened to retrieve. TrialGraph reads the protocols as a graph, collects the
-          asked-for facts from every trial, and cites the protocol line behind each one.</p>
+      <div class="hero">
+        <p class="eyebrow">For clinical trial protocol designers</p>
+        <h1 id="overview-title">Check a draft's eligibility criteria against 876 real kidney-disease trials, with
+          every fact cited.</h1>
+        <p class="lede-text">TrialGraph reads ClinicalTrials.gov protocols into a typed graph. Paste your inclusion and
+          exclusion criteria and see, for each one, how many precedent trials use it, where their thresholds sit and
+          where yours falls; open any number to read the protocol line behind it. You can also ask questions across
+          trials and see how a protocol changed between two dates.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#/check">Check a CKD draft</a>
+          <a class="button" href="#/amendments">See a protocol's amendments</a>
+        </div>
       </div>
 
+      <div class="stats" id="overview-stats" aria-label="Headline numbers">
+        <div class="stat"><span class="stat-value">876</span><span class="stat-label">chronic kidney disease
+          trials in the Protocol check, each criterion parsed into a typed threshold</span></div>
+        <div class="stat"><span class="stat-value" data-stat="test">96.0%</span><span class="stat-label"
+          data-stat-label="test">correct on the held-out half of a 347-question benchmark (TrialGraph v2)</span></div>
+        <div class="stat"><span class="stat-value" data-stat="grounded">99.5%</span><span class="stat-label">of
+          retrieved answers cite protocol text that appears verbatim in the record</span></div>
+        <div class="stat"><span class="stat-value" data-stat="versions">5</span><span class="stat-label"
+          data-stat-label="versions">benchmark trials with their full amendment history, readable as of any date</span></div>
+      </div>
+
+      <section class="features" aria-labelledby="features-title">
+        <h2 id="features-title">What you can do</h2>
+        <div class="feature-grid">
+          <a class="feature" href="#/check"><strong>Protocol check</strong><span>Paste a draft's eligibility
+            criteria; see how 876 CKD precedent trials set each threshold, and which trials they are.</span></a>
+          <a class="feature feature-usp" href="#/amendments"><strong>Amendments</strong><span>Read a protocol as it
+            stood on any date and redline two versions: added, revised and retired clauses.</span></a>
+          <a class="feature" href="#/ask"><strong>Ask</strong><span>Ask a question across the benchmark trials; every
+            claim links to the protocol line it came from.</span></a>
+          <a class="feature" href="#/compare"><strong>Compare</strong><span>The same question to hybrid RAG and to
+            TrialGraph, side by side, graded against the benchmark answer.</span></a>
+          <a class="feature" href="#/benchmark"><strong>Benchmark</strong><span>347 questions, six systems, the same
+            model and prompt: accuracy, cost, speed and where TrialGraph loses.</span></a>
+        </div>
+      </section>
+
+      <section class="judges" id="judges" aria-labelledby="judges-title">
+        <h2 id="judges-title">Live demo for judges</h2>
+        <p id="judges-mode" class="judges-mode">This page is served by the TrialGraph app.</p>
+        <ol class="judge-steps">
+          <li><strong>Protocol check:</strong> click <em>Use a CKD draft</em>, then <em>Check draft</em>. Each row
+            shows how many of the 876 trials use that criterion; click a dot on a threshold strip to see the trials
+            that set it.</li>
+          <li><strong>Amendments:</strong> pick a trial, choose two dates, click <em>Show redline</em>.</li>
+          <li><strong>Ask:</strong> click an example, or <em>Browse benchmark questions</em> to pick any of the 347;
+            click a [1] in the answer to read the cited protocol line.</li>
+          <li><strong>Compare:</strong> click the first example; both systems answer and are graded.</li>
+          <li><strong>Benchmark:</strong> the charts at the top; the table and losses below.</li>
+        </ol>
+        <button type="button" class="button" data-tour-start>Take the 1-minute tour</button>
+      </section>
+
       <div class="results" aria-labelledby="results-title">
-        <h2 id="results-title" class="visually-hidden">Benchmark results</h2>
+        <h2 id="results-title">Benchmark results</h2>
         <div id="overview-results" class="result-rows" aria-busy="true"><p class="muted">Loading benchmark results</p></div>
         <p id="overview-caption" class="caption"></p>
       </div>
 
       <div class="actions">
-        <a class="button primary" href="#/compare?id=653d8a1dc9af87b2">Try the question vector RAG gets wrong</a>
+        <a class="button" href="#/compare?id=653d8a1dc9af87b2">Try a question vector RAG gets wrong</a>
         <a class="button" href="#/benchmark">Read the full benchmark</a>
       </div>
 
@@ -64,20 +115,32 @@
     <!-- Compare -->
     <section id="view-compare" class="view" hidden aria-labelledby="compare-title">
       <h1 id="compare-title">Compare</h1>
-      <p class="intro">The same question to hybrid RAG (BM25 and embeddings, matched to TrialGraph's token budget) and
-        to TrialGraph, with the same model and the same prompt.</p>
+      <p class="intro">The same question to <span class="term">hybrid RAG<button type="button" class="tip"
+        data-tip="hybrid" aria-label="What is hybrid RAG?">?</button></span> (keyword and embedding search, given the
+        same token budget as TrialGraph) and to TrialGraph, with the same model and the same prompt. Benchmark questions
+        are graded against their known answer.</p>
       <form id="compare-form" class="question-form">
         <label for="compare-question">Question</label>
         <div class="field-row">
-          <textarea id="compare-question" rows="3" required></textarea>
+          <textarea id="compare-question" rows="3" required placeholder="For example: Which outcome designation (priority level) is most frequently used in trials using Drug interventions?"></textarea>
           <button type="submit" class="button primary">Compare</button>
         </div>
         <p class="key-note small" role="status" hidden>Answers are off: this server has no language model key configured.</p>
-        <div class="presets" role="group" aria-label="Example questions">
-          <span class="muted">Examples:</span>
-          <button type="button" class="link-button" data-compare-id="653d8a1dc9af87b2">Intervention types in both outcome groups</button>
-          <button type="button" class="link-button" data-compare-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Adult eligibility of two trials</button>
+        <div class="chips" role="group" aria-label="Example questions">
+          <button type="button" class="chip link-button" data-compare-id="653d8a1dc9af87b2"><strong>Intervention types in both
+            outcome groups</strong><span>A set question vector search answers from too few trials</span></button>
+          <button type="button" class="chip link-button" data-compare-q="Which outcome designation (priority level) is most frequently used in trials using Drug interventions?"><strong>Most frequent
+            outcome designation</strong><span>A counting question TrialGraph computes from the graph</span></button>
+          <button type="button" class="chip link-button" data-compare-q="Compare the adult eligibility status of &quot;An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis.&quot; and &quot;Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings&quot;"><strong>Adult eligibility of two
+            trials</strong><span>Two named trials, one fact each</span></button>
         </div>
+        <details class="picker" data-picker="compare">
+          <summary>Browse benchmark questions</summary>
+          <label class="visually-hidden" for="compare-picker-search">Search benchmark questions</label>
+          <input type="search" id="compare-picker-search" placeholder="Search, e.g. eligibility, Drug, outcome">
+          <p class="picker-note small muted"></p>
+          <ul class="picker-list"></ul>
+        </details>
       </form>
       <div id="compare-status" class="compare-status" hidden></div>
       <p id="compare-gold" class="gold" hidden></p>
@@ -103,21 +166,33 @@
       <form id="query-form" class="question-form">
         <label for="question">Question</label>
         <div class="field-row">
-          <textarea id="question" rows="3" required placeholder="For example: which trials use a Device intervention, and what is each trial's minimum age?"></textarea>
+          <textarea id="question" rows="3" required placeholder="For example: Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?"></textarea>
           <button type="submit" class="button primary">Ask</button>
         </div>
         <p class="key-note small" role="status" hidden>Answers are off: this server has no language model key configured.</p>
         <div class="field-inline">
           <label for="query-asof">Answer as the protocol stood on</label>
+          <button type="button" class="tip" data-tip="as_of" aria-label="What does the date do?">?</button>
           <input id="query-asof" type="date">
           <span class="muted small">Leave empty for the current record.</span>
         </div>
-        <div class="presets" role="group" aria-label="Example questions">
-          <span class="muted">Examples:</span>
-          <button type="button" class="link-button preset" data-q="Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?">Intervention types in both outcome groups</button>
-          <button type="button" class="link-button preset" data-q='Compare the adult eligibility status of "An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis." and "Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings"'>Adult eligibility of two trials</button>
-          <button type="button" class="link-button preset" data-q="What is the per-patient site budget of the abatacept uveitis trial?">A question the protocols cannot answer</button>
+        <div class="chips" role="group" aria-label="Example questions">
+          <button type="button" class="chip link-button preset" data-q="Which intervention types appear in both Other Pre Specified outcome designation (priority level) trials and Primary outcome designation (priority level) trials?"><strong>Intervention
+            types in both outcome groups</strong><span>Facts gathered from all 13 trials, each cited</span></button>
+          <button type="button" class="chip link-button preset" data-q="Which outcome designation (priority level) is most frequently used in trials using Drug interventions?"><strong>Most
+            frequent outcome designation</strong><span>A count computed from the graph, rows shown</span></button>
+          <button type="button" class="chip link-button preset" data-q="Compare the adult eligibility status of &quot;An Openlabel, Phase II Trial of Abatacept (Orencia) in the Treatment of Refractory Non-infectious Uveitis.&quot; and &quot;Utilizing Holmium Laser for FURS Renal Stone Lithotripsy Comparing Stone Breaking vs. Stone Dusting Settings&quot;"><strong>Adult eligibility of
+            two trials</strong><span>Two named trials, one fact each</span></button>
+          <button type="button" class="chip link-button preset" data-q="What is the per-patient site budget of the abatacept uveitis trial?"><strong>A
+            question the protocols cannot answer</strong><span>TrialGraph says so instead of guessing</span></button>
         </div>
+        <details class="picker" data-picker="ask">
+          <summary>Browse benchmark questions</summary>
+          <label class="visually-hidden" for="ask-picker-search">Search benchmark questions</label>
+          <input type="search" id="ask-picker-search" placeholder="Search, e.g. eligibility, Drug, outcome">
+          <p class="picker-note small muted"></p>
+          <ul class="picker-list"></ul>
+        </details>
       </form>
       <div class="ask-grid">
         <section class="answer-panel" aria-labelledby="answer-title" aria-live="polite">
@@ -140,7 +215,10 @@
     <!-- Amendments -->
     <section id="view-amendments" class="view" hidden aria-labelledby="amend-title">
       <h1 id="amend-title">Protocol amendments</h1>
-      <p class="intro">Read a trial as its protocol stood on any date, and redline it against an earlier date.</p>
+      <p class="intro">Protocols change after a trial starts. Pick a trial, choose an earlier date and a later one, and
+        read the <span class="term">redline<button type="button" class="tip" data-tip="redline"
+        aria-label="What is a redline?">?</button></span>: the clauses added, revised and retired between them, then the
+        protocol as it stood on the later date. Click a date chip to jump to that version.</p>
       <div class="controls">
         <label>Trial <select id="trial-select"></select></label>
         <label>Earlier date <input id="since" type="date"></label>
@@ -157,19 +235,24 @@
     <!-- Benchmark -->
     <section id="view-check" class="view" hidden aria-labelledby="check-title">
       <h1 id="check-title">Protocol check</h1>
-      <p class="intro">Paste a draft's eligibility criteria. Each criterion is compared with the precedent trials
-        in the indication: how many use it, where their thresholds sit, and where your draft falls.</p>
+      <p class="intro">Paste a draft's eligibility criteria. Each criterion is compared with the <span
+        class="term">precedent trials<button type="button" class="tip" data-tip="precedent" aria-label="What are
+        precedent trials?">?</button></span> in the indication: how many use it, where their thresholds sit, and where
+        your draft falls. Not sure what to paste? Click <em>Use a CKD draft</em> for a realistic example.</p>
       <form id="check-form" class="question-form">
         <label for="check-text">Draft eligibility criteria</label>
-        <textarea id="check-text" rows="10" required placeholder="Inclusion Criteria:&#10;* ...&#10;&#10;Exclusion Criteria:&#10;* ..."></textarea>
+        <textarea id="check-text" rows="10" required placeholder="Inclusion Criteria:&#10;* Age 18 years or older&#10;* eGFR of 25 to 60 mL/min/1.73 m2&#10;&#10;Exclusion Criteria:&#10;* Serum potassium greater than 5.5 mmol/L"></textarea>
         <div class="field-inline">
           <span class="pair"><label for="check-indication">Indication</label>
             <select id="check-indication"><option value="ckd">Chronic kidney disease</option></select></span>
           <span class="pair"><label for="check-before">Precedents first posted before</label>
+            <button type="button" class="tip" data-tip="before" aria-label="What does this date do?">?</button>
             <input id="check-before" type="date"></span>
           <button type="submit" class="button primary">Check draft</button>
           <button type="button" id="check-preset" class="link-button">Use a CKD draft</button>
         </div>
+        <p class="small muted preset-note"><strong>Use a CKD draft</strong> fills in a realistic chronic kidney disease
+          draft (age, eGFR, UACR, potassium, blood pressure) to check against the 876 precedent trials.</p>
       </form>
       <div id="check-results" aria-live="polite"></div>
     </section>
@@ -196,6 +279,10 @@
     <div id="drawer-body"></div>
   </aside>
 
+  <!-- Vendored, MIT: Floating UI 1.8 (tooltip positioning) and driver.js 1.14 (guided tour); see web/vendor/. -->
+  <script src="vendor/floating-ui.core.umd.min.js"></script>
+  <script src="vendor/floating-ui.dom.umd.min.js"></script>
+  <script src="vendor/driver.iife.js"></script>
   <script src="graph.js"></script>
   <script src="strip.js"></script>
   <script src="app.js"></script>
