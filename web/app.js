@@ -510,13 +510,28 @@ function leaderHtml(s) {
     `citations, abstention and amendment history. `;
 }
 
+/* The live app runs TrialGraph v2 (aggregate templates). The rows above it are the published run (v1). */
+function liveHtml(s) {
+  const v = s.live;
+  if (!v) return "";
+  return `<div class="live-v2"><h3>The live app: TrialGraph v2</h3>
+    <p>This app answers with <strong>TrialGraph v2</strong>, a later, disclosed rerun: questions about how often
+      something occurs go to fixed graph queries written on a dev half of the questions only. On the held-out test
+      half it scores <strong>${v.test.accuracy.toFixed(1)}%</strong> (${v.test.correct} of ${v.test.n}), against
+      ${v.sql_test.accuracy.toFixed(1)}% for the SQL agent and ${v.published_test.accuracy.toFixed(1)}% for published
+      TrialGraph on the same questions. On all ${v.full.n}, which include the dev half, it scores
+      ${v.full.accuracy.toFixed(1)}%. ${v.routed} answers were counted from the graph; those cite computed rows,
+      not protocol text. The published rows above are the original run (TrialGraph v1) and are unchanged.
+      <a href="/reports/eval_v2_results.json">reports/eval_v2_results.json</a></p></div>`;
+}
+
 /* ---------- Overview ---------- */
 
 async function loadOverview() {
   const rows = $("#overview-results");
   try {
     const s = await getSummary();
-    rows.innerHTML = resultRowsHtml(s);
+    rows.innerHTML = `<p class="run-label">Published benchmark run (TrialGraph v1)</p>` + resultRowsHtml(s) + liveHtml(s);
     rows.setAttribute("aria-busy", "false");
     $("#overview-caption").textContent = `${s.questions} questions about the ${s.corpus_trials} protocols in the ` +
       `benchmark set, answered by every system with the same model (${s.llm_model}, temperature ${s.llm_temperature}) ` +
@@ -525,8 +540,10 @@ async function loadOverview() {
     const graph = s.systems.find((x) => x.key === "trialgraph");
     $("#overview-loses").innerHTML = `<strong>Where it loses.</strong> ${leaderHtml(s)}TrialGraph is also slower: its median answer takes ` +
       `${ms(graph.latency_p50_ms)}, ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's ${ms(hybrid.latency_p50_ms)}. ` +
-      `It is wrong on ${s.losses.length} question${s.losses.length === 1 ? "" : "s"} that a vector baseline gets right, ` +
-      `mostly rankings of how often each outcome designation occurs. <a href="#/benchmark">See them in the benchmark</a>.`;
+      `In the published run (v1) it is wrong on ${s.losses.length} question${s.losses.length === 1 ? "" : "s"} that a ` +
+      `vector baseline gets right, mostly rankings of how often each outcome designation occurs` +
+      (s.live ? `; the live app (v2) gets ${s.losses.filter((l) => l.live_correct).length} of them right by counting ` +
+        `from the graph` : "") + `. <a href="#/benchmark">See them in the benchmark</a>.`;
   } catch (err) {
     rows.innerHTML = errorHtml(err, "Benchmark results are not available.");
   }
@@ -883,7 +900,9 @@ async function loadBench() {
       <p class="bench-meta">${s.questions} questions about ${s.corpus_trials} protocols, run on ${esc(readableDate(s.generated_at))}
         with ${esc(s.llm_model)} at temperature ${s.llm_temperature} for every system. Every number on this page is read from
         <a href="/reports/eval_results.json">reports/eval_results.json</a>, which <code>make eval</code> writes.</p>
+      <p class="run-label">Published benchmark run (TrialGraph v1)</p>
       <div class="result-rows">${resultRowsHtml(s)}</div>
+      ${liveHtml(s)}
 
       <section class="bench-section" aria-labelledby="b-sys">
         <h2 id="b-sys">Accuracy, cost and speed</h2>
@@ -921,14 +940,16 @@ async function loadBench() {
       </section>` : ""}
 
       <section class="bench-section" aria-labelledby="b-loss">
-        <h2 id="b-loss">Where TrialGraph loses</h2>
-        <p>${leaderHtml(s)}${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph is wrong.
+        <h2 id="b-loss">Where published TrialGraph (v1) loses</h2>
+        <p>${leaderHtml(s)}${s.losses.length} question${s.losses.length === 1 ? "" : "s"} where a vector baseline is right and TrialGraph v1 is wrong.
+          The last columns show the live app's system (v2) on the same question; Compare runs it live.
           TrialGraph's median latency is ${s.latency_ratio_vs_hybrid.toFixed(1)} times hybrid RAG's.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Questions TrialGraph gets wrong table"><table>
-          <thead><tr><th>Question</th><th>Right</th><th>Benchmark answer</th><th>TrialGraph answered</th><th><span class="visually-hidden">Compare</span></th></tr></thead>
+          <thead><tr><th>Question</th><th>Right</th><th>Benchmark answer</th><th>TrialGraph v1 answered</th><th>Live app (v2)</th><th><span class="visually-hidden">Compare</span></th></tr></thead>
           <tbody>${s.losses.map((l) => `<tr><td>${esc(l.question)}</td><td>${esc(l.right.join(", "))}</td>
             <td>${esc(l.gold)}</td><td>${esc(l.trialgraph.slice(0, 120))}</td>
-            <td><a href="#/compare?id=${esc(l.id)}">Compare</a></td></tr>`).join("")}</tbody>
+            <td>${l.live_correct == null ? "not run" : l.live_correct ? "Correct" : "Incorrect"}</td>
+            <td><a href="#/compare?id=${esc(l.id)}">Compare live</a></td></tr>`).join("")}</tbody>
         </table></div>
       </section>
 

@@ -368,3 +368,8 @@ tr.is-graph td:first-child { color: var(--graph); font-weight: 600; }
 .computed-result td { border-top: 1px solid var(--ink); }
 
 .key-note { color: var(--incorrect); margin: var(--s2) 0 0; }
+
+.run-label { font-size: 13px; color: var(--muted); margin: 0 0 var(--s2); }
+.live-v2 { margin-top: var(--s5); padding: var(--s4); border: 1px solid var(--rule); border-left: 3px solid #0b5cad; }
+.live-v2 h3 { margin: 0 0 var(--s2); font-size: 16px; }
+.live-v2 p { margin: 0; max-width: var(--measure); }

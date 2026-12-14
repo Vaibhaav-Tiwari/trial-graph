@@ -89,6 +89,25 @@ def _losses(by_id: dict[str, dict[str, dict[str, Any]]]) -> list[dict[str, Any]]
     return sorted(out, key=lambda x: x["id"])
 
 
+def live_view(reports_dir: Path) -> dict[str, Any] | None:
+    """The live app's system, TrialGraph v2: the later disclosed rerun in eval_v2_results.json and
+    eval_v2_compare.json (dev/test split; the test half is the headline). None when those files are absent."""
+    try:
+        cmp = json.loads((reports_dir / "eval_v2_compare.json").read_text())
+        v2 = json.loads((reports_dir / "eval_v2_results.json").read_text())
+    except (FileNotFoundError, ValueError):
+        return None
+    acc = cmp["accuracy"]
+    s = v2["summary"]["trialgraph_v2"]
+    return {
+        "test": acc["trialgraph_v2"]["test"], "full": acc["trialgraph_v2"]["full"],
+        "published_test": acc["trialgraph"]["test"], "sql_test": acc["sql"]["test"],
+        "routed": v2["meta"].get("routed_to_templates"), "generated_at": v2["meta"].get("generated_at"),
+        "total_cost_usd": s.get("total_cost_usd"),
+        "correct_by_id": {r["id"]: r["correct"] for r in v2["records"]},
+    }
+
+
 def summary_view(results: EvalResults) -> dict[str, Any]:
     data = results.data()
     if data is None:
@@ -116,6 +135,10 @@ def summary_view(results: EvalResults) -> dict[str, Any]:
             "by_question_type": s.get("by_question_type", {}),
         })
     losses = _losses(results._by_id)
+    live = live_view(results.path.parent)
+    if live:
+        for loss in losses:
+            loss["live_correct"] = live["correct_by_id"].get(loss["id"])
     tg, hy = summary.get("trialgraph", {}), summary.get("hybrid", {})
     return {
         "generated_at": meta.get("generated_at"),
@@ -127,6 +150,7 @@ def summary_view(results: EvalResults) -> dict[str, Any]:
         "corpus_context_tokens": meta.get("corpus_context_tokens"),
         "systems": systems,
         "losses": losses,
+        "live": {k: v for k, v in live.items() if k != "correct_by_id"} if live else None,
         "latency_ratio_vs_hybrid": (tg["latency_p50_ms"] / hy["latency_p50_ms"])
         if tg.get("latency_p50_ms") and hy.get("latency_p50_ms") else None,
     }
