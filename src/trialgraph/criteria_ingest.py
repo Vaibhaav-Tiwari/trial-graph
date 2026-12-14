@@ -144,7 +144,7 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
                     text, source_id=criteria_source_id(nct), metadata={"nct_id": nct, "criteria_version": version,
                                                                  "selfgraph_install": selfgraph_install()},
                     chunking="markdown", facts={"entities": facts["entities"] if j == 0 else [], "relations": chunk},
-                    replace_source=j == len(chunks) - 1,
+                    replace_source=j == len(chunks) - 1, contradiction="supersede",
                 )
                 out["entities"] += len(res.entities)
                 out["relations"] += len(res.relations)
