@@ -93,11 +93,13 @@ verify:
 # Rebuild data/llm_cache/tier_a.json.gz from the published replies: runs the real pipeline against HydraDB,
 # answers each prompt with the published reply for that question, and stores it under the prompt's hash.
 llm-cache: up
-	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay-build $(PY) -m trialgraph.eval_runner --split $(SPLIT) --record-cache reports/eval_results.json
+	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay-build $(PY) -m trialgraph.eval_runner --split $(SPLIT) --record-cache reports/eval_results.json \
+		--checkpoint reports/replay-build/checkpoint.jsonl
 	$(PY) scripts/replay_compare.py reports/replay-build/eval_results.json
 
 # Full pipeline against HydraDB with every LLM call served from the cache: no API key, $0.
 # A cache miss fails the question instead of calling the API. Compares the result with the published run.
 eval-replay: up
-	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay $(PY) -m trialgraph.eval_runner --split $(SPLIT) --llm-cache data/llm_cache/tier_a.json.gz
+	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay $(PY) -m trialgraph.eval_runner --split $(SPLIT) --llm-cache data/llm_cache/tier_a.json.gz \
+		--checkpoint reports/replay/checkpoint.jsonl
 	$(PY) scripts/replay_compare.py reports/replay/eval_results.json

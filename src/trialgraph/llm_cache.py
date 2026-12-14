@@ -62,12 +62,17 @@ class _Base:
 class RecordingLLM(_Base):
     """Answers with the published reply for (system, question) and records it under the prompt's hash."""
 
-    def __init__(self, results: dict[str, Any]) -> None:
+    def __init__(self, results: dict[str, Any], partial: Path | None = None) -> None:
         meta = results["meta"]
         super().__init__(meta["llm_model"], meta["llm_temperature"])
         self.replies = {(r["system"], r["question"]): r for r in results["records"] if r.get("reply")}
         self.entries: dict[str, Any] = {}
         self.unmatched: list[tuple[str, str]] = []
+        self.partial = partial
+        if partial is not None and partial.exists():
+            for line in partial.read_text().splitlines():
+                row = json.loads(line)
+                self.entries[row["key"]] = row["entry"]
 
     async def complete(self, system: str, user: str, *, cache_prefix: int = 0) -> LLMReply:
         question = question_of(user)
@@ -80,6 +85,10 @@ class RecordingLLM(_Base):
                              "input_tokens": rec.get("input_tokens", 0), "output_tokens": rec.get("output_tokens", 0),
                              "cost_usd": rec.get("cost_usd"), "cache_read_tokens": rec.get("cache_read_tokens", 0),
                              "cache_write_tokens": rec.get("cache_write_tokens", 0)}
+        if self.partial is not None:
+            self.partial.parent.mkdir(parents=True, exist_ok=True)
+            with self.partial.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"key": key, "entry": self.entries[key]}, ensure_ascii=False) + "\n")
         return _reply(self.entries[key])
 
 
