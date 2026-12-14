@@ -126,6 +126,9 @@ textarea { resize: vertical; width: 100%; }
 .field-row .button { flex: none; }
 .field-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s3); }
 .field-inline label { font-weight: 500; }
+.pair { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
+.pair + .pair { margin-left: var(--s3); }
+@media (max-width: 720px) { .pair { display: flex; flex-direction: column; align-items: stretch; width: 100%; white-space: normal; } .pair + .pair { margin-left: 0; } }
 .presets { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin-top: var(--s3); font-size: 14px; }
 
 /* Answer */

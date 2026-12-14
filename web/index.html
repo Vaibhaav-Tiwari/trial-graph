@@ -160,10 +160,10 @@
         <label for="check-text">Draft eligibility criteria</label>
         <textarea id="check-text" rows="10" required placeholder="Inclusion Criteria:&#10;* ...&#10;&#10;Exclusion Criteria:&#10;* ..."></textarea>
         <div class="field-inline">
-          <label for="check-indication">Indication</label>
-          <select id="check-indication"><option value="ckd">Chronic kidney disease</option></select>
-          <label for="check-before">Precedents first posted before</label>
-          <input id="check-before" type="date">
+          <span class="pair"><label for="check-indication">Indication</label>
+            <select id="check-indication"><option value="ckd">Chronic kidney disease</option></select></span>
+          <span class="pair"><label for="check-before">Precedents first posted before</label>
+            <input id="check-before" type="date"></span>
           <button type="submit" class="button primary">Check draft</button>
           <button type="button" id="check-preset" class="link-button">Use a CKD draft</button>
         </div>
@@ -195,6 +195,7 @@
   </aside>
 
   <script src="graph.js"></script>
+  <script src="strip.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
