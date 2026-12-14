@@ -37,6 +37,8 @@ def test_schema_declares_plan_types():
     assert names == {
         "Trial", "Intervention", "InterventionType", "Condition", "OutcomeMeasure",
         "OutcomeDesignation", "EligibilityCriterion", "Sponsor", "Phase", "StudyDesign", "Variable", "Constraint", "FirstPosted", "ParseStatus",
+        # Shape A W5.2 amendments
+        "VariableAmendment", "AmendmentEvent", "HistoryCoverage",
     }
     rels = {r.type: (r.from_.types, r.to.types) for r in schema.relations}
     assert rels["USES_INTERVENTION"] == (["Trial"], ["Intervention"])
@@ -47,6 +49,11 @@ def test_schema_declares_plan_types():
     assert rels["REQUIRES_CRITERION"] == (["Trial"], ["EligibilityCriterion"])
     assert rels["HAS_PHASE"] == (["Trial"], ["Phase"])
     assert rels["SPONSORED_BY"] == (["Trial"], ["Sponsor"])
+    assert rels["HAS_VARIABLE_AMENDMENT"] == (["Trial"], ["VariableAmendment"])
+    assert rels["AMENDS_INCLUDED_VARIABLE"] == (["VariableAmendment"], ["Variable"])
+    assert rels["AMENDS_EXCLUDED_VARIABLE"] == (["VariableAmendment"], ["Variable"])
+    assert rels["HAS_EVENT"] == (["VariableAmendment"], ["AmendmentEvent"])
+    assert rels["HAS_COVERAGE"] == (["Trial"], ["HistoryCoverage"])
 
 
 def test_single_valued_relations_have_max_count_one():

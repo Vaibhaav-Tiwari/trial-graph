@@ -30,10 +30,16 @@ from datetime import date
 from typing import Any, Literal
 
 from trialgraph.contracts import (
+    FULL_ELIGIBILITY_HISTORY,
+    KIND_AMENDS_RELATION,
     KIND_VARIABLE_RELATION,
     AggResult,
     AggRow,
+    Amendment,
     Kind,
+    history_coverage_id,
+    nct_of_variable_amendment,
+    parse_amendment_event_name,
     parse_constraint_name,
     parse_status_id,
     variable_id,
@@ -79,7 +85,27 @@ _SCOPED: dict[str, tuple[tuple[str, str], str]] = {
                            " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid"),
 }
 
+# W5.2: amendments per variable. Each query starts at an indexed node (the Variable or the HistoryCoverage node) and
+# walks outward, so it never scans every edge. `before` cuts both the first-posted date and the amendment date
+# (VariableAmendment and AmendmentEvent names lead with their date), so a held-out check never sees a later change.
+_AMENDED = ("MATCH (v:Variable)<-[a:RELATES]-(va:VariableAmendment)<-[h:RELATES]-(t:Trial)-[f:RELATES]->(fp:FirstPosted) "
+            "WHERE v.sid IN $variable_ids AND a.ns = $ns AND a.etype IN $amends_rels AND a.is_current = true "
+            "AND va.name < $before AND h.etype = 'HAS_VARIABLE_AMENDMENT' AND h.is_current = true "
+            "AND f.etype = 'FIRST_POSTED' AND f.is_current = true AND fp.name < $before")
+_EVENTS = ("MATCH (v:Variable)<-[a:RELATES]-(va:VariableAmendment)-[e:RELATES]->(ev:AmendmentEvent) "
+           "WHERE v.sid IN $variable_ids AND a.ns = $ns AND a.etype IN $amends_rels AND a.is_current = true "
+           "AND e.etype = 'HAS_EVENT' AND e.is_current = true AND ev.name < $before")
+_COVERED = ("MATCH (hc:HistoryCoverage)<-[c:RELATES]-(t:Trial)-[f:RELATES]->(fp:FirstPosted) "
+            "WHERE hc.sid = $coverage_id AND c.ns = $ns AND c.etype = 'HAS_COVERAGE' AND c.is_current = true "
+            "AND f.etype = 'FIRST_POSTED' AND f.is_current = true AND fp.name < $before")
+
 TEMPLATES: dict[str, str] = {
+    "amended.count": _AMENDED + " RETURN v.sid AS v, a.etype AS e, count(*) AS n",
+    "amended.members": _AMENDED + " RETURN DISTINCT v.sid AS v, a.etype AS e, t.sid AS t, h.sid AS rid",
+    "amendment_events.members": _EVENTS + " RETURN DISTINCT v.sid AS v, a.etype AS e, va.sid AS va, ev.name AS name, "
+                                          "e.sid AS rid",
+    "covered.count": _COVERED + " RETURN count(*) AS n",
+    "covered.members": _COVERED + " RETURN DISTINCT t.sid AS t",
     **{qid: _DATED.format(tail=tail, extra=extra) + ret for qid, ((tail, extra), ret) in _SCOPED.items()},
     # Benchmark (trialgraph_eval): no FirstPosted nodes there, so no before filter.
     "bench.trials.members": "MATCH (t:Trial) WHERE t.ns = $ns RETURN DISTINCT t.sid AS t",
@@ -236,8 +262,73 @@ async def unparsed_clauses(graph, *, before: date | None) -> int:
     return int((await _run(graph, "unparsed.count", params))[0]["n"])
 
 
+async def history_covered(graph, *, before: date | None) -> AggRow:
+    """Trials in scope with full eligibility history (W5.1 label): the denominator of every amendment share."""
+    params = {"before": _before(before), "coverage_id": history_coverage_id(FULL_ELIGIBILITY_HISTORY)}
+    n = int((await _run(graph, "covered.count", params))[0]["n"])
+    members = sorted({_nct(r["t"]) for r in await _run(graph, "covered.members", params)})
+    if len(members) != n:
+        raise RuntimeError(f"covered.count {n} != {len(members)} distinct members")
+    return AggRow(key=FULL_ELIGIBILITY_HISTORY, value=n, members=members)
+
+
+def _amend_params(keys: list[tuple[str, Kind]], before: date | None) -> dict[str, Any]:
+    return {"before": _before(before), "variable_ids": sorted({variable_id(v) for v, _ in keys}),
+            "amends_rels": sorted({KIND_AMENDS_RELATION[k] for _, k in keys})}
+
+
+async def amended_variables(graph, keys: list[tuple[str, Kind]], *, before: date | None,
+                            total: int) -> dict[tuple[str, Kind], AggResult]:
+    """For each (variable, kind): trials in scope that amended it before `before` (one row, key 'amended')."""
+    params = _amend_params(keys, before)
+    counts = {(r["v"], r["e"]): int(r["n"]) for r in await _run(graph, "amended.count", params)}
+    members: dict[tuple[str, str], set[str]] = {}
+    evidence: dict[tuple[str, str], set[str]] = {}
+    for r in await _run(graph, "amended.members", params):
+        members.setdefault((r["v"], r["e"]), set()).add(_nct(r["t"]))
+        evidence.setdefault((r["v"], r["e"]), set()).add(r["rid"])
+    out = {}
+    for variable, kind in keys:
+        key = (variable_id(variable), KIND_AMENDS_RELATION[kind])
+        n, m = counts.get(key, 0), sorted(members.get(key, ()))
+        if len(m) != n:
+            raise RuntimeError(f"amended.count {n} != {len(m)} distinct members for {variable}/{kind}")
+        out[(variable, kind)] = AggResult(
+            query_id="amended", params={"variable": variable, "kind": kind}, before=before, total_trials=total,
+            rows=[AggRow(key="amended", value=n, members=m, evidence=sorted(evidence.get(key, ())))])
+    return out
+
+
+async def amendment_events(graph, keys: list[tuple[str, Kind]], *, before: date | None,
+                           members: dict[tuple[str, Kind], list[str]] | None = None
+                           ) -> dict[tuple[str, Kind], list[Amendment]]:
+    """The dated changes behind amended_variables, newest first, each citing its HAS_EVENT relation. With
+    ``members`` (from amended_variables), only events of those in-scope trials are kept."""
+    by_rel = {(variable_id(v), KIND_AMENDS_RELATION[k]): (v, k) for v, k in keys}
+    out: dict[tuple[str, Kind], list[Amendment]] = {key: [] for key in keys}
+    for r in await _run(graph, "amendment_events.members", _amend_params(keys, before)):
+        key = by_rel.get((r["v"], r["e"]))
+        nct = nct_of_variable_amendment(r["va"])
+        if key is None or (members is not None and nct not in set(members.get(key, ()))):
+            continue
+        p = parse_amendment_event_name(r["name"])
+        vfrom, vto = (p["versions"].lstrip("v").split("-v") + [None])[:2]
+        out[key].append(Amendment(
+            nct_id=nct, date=date.fromisoformat(p["date"]), before_text=None, after_text=None,
+            coverage=FULL_ELIGIBILITY_HISTORY, variable=p["variable"], kind=p["kind"], change=p["change"],
+            before_value=p["before_value"] or None, after_value=p["after_value"] or None,
+            version_from=int(vfrom) if vfrom else None, version_to=int(vto) if vto else None, evidence=[r["rid"]]))
+    for events in out.values():
+        events.sort(key=lambda a: (a.date, a.nct_id), reverse=True)
+    return out
+
+
 async def amended_variable(graph, variable: str, *, before: date | None) -> AggResult:
-    raise NotImplementedError("amended_variable is filled in by Shape A W5.2")
+    """Trials that amended `variable` before `before`, one row per kind (key 'amended|<kind>')."""
+    total = await _total(graph, before)
+    res = await amended_variables(graph, [(variable, "inclusion"), (variable, "exclusion")], before=before, total=total)
+    rows = [r.rows[0].model_copy(update={"key": f"amended|{kind}"}) for (_v, kind), r in sorted(res.items())]
+    return AggResult(query_id="amended", params={"variable": variable}, before=before, total_trials=total, rows=rows)
 
 
 # Benchmark (trialgraph_eval)

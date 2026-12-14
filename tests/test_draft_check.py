@@ -48,7 +48,7 @@ class FakeAgg:
 
 
 def coverage_of(nct: str):
-    return ("full history", None) if nct in SCOPE[:3] else ("current only", None)
+    return ("full eligibility history", None) if nct in SCOPE[:3] else ("current only", None)
 
 
 def check(text: str, agg: FakeAgg, before: date | None = None):
@@ -184,8 +184,9 @@ def test_default_coverage_labels(tmp_path, monkeypatch):
     (snaps / "2026-12-14" / "NCT2.json").write_text("{}")
     monkeypatch.setenv("TRIALGRAPH_HISTORY_DIR", str(hist))
     monkeypatch.setenv("TRIALGRAPH_SNAPSHOT_ROOT", str(snaps))
-    assert default_coverage_of("NCT1") == ("full history", None)
-    assert default_coverage_of("NCT2") == ("snapshots since 2026-12-14", date(2026, 12, 14))
+    assert default_coverage_of("NCT1") == ("full eligibility history", None)
+    # one of two eligibility versions on disk: partial, which says more than the snapshot date would
+    assert default_coverage_of("NCT2") == ("eligibility history partial (1 of 2 eligibility versions)", None)
     assert default_coverage_of("NCT3") == ("current only", None)
 
 
@@ -230,3 +231,46 @@ def test_comparable_never_exceeds_the_trials_using_the_variable():
     c = check("Inclusion Criteria:\n* Age >= 19 years", agg).criteria[0]
     assert c.position.comparable == 3 <= c.share.value
     assert sum(int(r.value) for r in c.distribution) == 5  # threshold rows still count each statement
+
+
+class FakeAmendAgg(FakeAgg):
+    """FakeAgg plus W5.2 amendments: SCOPE[0] and SCOPE[1] amended eGFR (inclusion); 3 trials have full eligibility history."""
+
+    async def history_covered(self, graph, *, before):
+        return AggRow(key="full eligibility history", value=3, members=SCOPE[:3])
+
+    async def amended_variables(self, graph, keys, *, before, total):
+        out = {}
+        for v, k in keys:
+            members = SCOPE[:2] if (v, k) == ("egfr", "inclusion") else []
+            out[(v, k)] = AggResult(query_id="amended", params={"variable": v, "kind": k}, before=before,
+                                    total_trials=total, rows=[AggRow(key="amended", value=len(members),
+                                                                     members=members, evidence=["rel:h"] * bool(members))])
+        return out
+
+    async def amendment_events(self, graph, keys, *, before, members=None):
+        assert members == {k: (SCOPE[:2] if k == ("egfr", "inclusion") else []) for k in keys}
+        from trialgraph.contracts import Amendment
+
+        ev = Amendment(nct_id=SCOPE[0], date=date(2021, 6, 30), before_text=None, after_text=None,
+                       coverage="full eligibility history", variable="egfr", kind="inclusion", change="threshold_changed",
+                       before_value=">= 30 mL/min/1.73m2", after_value=">= 25 mL/min/1.73m2", version_from=0,
+                       version_to=3, evidence=["rel:event"])
+        return {k: [ev] if k == ("egfr", "inclusion") else [] for k in keys}
+
+
+def test_amended_variable_share_and_cited_examples():
+    agg = FakeAmendAgg({("egfr", "inclusion"): SCOPE[:4], ("age", "inclusion"): SCOPE}, {})
+    res = check("Inclusion Criteria:\n* eGFR ≥ 30 mL/min/1.73m2\n* Age ≥ 18 years", agg)
+    egfr = next(c for c in res.criteria if c.draft.variable == "egfr")
+    age = next(c for c in res.criteria if c.draft.variable == "age")
+    assert (egfr.amended.value, egfr.amended.members, egfr.amended_of) == (2, SCOPE[:2], 3)
+    assert [(a.nct_id, a.before_value, a.after_value, a.evidence) for a in egfr.amendments] == [
+        (SCOPE[0], ">= 30 mL/min/1.73m2", ">= 25 mL/min/1.73m2", ["rel:event"])]
+    assert "amended" in egfr.query_ids
+    assert (age.amended.value, age.amendments) == (0, [])
+
+
+def test_without_amendment_aggregates_the_check_still_runs():
+    res = check("Inclusion Criteria:\n* eGFR ≥ 30 mL/min/1.73m2", FakeAgg({("egfr", "inclusion"): SCOPE[:4]}, {}))
+    assert res.criteria[0].amended is None and res.criteria[0].amended_of is None

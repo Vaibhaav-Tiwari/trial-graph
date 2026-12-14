@@ -45,6 +45,9 @@ and medical monitors.
 5. **Amendment signal.** It uses version history where we have it: browser-collected history plus our own daily
    snapshots from 2026-12-14. Each precedent trial carries a coverage label: `full history`,
    `snapshots since <date>`, or `current only`. The UI never implies history we don't have.
+
+   > **Note (2026-12-14, approved by the orchestrator):** the "full" coverage label is **"full eligibility history"**: version 0 and every eligibility-changing version (moduleLabels include Eligibility, or none listed) are on disk, or eligibility never changed and its text is on disk. It is not every version of the record. The labels, used verbatim in the API and UI, are "full eligibility history", "eligibility history partial (N of M eligibility versions)", "snapshots since <date>" and "current only" (`trialgraph.coverage`).
+
 6. **Export and sign-off.** A cited report (HTML first, PDF if cheap) of the draft check. A reviewer can certify
    rows, using the existing review namespace.
 7. **Benchmark carry-over.** The same aggregation layer answers tier_a counting and ranking questions. We rerun

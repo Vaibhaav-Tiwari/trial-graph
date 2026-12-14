@@ -121,3 +121,20 @@ def test_sentences_about_criteria_are_clauses():
                  "Other In-/Exclusion criteria may apply", "* Not meeting all inclusion criteria",
                  "Meets exclusion criteria of study X", "No Inclusion Criteria:"]:
         assert split_clauses(f"Exclusion Criteria:\n{line}") == [("exclusion", line.lstrip("* ").strip())], line
+
+
+def test_html_eligibility_from_history_versions():
+    # CT.gov history versions store eligibility as HTML (NCT05918029, NCT07023016)
+    html = ("<p>Inclusion Criteria (Pediatric Inclusion):</p><ul><li>Children 5-17 years old</li>"
+            "<li>Estimated eGFR &gt;30 mL&#x2F;min&#x2F;1.73m2</li></ul><p>Exclusion Criteria:</p>"
+            "<ol><li>Serum potassium (K+) level ≥ 5.0 mmol&#x2F;L at randomization.</li></ol>")
+    assert split_clauses(html) == [
+        ("inclusion", "Children 5-17 years old"),
+        ("inclusion", "Estimated eGFR >30 mL/min/1.73m2"),
+        ("exclusion", "Serum potassium (K+) level ≥ 5.0 mmol/L at randomization."),
+    ]
+
+
+def test_markdown_is_untouched_by_the_html_step():
+    text = "Inclusion Criteria:\n* eGFR \\>= 30 mL/min/1.73m2 <for adults>"
+    assert split_clauses(text) == [("inclusion", "eGFR >= 30 mL/min/1.73m2 <for adults>")]

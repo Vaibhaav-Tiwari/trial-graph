@@ -135,6 +135,21 @@ ENTITY_TYPES: list[dict] = [
         "description": "Whether a clause was normalized: parsestatus:parsed or parsestatus:unparsed.",
         "synonyms": ["parse status"],
     },
+    {
+        "name": "VariableAmendment",
+        "description": "That a trial amended one variable of one kind (W5.2); name '<first date>|<variable>|<kind>'.",
+        "synonyms": ["variable amendment"],
+    },
+    {
+        "name": "AmendmentEvent",
+        "description": "One dated change to a trial's criterion (contracts.amendment_event_name).",
+        "synonyms": ["amendment", "protocol amendment"],
+    },
+    {
+        "name": "HistoryCoverage",
+        "description": "How much of a trial's eligibility history is on disk (W5.1 coverage label).",
+        "synonyms": ["history coverage"],
+    },
     {"name": "Sponsor", "description": "The lead sponsor organization.", "synonyms": ["sponsor"]},
     {"name": "Phase", "description": "The trial phase, such as Phase 2.", "synonyms": ["trial phase"]},
     {
@@ -173,6 +188,12 @@ RELATION_TYPES: list[dict] = [
     _rel("OF_VARIABLE", "Constraint", "Variable", from_max=1),
     _rel("HAS_PARSE_STATUS", "EligibilityCriterion", "ParseStatus", from_max=1),
     _rel("FIRST_POSTED", "Trial", "FirstPosted", from_max=1),
+    # Shape A W5.2 amendments (see contracts.py).
+    _rel("HAS_VARIABLE_AMENDMENT", "Trial", "VariableAmendment"),
+    _rel("AMENDS_INCLUDED_VARIABLE", "VariableAmendment", "Variable", from_max=1),
+    _rel("AMENDS_EXCLUDED_VARIABLE", "VariableAmendment", "Variable", from_max=1),
+    _rel("HAS_EVENT", "VariableAmendment", "AmendmentEvent"),
+    _rel("HAS_COVERAGE", "Trial", "HistoryCoverage", from_max=1),
     _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
     _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),
 ]

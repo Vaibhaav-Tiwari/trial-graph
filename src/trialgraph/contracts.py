@@ -193,12 +193,30 @@ class DraftPosition(BaseModel):
     comparable: int
 
 
+AmendmentChange = Literal["added", "removed", "threshold_changed", "uncertain"]
+
+
 class Amendment(BaseModel):
+    """One change to a trial's criteria on one variable between two consecutive eligibility versions (W5.2).
+
+    ``before_text``/``after_text`` are the clause quotes; ``before_value``/``after_value`` describe the bounds
+    ("egfr >= 30 mL/min/1.73m2"). "uncertain" marks an apparent add/remove where the other version has an unparsed
+    clause that mentions the variable: shown with that caveat, never counted.
+    """
+
     nct_id: str
     date: date
     before_text: str | None
     after_text: str | None
     coverage: str
+    variable: str | None = None
+    kind: Kind | None = None
+    change: AmendmentChange | None = None
+    before_value: str | None = None
+    after_value: str | None = None
+    version_from: int | None = None
+    version_to: int | None = None
+    evidence: list[str] = Field(default_factory=list)
 
 
 class CriterionResult(BaseModel):
@@ -210,13 +228,33 @@ class CriterionResult(BaseModel):
     amendments: list[Amendment]
     query_ids: list[str]
     note: str | None = None
+    # W5.2: precedent trials (with eligibility history, in scope) that amended this variable+kind, and how many
+    # precedents in scope have eligibility history at all (the denominator).
+    amended: AggRow | None = None
+    amended_of: int | None = None
+
+
+# W5.1 coverage labels, used verbatim in the API and UI (trialgraph.coverage documents the definitions).
+FULL_ELIGIBILITY_HISTORY = "full eligibility history"
+CURRENT_ONLY = "current only"
+
+
+def partial_history_label(on_disk: int, versions: int) -> str:
+    return f"eligibility history partial ({on_disk} of {versions} eligibility versions)"
+
+
+def snapshots_label(day: date) -> str:
+    return f"snapshots since {day.isoformat()}"
 
 
 class Coverage(BaseModel):
+    """Precedents by W5.1 label; ``full_history`` counts "full eligibility history"."""
+
     full_history: int
     snapshots_since: int
     current_only: int
     total: int
+    partial_history: int = 0
 
 
 class DraftCheckResponse(BaseModel):
@@ -226,3 +264,54 @@ class DraftCheckResponse(BaseModel):
     criteria: list[CriterionResult]
     unparsed: list[str]
     elapsed_ms: float
+
+
+# W5.2 amendment structure. Every query starts at an indexed node and walks outward (no full edge scan), dates are
+# the leading part of names so `before` is a name comparison, and the kind is in the edge type so count(*) groups by
+# (variable, kind) exactly, without DISTINCT:
+#   Variable <-[AMENDS_INCLUDED_VARIABLE | AMENDS_EXCLUDED_VARIABLE]- VariableAmendment
+#       (one per trial, variable and kind; name "<first change date>|<variable>|<kind>")
+#   Trial -[HAS_VARIABLE_AMENDMENT]-> VariableAmendment -[HAS_EVENT]-> AmendmentEvent (amendment_event_name)
+#   Trial -[HAS_COVERAGE]-> HistoryCoverage (history_coverage_id of the W5.1 label)
+# Only counted changes (added, removed, threshold_changed) are written, and only for trials with full eligibility
+# history, so "N of M precedents amended" has N within M.
+KIND_AMENDS_RELATION: dict[str, str] = {"inclusion": "AMENDS_INCLUDED_VARIABLE", "exclusion": "AMENDS_EXCLUDED_VARIABLE"}
+
+
+def variable_amendment_name(first_date: str, variable: str, kind: str) -> str:
+    """``<YYYY-MM-DD>|<variable>|<kind>``: ``name < $before`` keeps trials whose first change came before it."""
+    return _SEP.join((first_date, variable, kind))
+
+
+def variable_amendment_id(nct_id: str, variable: str, kind: str) -> str:
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id(f"variableamendment:{nct_id.lower()}-{variable}-{kind[:3]}")
+
+
+def nct_of_variable_amendment(sid: str) -> str:
+    return sid.split(":", 1)[1].split("-", 1)[0].upper()
+
+
+def amendment_event_name(a: Amendment) -> str:
+    """``<YYYY-MM-DD>|<variable>|<kind>|<change>|<before>|<after>|v<from>-v<to>`` (date first: ``name < $before``)."""
+    parts = (a.date.isoformat(), a.variable or "", a.kind or "", a.change or "", a.before_value or "",
+             a.after_value or "", f"v{a.version_from}-v{a.version_to}")
+    return _SEP.join(p.replace(_SEP, "/") for p in parts)
+
+
+def parse_amendment_event_name(name: str) -> dict[str, str]:
+    keys = ("date", "variable", "kind", "change", "before_value", "after_value", "versions")
+    return dict(zip(keys, name.split(_SEP), strict=True))
+
+
+def amendment_event_id(nct_id: str, a: Amendment) -> str:
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id(f"amendmentevent:{nct_id.lower()}-v{a.version_to}-{a.variable}-{(a.kind or '')[:3]}")
+
+
+def history_coverage_id(label: str) -> str:
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id("historycoverage:" + re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-"))

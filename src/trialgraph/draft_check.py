@@ -7,7 +7,9 @@ For every parsed draft criterion the result gives:
   appears in two rows;
 - `position` (TRIALS): where the draft sits among the distinct precedent trials, each counted once at its
   binding threshold; `comparable` is a trial count and never exceeds `share.value`;
-- `amendments`: precedents that later changed it (W5.2).
+- `amended` / `amended_of` / `amendments` (W5.2): how many precedents with full eligibility history amended this
+  variable and kind before `before` (members and evidence listed), out of how many have "full eligibility history" (trialgraph.coverage), and up to
+  five of their dated changes, newest first, each citing its relation.
 
 All numbers come from `trialgraph.aggregate` (Cypher `count(*)` with member trials and query ids). This module
 only picks rows and computes the draft's position over them. It never counts trials itself.
@@ -47,6 +49,7 @@ from trialgraph.contracts import (
 from trialgraph.ingest import _parse_criteria
 
 Normalize = Callable[[str, Kind, Evidence], list[CriterionProps]]
+MAX_AMENDMENT_EXAMPLES = 5
 CoverageOf = Callable[[str], tuple[str, date | None]]
 AmendmentsFor = Callable[[str, date | None], Awaitable[list[Amendment]]]
 
@@ -93,9 +96,9 @@ def position(draft_value: float, operator_family: str, rows: list[AggRow], kind:
 
 
 def _summarize(labels: list[str]) -> Coverage:
-    return Coverage(full_history=sum(lbl == "full history" for lbl in labels),
-                    snapshots_since=sum(lbl.startswith("snapshots since") for lbl in labels),
-                    current_only=sum(lbl == "current only" for lbl in labels), total=len(labels))
+    from trialgraph.coverage import summarize
+
+    return summarize(labels)
 
 
 async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, normalize: Normalize,
@@ -124,6 +127,15 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
     shares = await aggregate.variable_shares(graph, share_keys, before=before, total=total) if share_keys else {}
     thresholds = (await aggregate.thresholds_for(graph, numeric_vars, before=before, total=total)
                   if numeric_vars else {})
+    # W5.2: precedents that amended each (variable, kind) before `before`, out of those with full eligibility history.
+    amended: dict = {}
+    events: dict = {}
+    covered = None
+    if share_keys and hasattr(aggregate, "amended_variables"):
+        covered = await aggregate.history_covered(graph, before=before)
+        amended = await aggregate.amended_variables(graph, share_keys, before=before, total=total)
+        events = await aggregate.amendment_events(
+            graph, share_keys, before=before, members={k: r.rows[0].members for k, r in amended.items()})
     criteria: list[CriterionResult] = []
     for p in props:
         share = shares[(p.variable, p.kind)]
@@ -150,10 +162,17 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
                                if parse_constraint_name(r.key)[1] == p.kind
                                and default_aggregate.FAMILY.get(parse_constraint_name(r.key)[2]) == family}
                 note = "no comparable unit" if other_units - {p.unit} else "not comparable"
-        amendments = await amendments_for(p.variable, before) if amendments_for else []
+        amended_row = amended[(p.variable, p.kind)].rows[0] if (p.variable, p.kind) in amended else None
+        if amended_row is not None:
+            query_ids.append("amended")
+        if amendments_for:
+            amendments = await amendments_for(p.variable, before)
+        else:
+            amendments = events.get((p.variable, p.kind), [])[:MAX_AMENDMENT_EXAMPLES]
         criteria.append(CriterionResult(draft=p, share=uses, of_trials=share.total_trials,
                                         distribution=distribution, position=pos, amendments=amendments,
-                                        query_ids=query_ids, note=note))
+                                        query_ids=query_ids, note=note, amended=amended_row,
+                                        amended_of=int(covered.value) if covered is not None else None))
     return DraftCheckResponse(indication=ind.key, before=before, coverage=coverage, criteria=criteria,
                               unparsed=unparsed, elapsed_ms=(time.perf_counter() - start) * 1000)
 
@@ -178,24 +197,10 @@ def _load_indication(key: str) -> Indication:
 
 
 def default_coverage_of(nct: str) -> tuple[str, date | None]:
-    """W5.1's labels until coverage.py lands: 'full history' when every version in changes.json is on disk,
-    'snapshots since <date>' when the snapshot store has the trial, else 'current only'."""
-    import json
-    import os
-    from pathlib import Path
+    """W5.1's coverage label for a precedent (trialgraph.coverage, from the history and snapshot stores on disk)."""
+    from trialgraph.coverage import coverage_of
 
-    history = Path(os.environ.get("TRIALGRAPH_HISTORY_DIR", "/Users/vaibhaav/trialgraph-data/ctgov-history"))
-    snapshots = Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT", "/Users/vaibhaav/trialgraph-data/ctgov-snapshots"))
-    changes = history / nct / "changes.json"
-    if changes.is_file():
-        versions = [c["version"] for c in json.loads(changes.read_text()).get("changes", [])]
-        if versions and all((history / nct / f"v{v}.json").is_file() for v in versions):
-            return "full history", None
-    firsts = sorted(p.parent.name for p in snapshots.glob(f"20*/{nct}.json"))
-    if firsts:
-        first = date.fromisoformat(firsts[0])
-        return f"snapshots since {first.isoformat()}", first
-    return "current only", None
+    return coverage_of(nct)
 
 
 async def _graph_for(ind: Indication):
