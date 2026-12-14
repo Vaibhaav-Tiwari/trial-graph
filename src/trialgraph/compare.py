@@ -143,11 +143,18 @@ class RequestGuard:
                    float(os.environ.get("TRIALGRAPH_MAX_SPEND_USD", "10")))
 
     def check(self) -> None:
+        """Both limits, for endpoints that call the model."""
+        self.check_spend()
+        self.check_rate()
+
+    def check_spend(self) -> None:
         if self.max_spend_usd > 0 and self.spent_usd >= self.max_spend_usd:
             cap = f" (${self.max_spend_usd:.2f})" if self.max_spend_usd >= 0.01 else ""
             raise HTTPException(429, f"This server has reached its spending limit for model calls{cap}, so new "
                                      "answers are paused.",
                                 headers={"X-Error-Kind": "spend_cap"})
+
+    def check_rate(self) -> None:
         if self.rate_per_min > 0:
             now = self._clock()
             while self._hits and now - self._hits[0] >= 60:

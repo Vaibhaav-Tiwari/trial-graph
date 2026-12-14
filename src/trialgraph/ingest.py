@@ -22,6 +22,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from trialgraph.config import Settings, make_store
@@ -670,7 +671,7 @@ async def _main(args: argparse.Namespace) -> int:
 
     settings = Settings.from_env()
     if args.indication:
-        return await _main_indication(settings, args.indication)
+        return await _main_indication(settings, args.indication, sample=args.sample, sample_file=args.sample_file)
     async with open_graph(settings) as graph:
         if args.status:
             ready = await graph.readiness()
@@ -711,14 +712,24 @@ async def _main(args: argparse.Namespace) -> int:
         return 1 if report["critical_issue_count"] else 0
 
 
-async def _main_indication(settings: Settings, key: str) -> int:
+def sample_corpus(corpus: dict[str, Any], n: int) -> dict[str, Any]:
+    """The first ``n`` trials by NCT id: deterministic, so the trial ingest and the criteria ingest pick the same
+    ones. ``n`` <= 0 keeps every trial."""
+    if n <= 0:
+        return corpus
+    return {nct: corpus[nct] for nct in sorted(corpus)[:n]}
+
+
+async def _main_indication(settings: Settings, key: str, *, sample: int = 0, sample_file: str | None = None) -> int:
     import dataclasses
 
     from trialgraph.corpus import corpus_root, load_corpus
     from trialgraph.indications import load_indication
 
     ind = load_indication(key)
-    corpus = load_corpus(corpus_root(settings), key)
+    corpus = sample_corpus(load_corpus(corpus_root(settings), key), sample)
+    if sample_file:
+        Path(sample_file).write_text("".join(f"{nct}\n" for nct in sorted(corpus)))
     print(f"{key}: ingesting {len(corpus)} trials into {ind.namespace}")
     out = await ingest_indication(settings, ind, corpus, progress_every=50)
     print(f"{key}: {out['trials_written']} trials written, {out['unchanged']} unchanged; "
@@ -743,6 +754,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--verbose", action="store_true", help="also print amendment retire/supersede warnings")
     parser.add_argument("--status", action="store_true", help="print namespace counts and exit")
     parser.add_argument("--indication", help="ingest a frozen indication corpus into trialgraph_<key> instead")
+    parser.add_argument("--sample", type=int, default=0,
+                        help="with --indication: ingest only the first N trials by NCT id (a deterministic sample, "
+                             "for the low-memory deployment test); 0 = all")
+    parser.add_argument("--sample-file", help="with --sample: write the sampled NCT ids here, one per line, for "
+                                              "criteria_ingest --ncts")
     return asyncio.run(_main(parser.parse_args(argv)))
 
 

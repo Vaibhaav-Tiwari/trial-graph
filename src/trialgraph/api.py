@@ -436,8 +436,12 @@ def create_app(
     answer_stream_fn: Any | None = None,
     draft_check_fn: Any | None = None,
     slots: QuerySlots | None = None,
+    read_only: bool | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
+    # Public demo: no writes. /certify answers 403 instead of signing off (TRIALGRAPH_READ_ONLY=1).
+    if read_only is None:
+        read_only = os.environ.get("TRIALGRAPH_READ_ONLY", "0").lower() in ("1", "true", "yes")
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
     graphs = graphs or Graphs(settings, review_ns)
     if answer_fn is None:
@@ -513,8 +517,9 @@ def create_app(
             "hydradb_error": detail,
             "llm_key_present": bool(settings.llm_api_key),
             "compare_index": hybrid.status,
+            "read_only": read_only or read_only_mode(),
         }
-        if read_only_mode():  # public deployment: no namespaces, backends or limits
+        if public["read_only"]:  # public deployment: no namespaces, backends or limits
             return public
         return {
             "status": "ok" if graph_ok else "degraded",
@@ -525,6 +530,7 @@ def create_app(
             "answer_backend": backend,
             **(served if backend == "graph_rag" else {}),
             "llm_key_present": bool(settings.llm_api_key),
+            "read_only": read_only,
             "compare_index": hybrid.status,
             "compare_index_error": "the index could not be built (see the server log)" if hybrid.error else None,
             "spend_usd": round(guard.spent_usd, 6),
@@ -724,6 +730,8 @@ def create_app(
 
     @app.post("/certify")
     async def certify(body: CertifyIn) -> dict[str, Any]:
+        if read_only:
+            raise HTTPException(403, "Sign-off is turned off on this public demo, so nothing was certified.")
         rid = await _resolve_relation_id(body)
         rel = await _get_or_none(graphs.eval.relations, rid)
         if rel is None:
@@ -813,7 +821,7 @@ def create_app(
     app.include_router(benchmark_router(EvalResults(settings.reports_dir / "eval_results.json")))
     from trialgraph.draft_api import make_router as draft_router
 
-    app.include_router(draft_router(draft_check_fn))
+    app.include_router(draft_router(draft_check_fn, guard=guard))
 
     if WEB_DIR.is_dir():
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

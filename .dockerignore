@@ -1,0 +1,29 @@
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.hydradb
+.hydradb-ind
+.env
+.env.*
+!.env.example
+data/cache
+# Mirror .gitignore: the image carries what git tracks, not what `make fetch-data` or `make snapshot` left on the
+# host. The fetched CKD histories reach the app through the compose mount; the five tier_a histories git tracks stay
+# (the seed job, which has no history mount, ingests them).
+data/ctgov/history/*
+!data/ctgov/history/NCT01435018
+!data/ctgov/history/NCT01601847
+!data/ctgov/history/NCT02059408
+!data/ctgov/history/NCT04671017
+!data/ctgov/history/NCT06127823
+data/ctgov/snapshots/*/
+data/ctgov/snapshots/latest.json
+reports/replay
+reports/replay-build
+*.log
+
+# release tarballs (make release); not needed in the image
+release/
+dist/

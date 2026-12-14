@@ -22,3 +22,6 @@ release/
 
 # Vendored front-end libraries (MIT); re-included in case a global gitignore drops vendor/
 !web/vendor/
+# deployment
+.deploy/
+deploy.env
