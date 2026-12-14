@@ -1,0 +1,43 @@
+{
+  "indication": "ckd",
+  "namespace": "trialgraph_scratch_wp_88129_863442",
+  "write_batch": 100,
+  "generated_at": "2026-12-14T09:38:43+00:00",
+  "records": [
+    {
+      "trials": 25,
+      "relations": 1060,
+      "seconds": 10.56,
+      "seconds_per_trial": 0.4223,
+      "start_mem_gib": 2.865,
+      "peak_mem_gib": 2.868,
+      "restarts": 0
+    },
+    {
+      "trials": 100,
+      "relations": 5219,
+      "seconds": 91.09,
+      "seconds_per_trial": 1.2145,
+      "start_mem_gib": 2.867,
+      "peak_mem_gib": 2.979,
+      "restarts": 0
+    },
+    {
+      "trials": 250,
+      "relations": 13931,
+      "seconds": 452.54,
+      "seconds_per_trial": 3.0169,
+      "start_mem_gib": 2.965,
+      "peak_mem_gib": 3.343,
+      "restarts": 0
+    }
+  ],
+  "gate": {
+    "passed": false,
+    "reasons": [
+      "seconds per trial grew 7.14x from 25 to 250 trials (cap 2.0x)"
+    ],
+    "mem_cap_gib": 5.0,
+    "growth_cap": 2.0
+  }
+}

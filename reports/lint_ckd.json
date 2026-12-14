@@ -1,0 +1,57 @@
+{
+  "counts": {
+    "decisions": 0,
+    "entities": 10062,
+    "entity_types": {
+      "Condition": 186,
+      "Constraint": 836,
+      "EligibilityCriterion": 5345,
+      "FirstPosted": 192,
+      "Intervention": 290,
+      "InterventionType": 8,
+      "OutcomeDesignation": 4,
+      "OutcomeMeasure": 2288,
+      "ParseStatus": 2,
+      "Phase": 3,
+      "Sponsor": 142,
+      "StudyDesign": 35,
+      "Trial": 203,
+      "Variable": 528
+    },
+    "preferences": 0,
+    "relation_types": {
+      "CONSTRAINS": 1720,
+      "EXCLUDES_VARIABLE": 1017,
+      "FIRST_POSTED": 203,
+      "HAS_CONSTRAINT": 1708,
+      "HAS_DESIGNATION": 2288,
+      "HAS_INTERVENTION_TYPE": 295,
+      "HAS_MAX_AGE": 88,
+      "HAS_MIN_AGE": 202,
+      "HAS_OUTCOME": 2288,
+      "HAS_PARSE_STATUS": 4292,
+      "HAS_PHASE": 203,
+      "HAS_STUDY_DESIGN": 203,
+      "INCLUDES_VARIABLE": 497,
+      "OF_VARIABLE": 836,
+      "REQUIRES_CRITERION": 5896,
+      "SPONSORED_BY": 203,
+      "TARGETS_CONDITION": 390,
+      "USES_INTERVENTION": 429
+    },
+    "relations": 22758,
+    "sources": 520
+  },
+  "critical_codes": [
+    "type_off_schema",
+    "unsupported_fact",
+    "unresolved_placeholder"
+  ],
+  "critical_issue_count": 0,
+  "generated_at": "2026-12-14T13:00:06+00:00",
+  "has_schema": true,
+  "lint": [],
+  "namespace": "trialgraph_ckd",
+  "reachable": true,
+  "store": "HydraDBStore"
+}
