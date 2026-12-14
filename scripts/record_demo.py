@@ -63,6 +63,10 @@ class LeakError(RuntimeError):
     pass
 
 
+class StopRecording(RuntimeError):
+    """The server refuses for a reason waiting does not fix (its spending limit): stop, keep what is recorded."""
+
+
 class Recorder:
     def __init__(self, url: str, out: Path, commit: str) -> None:
         self.http = httpx.Client(base_url=url.rstrip("/"), timeout=300)
@@ -72,6 +76,7 @@ class Recorder:
         self.index: dict[str, dict[str, str]] = json.loads((out / "index.json").read_text()) \
             if (out / "index.json").exists() else {}
         self.failures: list[str] = []
+        self.stopped: str | None = None
 
     def save(self, rel: str, data: Any) -> None:
         text = json.dumps(scrub(data), ensure_ascii=False, separators=(",", ":"))
@@ -113,10 +118,23 @@ class Recorder:
         tmp.replace(self.out / "index.json")
 
     def call(self, method: str, path: str, body: Any = None) -> httpx.Response:
-        """One request; waits out a busy server, a rate limit and the comparison index warm-up."""
+        """One request; waits out a busy server, a rate limit and the comparison index warm-up. Any other 429 (the
+        server's spending limit, which lasts until it restarts) stops the recording."""
         for attempt in range(60):
+            if self.stopped:
+                raise StopRecording(self.stopped)
             r = self.http.request(method, path, json=body)
-            if r.status_code == 429 or r.headers.get("X-Busy") == "1" or r.headers.get("X-Compare-Index") == "warming":
+            if r.status_code == 429 and r.headers.get("X-Error-Kind") != "rate_limit":
+                try:
+                    detail = r.json().get("detail") or r.text
+                except ValueError:
+                    detail = r.text
+                self.stopped = f"{detail} (HTTP 429, {r.headers.get('X-Error-Kind') or 'no kind'})"
+                raise StopRecording(self.stopped)
+            if r.status_code == 429:
+                time.sleep(min(int(r.headers.get("Retry-After") or 5), 60))
+                continue
+            if r.headers.get("X-Busy") == "1" or r.headers.get("X-Compare-Index") == "warming":
                 time.sleep(min(5 + attempt * 2, 30))
                 continue
             return r
@@ -276,6 +294,8 @@ def main() -> None:
 
     def one(fn, *args):
         nonlocal done
+        if rec.stopped:  # queued items send nothing once the server has refused for good
+            return
         fn(*args)
         with rec.lock:
             done += 1
@@ -283,14 +303,20 @@ def main() -> None:
         if n % 10 == 0:
             print(f"  {n} done, {len(rec.failures)} failed", flush=True)
 
-    if a.only in ("all", "amendments"):
-        rec.amendments(trials)
-        if a.with_check:
-            rec.draft_check(json.loads((a.out / "get" / "draft_check_preset.json").read_text()))
-    if a.only in ("all", "answers"):
-        with ThreadPoolExecutor(max_workers=a.workers) as pool:  # never more than two requests at once
-            list(pool.map(lambda q: one(rec.compare, q), compares))
-            list(pool.map(lambda q: one(rec.query, q), asks))
+    try:
+        if a.only in ("all", "amendments"):
+            rec.amendments(trials)
+            if a.with_check:
+                rec.draft_check(json.loads((a.out / "get" / "draft_check_preset.json").read_text()))
+        if a.only in ("all", "answers"):
+            with ThreadPoolExecutor(max_workers=a.workers) as pool:  # never more than two requests at once
+                list(pool.map(lambda q: one(rec.compare, q), compares))
+                list(pool.map(lambda q: one(rec.query, q), asks))
+    except StopRecording as exc:
+        rec.dump()  # every saved answer is already indexed; this only makes it explicit
+        sys.exit(f"stopped: {exc}\n{len(rec.index.get('query', {}))} questions and "
+                 f"{len(rec.index.get('compare', {}))} comparisons are recorded; raise the limit and run again "
+                 "(same --commit) to record the rest.")
 
     now = datetime.now(UTC).isoformat(timespec="seconds")
     rec.index["meta"] = {
