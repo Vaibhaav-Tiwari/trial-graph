@@ -90,6 +90,26 @@ def build_amendment_facts(nct_id: str, coverage: str, amendments: list[Amendment
             "relations": sorted(relations.values(), key=lambda r: (r["from_entity"], r["type"], r["to_entity"]))}
 
 
+def selfgraph_writer() -> str:
+    """The installed SelfGraph, for source metadata: version, and the install source when it isn't the index."""
+    import importlib.metadata as md
+
+    dist = md.distribution("selfgraph")
+    return f"selfgraph {dist.version} ({dist.read_text('direct_url.json') or 'package index'})"
+
+
+def _require_chunk_safe(chunks: int) -> None:
+    """trialgraph.ingest.require_chunk_safe_selfgraph (PR #45) once it is on main; this ingest writes each trial in
+    one call, so it never splits a source."""
+    try:
+        from trialgraph.ingest import require_chunk_safe_selfgraph
+    except ImportError:
+        if chunks > 1:
+            raise RuntimeError("a chunked write needs trialgraph.ingest.require_chunk_safe_selfgraph (PR #45)") from None
+        return
+    require_chunk_safe_selfgraph(chunks)
+
+
 async def ingest_amendments(settings: Any, namespace: str, trials: dict[str, str],
                             amendments: dict[str, list[Amendment]], *, version: str) -> dict[str, int]:
     """Write coverage and amendments for ``trials`` ({nct: coverage label}) into ``namespace`` on the indication
@@ -100,13 +120,16 @@ async def ingest_amendments(settings: Any, namespace: str, trials: dict[str, str
     if namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"amendment ingest never writes to {BENCHMARK_NAMESPACE}")
     out = {"trials": 0, "relations": 0, "retired": 0}
+    writer = selfgraph_writer()
+    _require_chunk_safe(1)  # one insert.text call per trial: the source is never split
     start = time.perf_counter()
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=namespace)) as graph:
         for nct, coverage in sorted(trials.items()):
             facts = build_amendment_facts(nct, coverage, amendments.get(nct, []))
             res = await graph.insert.text(render_amendments(nct, coverage, amendments.get(nct, []), version),
                                           source_id=amendments_source_id(nct), chunking="markdown",
-                                          metadata={"nct_id": nct, "amendments_version": version},
+                                          metadata={"nct_id": nct, "amendments_version": version,
+                                                    "writer": writer},
                                           facts=facts, replace_source=True)
             out["trials"] += 1
             out["relations"] += len(res.relations)
@@ -161,11 +184,14 @@ def _main(argv: list[str] | None = None) -> int:
     p.add_argument("--indication", required=True)
     p.add_argument("--amendments", required=True, help="W5.2 output, e.g. ckd_amendments_v1.json")
     p.add_argument("--confirm-namespace", required=True, help="must equal the indication's namespace")
+    p.add_argument("--allow-patched-selfgraph", action="store_true",
+                   help="approved only if stock 0.3.0 times out (keyed-seek patch); the build is recorded in metadata")
     args = p.parse_args(argv)
     ind = load_indication(args.indication)
     if args.confirm_namespace != ind.namespace:
         raise SystemExit(f"--confirm-namespace {args.confirm_namespace!r} != {ind.namespace!r}")
-    require_stock_selfgraph()
+    if not args.allow_patched_selfgraph:
+        require_stock_selfgraph()
     meta, trials, amendments = load_amendments(args.amendments)
     out = asyncio.run(ingest_amendments(Settings.from_env(), ind.namespace, trials, amendments,
                                         version=meta["version"]))
