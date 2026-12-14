@@ -57,12 +57,44 @@ EGFR = "mL/min/1.73m2"
 def test_position_stricter_than():
     rows = [row(f"egfr|inclusion|>=|{v}|{EGFR}", m) for v, m in
             (("15", ["A"]), ("30", ["B", "C"]), ("45", ["D"]), ("60", ["E"]))]
-    p = position(45.0, "lower", rows)
+    p = position(45.0, "lower", rows, "inclusion")
     assert (p.stricter_than, p.looser_than, p.comparable) == (0.6, 0.2, 5)  # ties (45) count as neither
-    upper = [row(f"egfr|exclusion|<|{v}|{EGFR}", ["X"]) for v in ("15", "30", "45")]
-    q = position(30.0, "upper", upper)  # a lower upper-bound is stricter
-    assert (q.stricter_than, q.looser_than, q.comparable) == (round(1 / 3, 4), round(1 / 3, 4), 3)
-    assert position(1.0, "equal", rows) is None
+    assert position(1.0, "equal", rows, "inclusion") is None
+
+
+# Stricter = admits fewer patients. Real CKD criteria shapes, one test per kind and bound direction.
+def test_inclusion_lower_bound_higher_is_stricter():  # "eGFR >= 30" (inclusion)
+    rows = [row(f"egfr|inclusion|>=|{v}|{EGFR}", ["X"]) for v in ("15", "20", "30", "45")]
+    p = position(30.0, "lower", rows, "inclusion")
+    assert (p.stricter_than, p.looser_than) == (0.5, 0.25)  # stricter than >=15 and >=20, looser than >=45
+
+
+def test_inclusion_upper_bound_lower_is_stricter():  # "eGFR <= 60" (inclusion)
+    rows = [row(f"egfr|inclusion|<=|{v}|{EGFR}", ["X"]) for v in ("45", "60", "75", "90")]
+    p = position(60.0, "upper", rows, "inclusion")
+    assert (p.stricter_than, p.looser_than) == (0.5, 0.25)  # stricter than <=75 and <=90, looser than <=45
+
+
+def test_exclusion_greater_than_lower_is_stricter():  # "exclude potassium > 5.5"
+    rows = [row(f"potassium|exclusion|>|{v}|mmol/L", ["X"]) for v in ("5", "5.5", "6", "6.5")]
+    p = position(5.5, "lower", rows, "exclusion")
+    # Excluding above 5.5 excludes more patients than excluding above 6 or 6.5 (stricter), fewer than above 5.
+    assert (p.stricter_than, p.looser_than) == (0.5, 0.25)
+
+
+def test_exclusion_less_than_higher_is_stricter():  # "exclude eGFR < 15"
+    rows = [row(f"egfr|exclusion|<|{v}|{EGFR}", ["X"]) for v in ("10", "15", "20", "30")]
+    p = position(15.0, "upper", rows, "exclusion")
+    # Excluding below 15 excludes more than below 10 (stricter), fewer than below 20 or 30 (looser).
+    assert (p.stricter_than, p.looser_than) == (0.25, 0.5)
+
+
+def test_kinds_and_bound_directions_are_never_mixed():
+    agg = FakeAgg(uses={("potassium", "exclusion"): SCOPE[:3]},
+                  thresholds={"potassium": [row("potassium|inclusion|<=|5|mmol/L", SCOPE[:2]),
+                                            row("potassium|exclusion|<|3.5|mmol/L", SCOPE[2:3])]})
+    c = check("Exclusion Criteria:\n* Serum potassium > 5.5 mmol/L", agg).criteria[0]
+    assert c.distribution == [] and c.position is None and c.note == "not comparable"
 
 
 def test_draft_position_converts_units_and_refuses_unknown():
@@ -149,3 +181,16 @@ def test_default_coverage_labels(tmp_path, monkeypatch):
     assert default_coverage_of("NCT1") == ("full history", None)
     assert default_coverage_of("NCT2") == ("snapshots since 2026-12-14", date(2026, 12, 14))
     assert default_coverage_of("NCT3") == ("current only", None)
+
+
+def test_check_request_wiring_matches_entry_point():
+    import importlib
+
+    import pytest
+
+    module, func = "trialgraph.draft_check:check_request".split(":")
+    fn = getattr(importlib.import_module(module), func)
+    with pytest.raises(ValueError):
+        asyncio.run(fn(DraftCheckRequest(indication="ckd", text="  ")))
+    with pytest.raises(KeyError):
+        asyncio.run(fn(DraftCheckRequest(indication="no-such", text="Age >= 18")))

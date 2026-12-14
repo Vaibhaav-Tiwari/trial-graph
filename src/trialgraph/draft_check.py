@@ -11,7 +11,8 @@ only picks rows and computes the draft's position over them. It never counts tri
 
 The draft goes through the same W2 normalizer as the precedents, so a value in another unit is converted
 (creatinine 1.5 mg/dL becomes 132.6 umol/L) before it's compared. A unit with no conversion leaves the clause
-unparsed. A parsed criterion whose unit no precedent shares (ALT in xULN against precedents in U/L) is reported as
+unparsed. Precedents are compared only with the same variable, kind (inclusion/exclusion) and bound direction
+(lower/upper); anything else is "not comparable". A parsed criterion whose unit no precedent shares (ALT in xULN against precedents in U/L) is reported as
 "no comparable unit" and never compared raw. Clauses the normalizer can't parse are listed in `unparsed`, not
 guessed.
 """
@@ -52,14 +53,21 @@ def split_draft(text: str) -> list[tuple[str, Kind]]:
     return [(clause, kind) for kind, clause in _parse_criteria(text)]
 
 
-def position(draft_value: float, operator_family: str, rows: list[AggRow]) -> DraftPosition | None:
+def position(draft_value: float, operator_family: str, rows: list[AggRow], kind: Kind) -> DraftPosition | None:
     """Share of comparable precedent trials the draft is stricter / looser than; ties count as neither.
 
-    Each row is one threshold with `value` trials. Stricter means a higher lower bound or a lower upper bound.
-    `equal` thresholds have no order, so they get no position.
+    Stricter means the criterion admits fewer patients:
+    - inclusion lower bound (>= X): a higher X is stricter;
+    - inclusion upper bound (<= X): a lower X is stricter;
+    - exclusion "exclude if > X": a lower X is stricter (it excludes more);
+    - exclusion "exclude if < X": a higher X is stricter.
+    `rows` must already share the draft's variable, kind, bound direction and unit (select_distribution does
+    that). `equal` thresholds have no order, so they get no position. Each row is one threshold with `value`
+    trials.
     """
     if operator_family not in ("lower", "upper"):
         return None
+    stricter_if_higher = (kind == "inclusion") == (operator_family == "lower")
     comparable = stricter = looser = 0
     for r in rows:
         threshold = parse_constraint_name(r.key)[3]
@@ -69,8 +77,7 @@ def position(draft_value: float, operator_family: str, rows: list[AggRow]) -> Dr
         comparable += n
         if threshold == draft_value:
             continue
-        draft_tighter = draft_value > threshold if operator_family == "lower" else draft_value < threshold
-        if draft_tighter:
+        if (draft_value > threshold) == stricter_if_higher:
             stricter += n
         else:
             looser += n
@@ -130,12 +137,12 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
             distribution = default_aggregate.select_distribution(thresholds[p.variable].rows, p.kind, family,
                                                                  p.unit or "")
             if distribution:
-                pos = position(float(p.value), family, distribution)
+                pos = position(float(p.value), family, distribution, p.kind)
             else:
                 other_units = {parse_constraint_name(r.key)[4] for r in thresholds[p.variable].rows
                                if parse_constraint_name(r.key)[1] == p.kind
                                and default_aggregate.FAMILY.get(parse_constraint_name(r.key)[2]) == family}
-                note = "no comparable unit" if other_units - {p.unit} else "no precedent thresholds"
+                note = "no comparable unit" if other_units - {p.unit} else "not comparable"
         amendments = await amendments_for(p.variable, before) if amendments_for else []
         criteria.append(CriterionResult(draft=p, share=uses, of_trials=share.total_trials,
                                         distribution=distribution, position=pos, amendments=amendments,
@@ -215,3 +222,9 @@ async def draft_check(draft_text: str, indication: str = "ckd", before: date | N
     graph = await _graph_for(ind)
     req = DraftCheckRequest(indication=ind.key, text=draft_text, before=before)
     return await run_draft_check(graph, ind, req, normalize=normalize_sync, coverage_of=default_coverage_of)
+
+
+async def check_request(req: DraftCheckRequest) -> DraftCheckResponse:
+    """`TRIALGRAPH_DRAFT_CHECK=trialgraph.draft_check:check_request`: the request-shaped form of draft_check, with the
+    indication graph, the W2 normalizer and coverage labels bound."""
+    return await draft_check(req.text, indication=req.indication, before=req.before)
