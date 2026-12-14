@@ -1,0 +1,388 @@
+"""Rules-first criterion parser: deterministic patterns for high-volume, numeric and yes/no clauses.
+
+A clause is parsed only when every word in it is explained: a known variable name, a comparator, a number with
+a unit, a range, a connector, or a listed qualifier ("at screening", "serum"). Any word left over means the
+rule matched only part of the clause, and the clause is returned unparsed. Nothing is guessed:
+
+- a number without a unit is unparsed, except for variables whose scale has one unit by definition
+  (ECOG score, Karnofsky %, BMI kg/m2, eGFR mL/min/1.73m2);
+- an operator keeps the direction written in the clause, for inclusion and exclusion alike;
+- several criteria in one clause are split only when the split keeps the clause's logic: "A and B" in an
+  inclusion clause, "A or B" in an exclusion clause. A range inside an exclusion clause is not split.
+
+``parse_rules`` returns None when no rule keyword occurs in the clause, which hands it to the extractor.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from trialgraph.contracts import CONFIDENCE_MIN, Category, CriterionProps, Evidence, Kind, Operator
+from trialgraph.criteria.concepts import load_concepts
+from trialgraph.criteria.units import normalize_unit, to_canonical
+
+UNPARSED_CONFIDENCE = 0.5
+assert UNPARSED_CONFIDENCE < CONFIDENCE_MIN
+
+# Variables whose scale has one unit by definition, so a bare number is not ambiguous.
+IMPLICIT_UNITS = {"ecog": "score", "karnofsky": "%", "bmi": "kg/m2", "egfr": "mL/min/1.73m2"}
+
+# Variables the numeric rules handle (keys of concepts.json with a numeric scale).
+NUMERIC_VARIABLES = (
+    "age", "bmi", "ecog", "karnofsky", "egfr", "creatinine", "bilirubin", "alt", "ast", "glucose",
+    "hemoglobin", "hba1c", "platelets", "anc", "uacr", "upcr", "potassium", "bicarbonate", "sbp", "dbp",
+)
+
+# Extra spellings the rules recognize beyond concepts.json (inflections and short forms).
+_EXTRA_NAMES = {
+    "age": ["age"],
+    "platelets": ["platelet count", "platelet"],
+    "hemoglobin": ["hemoglobin", "haemoglobin"],
+    "alt": ["alanine aminotransferase", "alanine transaminase"],
+    "ast": ["aspartate aminotransferase", "aspartate transaminase"],
+    "egfr": ["estimated glomerular filtration rate"],
+    "sbp": ["systolic blood pressure"],
+    "dbp": ["diastolic blood pressure"],
+}
+
+# Clauses that name a requirement without a checkable threshold. They are recognized (so not sent to the
+# extractor) and left unparsed.
+_VAGUE = re.compile(
+    r"\badequate (?:organ|renal|hepatic|liver|bone marrow|hematologic|haematologic) function\b"
+    r"|\bclinically significant (?:laboratory|lab) abnormalit",
+    re.IGNORECASE,
+)
+
+# Phrases that qualify when or how a value is measured without changing the threshold.
+_QUALIFIERS = [
+    r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation)",
+    r"at (?:the )?screen(?:ing)?/visit \d+",
+    (r"(?:at|during|prior to|before) (?:the )?(?:screening|screen|randomi[sz]ation|enrol?lment|baseline)"
+    r"(?: visit| period)?"),
+    (r"within (?:the )?(?:last |past )?\d+ (?:days|weeks|months) (?:of|prior to|before) (?:the )?"
+    r"(?:screening|randomi[sz]ation|enrol?lment)(?: visit)?"),
+    r"on (?:at least )?(?:two|2) (?:consecutive )?(?:occasions|measurements|visits|determinations)",
+    r"(?:according to|by|using) (?:the )?(?:ckd[- ]?epi|mdrd)(?: formula| equation)?",
+    r"(?:ckd[- ]?epi|mdrd)(?: formula| equation)?",
+    r"(?:by |using )?(?:the )?chronic kidney disease epidemiology collaboration(?: equation| formula)?",
+    r"\(?inclusive\)?",
+    r"laboratory values?",
+    r"within the range",
+]
+_QUALIFIER_RE = re.compile("|".join(f"(?:{q})" for q in _QUALIFIERS), re.IGNORECASE)
+
+# Words that carry no criterion content around a threshold.
+_FILLER = {
+    "a", "an", "the", "of", "with", "has", "have", "had", "must", "be", "is", "are", "was", "were", "level",
+    "levels", "value", "values", "count", "serum", "plasma", "blood", "total", "patients", "patient",
+    "subjects", "subject", "participants", "participant", "screening", "at", "visit", "estimated", "any",
+    "aged", "old", "glomerular", "filtration", "rate", "egfr", "_ckd-epi", "using", "according", "to", "by",
+    "formula", "equation", "screen", "during", "adult", "adults",
+}
+_ALL_SEXES = re.compile(r"\b(?:men|males?) (?:and|or) (?:women|females?)\b|\b(?:women|females?) (?:and|or) (?:men|males?)\b",
+                        re.IGNORECASE)
+
+_OPS: list[tuple[str, Operator]] = [
+    ((r"greater than or equal to|greater or equal to|higher than or equal to|more than or equal to|at least|not less than"
+     r"|no less than|≥|>=|=>|>/="), ">="),
+    ((r"less than or equal to|less or equal to|lower than or equal to|not more than|no more than|must not exceed|not exceed"
+     r"|not exceeding|not greater than|no greater than|≤|<=|=<|</="), "<="),
+    (r"greater than|more than|higher than|above|exceeding|over|>|＞", ">"),
+    (r"less than|lower than|below|under|<|＜", "<"),
+]
+_OP_RE = re.compile("|".join(f"(?P<op{i}>{p})" for i, (p, _) in enumerate(_OPS)), re.IGNORECASE)
+_POST_RE = re.compile(r"\b(?:or|and) (?:more|greater|higher|above|older)\b|\bor (?:less|lower|below|younger)\b", re.IGNORECASE)
+_NUM_RE = re.compile(r"(?<![\w.])(\d+(?:,\d{3})*(?:\.\d+)?)")
+_FLIP: dict[str, Operator] = {"<": ">", "<=": ">=", ">": "<", ">=": "<="}
+
+
+@dataclass
+class _Tok:
+    kind: str  # "op", "num", "sep", "conn", "word"
+    text: str
+    value: float | None = None
+    unit: str | None = None
+    op: Operator | None = None
+
+
+def _clean(text: str) -> str:
+    t = text.replace("\\", "").replace("’", "'")
+    t = re.sub(r"milliequivalents?/l", "mEq/L", t, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _names() -> list[tuple[str, str]]:
+    """(name, variable) pairs, longest name first, for the numeric variables."""
+    concepts = load_concepts()
+    pairs: list[tuple[str, str]] = []
+    for var in NUMERIC_VARIABLES:
+        c = concepts[var]
+        for name in {var, c.label, *c.synonyms, *_EXTRA_NAMES.get(var, [])}:
+            # "years of age" carries the unit; the rules read "18 years" as the value and "age" as the name.
+            if not name.lower().startswith("years"):
+                pairs.append((name, var))
+    return sorted(set(pairs), key=lambda p: -len(p[0]))
+
+
+def _name_re(name: str) -> re.Pattern[str]:
+    flags = 0 if (len(name) <= 4 and name.upper() == name and name.isalpha()) else re.IGNORECASE
+    if name in ("Hb", "Hgb", "K+"):
+        flags = 0
+    return re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", flags)
+
+
+_NAME_RES: list[tuple[re.Pattern[str], str]] | None = None
+
+
+def _mentions(text: str) -> list[tuple[int, int, str]]:
+    global _NAME_RES
+    if _NAME_RES is None:
+        _NAME_RES = [(_name_re(n), v) for n, v in _names()]
+    taken: list[tuple[int, int, str]] = []
+    for rx, var in _NAME_RES:
+        for m in rx.finditer(text):
+            if any(m.start() < e and s < m.end() for s, e, _ in taken):
+                continue
+            taken.append((m.start(), m.end(), var))
+    return sorted(taken)
+
+
+def _take_unit(words: list[str], i: int) -> tuple[str | None, int]:
+    """Longest run of words from ``i`` that spells a known unit; (unit, next index)."""
+    best: tuple[str | None, int] = (None, i)
+    for j in range(i + 1, min(len(words), i + 8) + 1):
+        unit = normalize_unit(" ".join(words[i:j]))
+        if unit is not None:
+            best = (unit, j)
+    return best
+
+
+def _tokens(body: str) -> list[_Tok] | None:
+    """Tokenize a segment body; None when a content word is left over."""
+    s = _QUALIFIER_RE.sub(" ", body)
+    s = _ALL_SEXES.sub(" ", s)
+    s = _POST_RE.sub(lambda m: " POSTGE " if re.search(r"more|greater|higher|above|older", m.group(), re.IGNORECASE)
+                     else " POSTLE ", s)
+    s = _OP_RE.sub(lambda m: f" OP{next(i for i, g in enumerate(m.groups()) if g)} ", s)
+    s = _NUM_RE.sub(r" \1 ", s)
+    s = re.sub(r"(?<=\d) ?- ?(?=\d)", " - ", s)
+    s = re.sub(r"[()\[\],;:.]+(?=\s|$)|(?<=\s)[()\[\]]+|^[()\[\]]+", " ", s)
+    words = s.split()
+    out: list[_Tok] = []
+    i = 0
+    while i < len(words):
+        w = words[i]
+        low = w.lower()
+        if re.fullmatch(r"OP\d", w):
+            out.append(_Tok("op", w, op=_OPS[int(w[2])][1]))
+        elif w in ("POSTGE", "POSTLE"):
+            out.append(_Tok("post", w, op=">=" if w == "POSTGE" else "<="))
+        elif _NUM_RE.fullmatch(w):
+            unit, j = _take_unit(words, i + 1)
+            out.append(_Tok("num", w, value=float(w.replace(",", "")), unit=unit))
+            i = j
+            continue
+        elif low in ("-", "to", "between", "from"):
+            out.append(_Tok("sep", low))
+        elif low in ("and", "or", "and/or", "plus"):
+            out.append(_Tok("conn", low))
+        elif low in _FILLER or not re.search(r"[a-z0-9]", low):
+            pass
+        else:
+            unit, j = _take_unit(words, i)
+            if unit is not None and out and out[-1].kind == "num" and out[-1].unit is None:
+                out[-1].unit = unit
+                i = j
+                continue
+            return None
+        i += 1
+    return out
+
+
+@dataclass
+class _Bound:
+    op: Operator
+    value: float
+    unit: str | None
+
+
+def _threshold(toks: list[_Tok], kind: Kind) -> list[_Bound] | None:
+    """The bounds a token run states, or None when it is not one of the accepted shapes."""
+    t = [x for x in toks if not (x.kind == "sep" and x.text in ("between", "from"))]
+    shape = " ".join(x.kind if x.kind != "sep" else "sep" for x in t)
+    if shape == "op num":
+        return [_Bound(t[0].op, t[1].value, t[1].unit)]
+    if shape == "num post":
+        return [_Bound(t[1].op, t[0].value, t[0].unit)]
+    if shape in ("num sep num", "num conn num") and (shape == "num sep num" or t[1].text == "and"):
+        if kind == "exclusion":
+            return None
+        lo, hi = t[0], t[2]
+        if lo.unit and hi.unit and lo.unit != hi.unit:
+            return None
+        unit = hi.unit or lo.unit
+        if lo.value >= hi.value:
+            return None
+        return [_Bound(">=", lo.value, unit), _Bound("<=", hi.value, unit)]
+    if shape == "op num conn op num":
+        if (kind == "inclusion" and t[2].text != "and") or (kind == "exclusion" and t[2].text != "or"):
+            return None
+        a, b = t[1], t[4]
+        if a.unit and b.unit and a.unit != b.unit:
+            return None
+        unit = b.unit or a.unit
+        return [_Bound(t[0].op, a.value, unit), _Bound(t[3].op, b.value, unit)]
+    return None
+
+
+def _unparsed(kind: Kind, evidence: Evidence, category: Category = "other") -> list[CriterionProps]:
+    return [CriterionProps(kind=kind, category=category, parse_status="unparsed",
+                           confidence=UNPARSED_CONFIDENCE, parser="rules", evidence=evidence)]
+
+
+def _parsed(kind: Kind, evidence: Evidence, variable: str, op: Operator, value, unit) -> CriterionProps:
+    return CriterionProps(kind=kind, category=load_concepts()[variable].category, parse_status="parsed",
+                          confidence=1.0, variable=variable, operator=op, value=value, unit=unit,
+                          parser="rules", evidence=evidence)
+
+
+# --- yes/no rules -----------------------------------------------------------------------------------------
+
+_PREG = r"pregnan(?:t|cy)"
+_LACT = r"lactating|lactation|breast-?feeding|nursing"
+_SEX_ONLY = r"^(?:(?:men|males?) (?:or|and) (?:women|females?)|(?:women|females?) (?:or|and) (?:men|males?)" \
+    r"|(?:male|female)(?: sex)?(?: at birth)?)[.;]?$"
+_YESNO_KEYWORDS = re.compile(rf"{_PREG}|{_LACT}|contracept|birth[- ]control|{_SEX_ONLY}", re.IGNORECASE)
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9][a-z0-9'-]*", text.lower())
+
+
+def _only(words: list[str], allowed: set[str]) -> bool:
+    return all(w in allowed for w in words)
+
+
+def _yes_no(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProps] | None:
+    """Pregnancy, breastfeeding, pregnancy test, contraception and sex clauses."""
+    low = text.lower().strip(" .;")
+    words = _words(low)
+    if re.fullmatch(r"(?:men|males?) (?:or|and) (?:women|females?)|(?:women|females?) (?:or|and) (?:men|males?)", low):
+        return [_parsed(kind, evidence, "sex", "==", "all", None)]
+    m = re.fullmatch(r"(male|female)(?: sex)?(?: at birth)?", low)
+    if m:
+        return [_parsed(kind, evidence, "sex", "==", m.group(1), None)]
+    if "negative" in words and "pregnancy" in words and "test" in words and kind == "inclusion":
+        allowed = {"negative", "serum", "urine", "pregnancy", "test", "result", "females", "female", "women",
+                   "of", "childbearing", "child-bearing", "child", "bearing", "potential", "wocbp", "all", "must",
+                   "have", "a", "at", "screening", "for", "subjects", "patients", "in"}
+        if _only(words, allowed):
+            return [_parsed(kind, evidence, "pregnancy_test", "==", "negative", None)]
+        return None
+    if re.search(r"contracept|birth[- ]control", low):
+        allowed = {"effective", "adequate", "highly", "acceptable", "reliable", "method", "methods", "of",
+                   "contraception", "contraceptive", "contraceptives", "use", "must", "agree", "to", "in",
+                   "women", "child-bearing", "childbearing", "age", "potential", "wocbp", "female", "females",
+                   "patients", "subjects"}
+        if kind == "inclusion" and _only(words, allowed):
+            return [_parsed(kind, evidence, "contraception", "present", None, None)]
+        return None
+    if re.search(rf"{_PREG}|{_LACT}", low) and kind == "exclusion":
+        allowed = {"pregnant", "pregnancy", "lactating", "lactation", "breastfeeding", "breast-feeding",
+                   "nursing", "women", "woman", "females", "female", "who", "are", "or", "patients", "subjects",
+                   "current", "currently"}
+        if not _only(words, allowed) or "and" in words:
+            return None
+        out: list[CriterionProps] = []
+        for w in words:
+            var = "pregnancy" if re.fullmatch(_PREG, w) else "breastfeeding" if re.fullmatch(_LACT, w) else None
+            if var and all(p.variable != var for p in out):
+                out.append(_parsed(kind, evidence, var, "present", None, None))
+        return out
+    return None
+
+
+# --- entry point ------------------------------------------------------------------------------------------
+
+
+def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProps] | None:
+    """Criteria parsed from one clause; unparsed when a rule matches only partly; None when no rule applies."""
+    t = _clean(text)
+    if _VAGUE.search(t):
+        return _unparsed(kind, evidence)
+    if _YESNO_KEYWORDS.search(t):
+        return _yes_no(t, kind, evidence) or _unparsed(kind, evidence)
+    mentions = _mentions(t)
+    if not mentions:
+        return None
+
+    # One group per run of mentions of the same variable ("alanine aminotransferase (ALT)").
+    groups: list[tuple[str, int, int]] = []  # (variable, first mention start, last mention end)
+    for s, e, var in mentions:
+        if groups and groups[-1][0] == var and _tokens(t[groups[-1][2]:s]) == []:
+            groups[-1] = (var, groups[-1][1], e)
+        else:
+            groups.append((var, s, e))
+    category = load_concepts()[groups[0][0]].category if len({g[0] for g in groups}) == 1 else "other"
+
+    lead = _tokens(t[: groups[0][1]])
+    if lead is None:
+        return _unparsed(kind, evidence, category)
+    segments: list[tuple[str, list[_Tok]]] = []
+    for i, (var, _s, e) in enumerate(groups):
+        end = groups[i + 1][1] if i + 1 < len(groups) else len(t)
+        toks = _tokens(t[e:end])
+        if toks is None:
+            return _unparsed(kind, evidence, category)
+        segments.append((var, toks))
+
+    # A leading threshold belongs to the first variable: "30 < eGFR" is egfr > 30; "≥ 18 years of age" is >= 18.
+    lead_bounds: list[_Bound] = []
+    if lead:
+        shape = " ".join(x.kind for x in lead)
+        if shape == "num op":
+            lead_bounds = [_Bound(_FLIP[lead[1].op], lead[0].value, lead[0].unit)]
+        else:
+            lead_bounds = _threshold(lead, kind) or []
+        if not lead_bounds:
+            return _unparsed(kind, evidence, category)
+
+    allowed_conn = "and" if kind == "inclusion" else "or"
+    results: list[tuple[str, list[_Bound]]] = []
+    pending: list[str] = []  # variables waiting for a shared threshold ("AST and ALT < 3 x ULN")
+    for idx, (var, toks) in enumerate(segments):
+        conn = None
+        if idx + 1 < len(segments) and toks and toks[-1].kind == "conn":
+            conn = toks[-1].text
+            toks = toks[:-1]
+        if idx + 1 < len(segments) and conn not in (allowed_conn, None):
+            return _unparsed(kind, evidence, category)
+        if idx + 1 < len(segments) and conn is None:
+            return _unparsed(kind, evidence, category)
+        if not toks and idx + 1 < len(segments):
+            pending.append(var)
+            continue
+        bounds = _threshold(toks, kind) if toks else []
+        if idx == 0 and lead_bounds:
+            if bounds is None or (bounds and kind == "exclusion"):
+                return _unparsed(kind, evidence, category)
+            unit = next((b.unit for b in (*bounds, *lead_bounds) if b.unit), None)
+            bounds = [_Bound(b.op, b.value, b.unit or unit) for b in (*lead_bounds, *bounds)]
+        if not bounds:
+            return _unparsed(kind, evidence, category)
+        for v in (*pending, var):
+            results.append((v, bounds))
+        pending = []
+    if pending:
+        return _unparsed(kind, evidence, category)
+
+    out: list[CriterionProps] = []
+    for var, bounds in results:
+        for b in bounds:
+            unit = b.unit or IMPLICIT_UNITS.get(var)
+            if unit is None or to_canonical(var, b.value, unit) is None:
+                return _unparsed(kind, evidence, category)
+            out.append(_parsed(kind, evidence, var, b.op, b.value, unit))
+    return out
+
