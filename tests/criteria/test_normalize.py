@@ -19,6 +19,11 @@ def _parsed(text, kind, variable, operator, value=None, unit=None, category="dis
                           operator=operator, value=value, unit=unit, parser="selfgraph", evidence=_ev(text))
 
 
+def _unparsed_from_extractor(text, kind):
+    return [CriterionProps(kind=kind, category="other", parse_status="unparsed", confidence=0.0,
+                           parser="selfgraph", evidence=_ev(text))]
+
+
 class RecordingExtractor:
     def __init__(self, answers):
         self.answers = answers
@@ -30,11 +35,13 @@ class RecordingExtractor:
 
 
 def test_rules_win_and_extractor_sees_only_the_rest():
-    ex = RecordingExtractor({"Prior kidney transplant": lambda t, k: [_parsed(t, k, "kidney_transplant", "present")]})
+    ex = RecordingExtractor({"Prior kidney transplant": lambda t, k: [_parsed(t, k, "kidney_transplant", "present")],
+                             "adequate organ function": lambda t, k: _unparsed_from_extractor(t, k)})
     out = asyncio.run(normalize_clauses(
         [_item("eGFR ≥ 30 mL/min/1.73m2"), _item("Prior kidney transplant", "exclusion"),
          _item("adequate organ function")], extract=ex))
-    assert ex.seen == ["Prior kidney transplant"]
+    # Fully parsed by rules: not sent. No rule, and a rule's partial match: both sent.
+    assert ex.seen == ["Prior kidney transplant", "adequate organ function"]
     assert [(p.variable, p.parser) for p in out[0]] == [("egfr", "rules")]
     assert [(p.variable, p.parser, p.kind) for p in out[1]] == [("kidney_transplant", "selfgraph", "exclusion")]
     assert out[2][0].parse_status == "unparsed"
@@ -102,3 +109,21 @@ def test_uln_and_score_units_pass_through():
     assert (p.value, p.unit) == (2.5, "xULN")
     [e] = normalize_sync("ECOG Performance Status of ≤ 2", "inclusion", _ev("ECOG Performance Status of ≤ 2"))
     assert (e.variable, e.value, e.unit) == ("ecog", 2.0, "score")
+
+
+def test_rule_partial_match_goes_to_the_extractor():
+    text = "Diagnosed with chronic kidney disease (CKD) stage 3 or 4, with eGFR of 15-59 mL/min/1.73 m2"
+    ex = RecordingExtractor({text: lambda t, k: [
+        _parsed(t, k, "ckd_stage", "==", "3 or 4"),
+        _parsed(t, k, "egfr", ">=", 15.0, "mL/min/1.73m2", "lab"), _parsed(t, k, "egfr", "<=", 59.0, "mL/min/1.73m2", "lab")]})
+    out = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert ex.seen == [text]
+    assert [(p.variable, p.operator, p.value, p.parser) for p in out[0]] == [
+        ("ckd_stage", "==", "3 or 4", "selfgraph"), ("egfr", ">=", 15.0, "selfgraph"), ("egfr", "<=", 59.0, "selfgraph")]
+
+
+def test_partial_match_stays_unparsed_when_the_extractor_also_fails():
+    text = "Diagnosed with chronic kidney disease (CKD) stage 3 or 4, with eGFR of 15-59 mL/min/1.73 m2"
+    ex = RecordingExtractor({text: _unparsed_from_extractor})
+    [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert p.parse_status == "unparsed" and p.evidence.quote == text

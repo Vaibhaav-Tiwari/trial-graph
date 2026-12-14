@@ -66,23 +66,25 @@ def normalize_sync(text: str, kind: Kind, evidence: Evidence) -> list[CriterionP
 
 
 async def normalize_clauses(items: list[Item], *, extract: Extractor | None = None) -> list[list[CriterionProps]]:
-    """Criteria for each clause. ``extract`` (e.g. a partial of ``extract.extract_clauses``) sees only the
-    clauses for which no rule applies; without it those clauses are unparsed."""
-    results: list[list[CriterionProps] | None] = []
+    """Criteria for each clause.
+
+    ``extract`` (e.g. a partial of ``extract.extract_clauses``) sees every clause the rules didn't fully parse:
+    clauses no rule applies to, and clauses a rule matched only partly ("CKD stage 3 or 4, with eGFR 15-59").
+    A rule's partial match is never kept over the extractor's validated output; when the extractor can't parse
+    the clause either, it stays unparsed. Without ``extract`` those clauses are unparsed.
+    """
+    results: list[list[CriterionProps]] = []
     misses: list[int] = []
     for i, (text, kind, evidence) in enumerate(items):
         props = parse_rules(text, kind, evidence)
-        if props is None:
+        done = _unparsed(kind, evidence) if props is None else _finish(props, kind, evidence)
+        results.append(done)
+        if done[0].parse_status == "unparsed":
             misses.append(i)
-            results.append(None)
-        else:
-            results.append(_finish(props, kind, evidence))
-    if misses:
-        if extract is None:
-            for i in misses:
-                results[i] = _unparsed(items[i][1], items[i][2])
-        else:
-            extracted = await extract([items[i] for i in misses])
-            for i, props in zip(misses, extracted, strict=True):
-                results[i] = _finish(props, items[i][1], items[i][2])
-    return results  # type: ignore[return-value]
+    if misses and extract is not None:
+        extracted = await extract([items[i] for i in misses])
+        for i, props in zip(misses, extracted, strict=True):
+            finished = _finish(props, items[i][1], items[i][2])
+            if finished[0].parse_status == "parsed":
+                results[i] = finished
+    return results
