@@ -122,6 +122,21 @@ def load_v2() -> dict[str, Any]:
     return {"results": res, "compare": cmp_, "derived": derived_v2}
 
 
+def recomputed_halves(results: dict[str, Any], v2: dict[str, Any]):
+    """(split ids, records by system and id, {system: {half: (correct, n)}}) recomputed from the records."""
+    split = {n: json.loads((ROOT / "reports/split" / f"{n}.json").read_text())["ids"] for n in ("dev", "test")}
+    split["full"] = split["dev"] + split["test"]
+    by = {s: {r["id"]: r for r in results["records"] if r["system"] == s} for s in ("trialgraph", "sql")}
+    by["trialgraph_v2"] = {r["id"]: r for r in v2["results"]["records"]}
+    table = {}
+    for system, recs in by.items():
+        table[system] = {}
+        for half, ids in split.items():
+            got = [recs[i]["correct"] for i in ids if i in recs]
+            table[system][half] = (sum(got), len(got))
+    return split, by, table
+
+
 def stale_v2_compare(results: dict[str, Any], v2: dict[str, Any]) -> list[str]:
     """Recompute eval_v2_compare.json from the records, the way scripts/eval_v2.py compare does.
 
@@ -129,15 +144,10 @@ def stale_v2_compare(results: dict[str, Any], v2: dict[str, Any]) -> list[str]:
     when it was written, and the number check accepts them. If eval_results.json changes later, these
     messages fail --check instead of letting the snapshot vouch for stale numbers.
     """
-    split = {n: json.loads((ROOT / "reports/split" / f"{n}.json").read_text())["ids"] for n in ("dev", "test")}
-    split["full"] = split["dev"] + split["test"]
-    by = {s: {r["id"]: r for r in results["records"] if r["system"] == s} for s in ("trialgraph", "sql")}
-    by["trialgraph_v2"] = {r["id"]: r for r in v2["results"]["records"]}
+    split, by, table = recomputed_halves(results, v2)
     bad = []
-    for system, recs in by.items():
-        for half, ids in split.items():
-            got = [recs[i]["correct"] for i in ids if i in recs]
-            ok, n = sum(got), len(got)
+    for system, halves in table.items():
+        for half, (ok, n) in halves.items():
             want = v2["compare"]["accuracy"].get(system, {}).get(half, {})
             if (want.get("correct"), want.get("n"), want.get("accuracy")) != (ok, n, round(100 * ok / n, 1) if n else None):
                 bad.append(f"eval_v2_compare.json {system} {half} is stale: records give {ok}/{n}, file has "
@@ -216,8 +226,8 @@ def build_mapping() -> dict[str, tuple[str, Any]]:
     })
     for half in ("dev", "test", "full"):
         for sysk, short in (("trialgraph_v2", "v2"), ("trialgraph", "tg"), ("sql", "sql")):
-            base = f"v2.compare.accuracy.{sysk}.{half}"
-            m[f"{short}_{half}_acc"] = (f"{base}.accuracy", lambda v: f"{float(v):.1f}%")
+            base = f"v2.halves.{sysk}.{half}"  # recomputed from the records (load_v2 + recomputed_halves)
+            m[f"{short}_{half}_acc"] = (f"{base}.accuracy", _pct)
             m[f"{short}_{half}_correct"] = (f"{base}.correct", _int)
             m[f"{short}_{half}_n"] = (f"{base}.n", _int)
     return m
@@ -284,7 +294,12 @@ def fill(template: str, results: dict[str, Any]) -> str:
     """Replace every placeholder; raise ValueError listing every one that cannot be filled."""
     mapping = build_mapping()
     try:
-        data = {**results, "derived": derived(results), "v2": load_v2()}
+        v2 = load_v2()
+        if v2:
+            v2 = {**v2, "halves": {s: {h: {"correct": ok, "n": n, "accuracy": ok / n if n else None}
+                                       for h, (ok, n) in hv.items()}
+                                   for s, hv in recomputed_halves(results, v2)[2].items()}}
+        data = {**results, "derived": derived(results), "v2": v2}
     except KeyError as exc:
         raise ValueError(f"eval_results.json is missing {exc} needed for derived values") from None
     errors: list[str] = []
@@ -333,8 +348,12 @@ def allowed_values(results: dict[str, Any]) -> list[float]:
     v2 = load_v2()
     if v2:
         vals += _numeric_leaves({k: v for k, v in v2["results"].items() if k != "records"})
-        cmp_acc = _numeric_leaves(v2["compare"]["accuracy"])  # accuracy there is in percent (96.0), not 0.96
-        vals += cmp_acc + [v / 100 for v in cmp_acc] + _numeric_leaves(v2["derived"])
+        # Half-split figures are recomputed from the records, never taken from the compare snapshot; accuracies
+        # are fractions (0.960), like every other accuracy, so '96.0%' matches and '166%' does not.
+        for halves in recomputed_halves(results, v2)[2].values():
+            for ok, n in halves.values():
+                vals += [float(ok), float(n)] + ([ok / n] if n else [])
+        vals += _numeric_leaves(v2["derived"])
     for v in derived(results).values():
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             vals.append(float(v))
@@ -435,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print("error: numbers not traceable to eval_results.json:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
-    print("number check: every number traces to eval_results.json")
+    print("number check: every number traces to eval_results.json (trialgraph_v2: eval_v2_results.json and its records)")
     return 0
 
 

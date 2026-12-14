@@ -135,3 +135,16 @@ def test_stale_v2_compare_snapshot_fails_the_check(results):
     msgs = fill_article.stale_v2_compare(changed, v2)
     assert any("sql test is stale" in m for m in msgs) and any("sql full is stale" in m for m in msgs)
     assert any("eval_v2_compare" in m for m in fill_article.check_claims(changed))
+
+
+def test_mutated_v2_compare_snapshot_fails_the_check(results, monkeypatch):
+    v2 = fill_article.load_v2()
+    bad = json.loads(json.dumps(v2))
+    bad["compare"]["accuracy"]["sql"]["test"]["correct"] = 160  # snapshot no longer matches the records
+    monkeypatch.setattr(fill_article, "load_v2", lambda: bad)
+    assert any("sql test is stale" in m for m in fill_article.check_claims(results))
+
+
+def test_number_check_rejects_a_count_written_as_a_percent(results):
+    assert fill_article.check_numbers("v2 scored 166% on the test half.", results, "x")
+    assert not fill_article.check_numbers("v2 scored 96.0% (166 of 173) on the test half.", results, "x")

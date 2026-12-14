@@ -19,7 +19,9 @@ What `make verify` checks (`scripts/verify.py`):
   records. The result must equal the stored summary.
 - It checks each of the 41 claims in `claims.json` against its evidence file and JSON path.
 - It runs `scripts/fill_article.py --check`, which fails on any number in the article or README `## Results`
-  that is not in `eval_results.json`.
+  that is not in `eval_results.json`. Numbers for the `trialgraph_v2` rerun may come from
+  `eval_v2_results.json`; its dev/test/all figures are recomputed from the records, and `--check` fails if
+  `eval_v2_compare.json` disagrees with them.
 - It runs the unit tests that need no HydraDB.
 
 The last line reads `PASS: 52/52 checks passed in N s`.
