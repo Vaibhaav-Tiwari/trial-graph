@@ -416,7 +416,8 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
         raise ValueError(f"indication ingest never writes to {BENCHMARK_NAMESPACE}")
     out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0}
     start = time.perf_counter()
-    async with open_graph(dataclasses.replace(settings, namespace=ind.namespace)) as graph:
+    # Indication data lives on its own node (docker-compose.ind.yml), never the benchmark node.
+    async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
         for i, nct in enumerate(sorted(corpus), 1):
             result = await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True))
             out["unchanged" if result["skipped"] else "trials_written"] += 1
@@ -595,7 +596,7 @@ async def _main_indication(settings: Settings, key: str) -> int:
     out = await ingest_indication(settings, ind, corpus, progress_every=50)
     print(f"{key}: {out['trials_written']} trials written, {out['unchanged']} unchanged; "
           f"{out['entities']} entity writes, {out['relations']} relation writes")
-    scoped = dataclasses.replace(settings, namespace=ind.namespace)
+    scoped = dataclasses.replace(settings.for_indication(), namespace=ind.namespace)
     async with open_graph(scoped) as graph:
         report = await run_lint(graph, scoped, filename=f"lint_{key}.json")
     counts = report["counts"]

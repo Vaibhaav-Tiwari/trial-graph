@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import drop_entities, hydradb_up, scratch_namespace
+from conftest import drop_entities, indication_up, scratch_namespace, write_settings
 
 from trialgraph.config import Settings
 from trialgraph.contracts import Indication
@@ -27,12 +27,39 @@ def test_ingest_indication_refuses_the_benchmark_namespace():
         asyncio.run(ingest_indication(Settings(), sneaky, _corpus()))
 
 
+def test_ingest_indication_writes_to_the_indication_node(monkeypatch):
+    import contextlib
+
+    import trialgraph.ingest as ing
+
+    seen = []
+
+    @contextlib.asynccontextmanager
+    async def fake_open(settings):
+        seen.append(settings)
+
+        class G:
+            pass
+
+        yield G()
+
+    async def fake_trial(graph, docs):
+        return {"skipped": False, "entities_written": 1, "relations_written": 1}
+
+    monkeypatch.setattr(ing, "open_graph", fake_open)
+    monkeypatch.setattr(ing, "ingest_trial", fake_trial)
+    ind = Indication(key="ckd", label="CKD", conditions=["Chronic Kidney Disease"])
+    base = Settings()
+    asyncio.run(ingest_indication(base, ind, _corpus()))
+    assert [(s.hydradb_uri, s.namespace) for s in seen] == [(base.indication_hydradb_uri, "trialgraph_ckd")]
+
+
 @pytest.mark.integration
-@pytest.mark.skipif(not hydradb_up(), reason="HydraDB is not listening on 127.0.0.1:7687")
+@pytest.mark.skipif(not indication_up(), reason="the indication HydraDB node (make up-ind) is not on 7688")
 def test_ingest_indication_is_idempotent():
     key = scratch_namespace("ind")
     ind = Indication.model_construct(key=key, label="Test", conditions=["x"])
-    settings = Settings()
+    settings = write_settings()
 
     async def run():
         try:

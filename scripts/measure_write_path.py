@@ -24,7 +24,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-CONTAINER = "trialgraph-hydradb"
+CONTAINER = "trialgraph-hydradb-ind"  # the indication node (docker-compose.ind.yml)
 MEM_CAP_GIB = 5.0
 GROWTH_CAP = 2.0
 
@@ -96,7 +96,7 @@ async def _run(args: argparse.Namespace) -> int:
     corpus = load_corpus(corpus_root(), args.indication)
     ncts = sorted(corpus)[: sizes[-1]]
     namespace = f"trialgraph_scratch_wp_{os.getpid()}_{uuid.uuid4().hex[:6]}"
-    settings = dataclasses.replace(Settings.from_env(), namespace=namespace)
+    settings = dataclasses.replace(Settings.from_env().for_indication(), namespace=namespace)
     async with open_graph(settings) as graph:
         async def ingest(start: int, stop: int) -> int:
             total = 0
