@@ -729,34 +729,24 @@ const VARIABLE_LABELS = { egfr: "eGFR", age: "Age", potassium: "Serum potassium"
 const OP_WORDS = { "<": "below", "<=": "at most", ">": "above", ">=": "at least", "==": "equal to", "!=": "not",
   present: "present", absent: "absent" };
 const varLabel = (v) => VARIABLE_LABELS[v] || (v || "").replace(/_/g, " ");
-const thresholdOf = (key) => { const p = key.split("|"); return { op: p[2], value: parseFloat(p[3]), unit: p[4] || "" }; };
-const fmtNum = (x) => (Number.isInteger(x) ? String(x) : String(+x.toFixed(2)));
+const fmtNum = (x) => Strip.fmt(x);
 const pctWhole = (x) => `${Math.round(x * 100)}%`;
 let checkRows = []; // distribution and share rows, by index, for the drawer
 
-function membersDrawer(title, row, note) {
-  openDrawer(title, `<div class="kv">${esc(note)}</div>
-    <p class="small muted">${row.members.length} trial${row.members.length === 1 ? "" : "s"}. Each opens its ClinicalTrials.gov record.</p>
-    <ul class="member-list">${row.members.map((m) => `<li><a href="https://clinicaltrials.gov/study/${encodeURIComponent(m)}" target="_blank" rel="noopener">${esc(m)}</a></li>`).join("")}</ul>`);
+function memberListHtml(members) {
+  return `<ul class="member-list">${members.map((m) => `<li><a href="https://clinicaltrials.gov/study/${encodeURIComponent(m)}" target="_blank" rel="noopener">${esc(m)}</a></li>`).join("")}</ul>`;
 }
 
-function distributionStrip(c, idx) {
-  // One point per threshold value: rows that differ only in operator (">= 30" and "> 30") or unit spelling
-  // share a value, so their counts add and their member trials are listed together.
-  const byValue = new Map();
-  c.distribution.forEach((r) => {
-    const t = thresholdOf(r.key);
-    const cur = byValue.get(t.value);
-    if (cur) {
-      cur.row = { ...cur.row, value: Number(cur.row.value) + Number(r.value),
-        members: [...new Set(cur.row.members.concat(r.members))].sort() };
-      cur.ops.add(t.op);
-    } else {
-      byValue.set(t.value, { t, row: { ...r }, ops: new Set([t.op]) });
-    }
-  });
-  const rows = [...byValue.values()].map((v) => v.row);
-  const pts = [...byValue.values()].map((v, i) => ({ ...v.t, op: [...v.ops].join(" or "), n: Number(v.row.value), i }));
+function membersDrawer(x) {
+  const body = x.parts
+    ? x.parts.map((p) => `<h3 class="small">${esc(Strip.partsLabel({ value: Strip.parseKey(p.row.key).value, parts: [p] }))}</h3>${memberListHtml(p.row.members)}`).join("")
+    : `<p class="small muted">${x.row.members.length} trial${x.row.members.length === 1 ? "" : "s"}.</p>${memberListHtml(x.row.members)}`;
+  openDrawer(x.title, `<div class="kv">${esc(x.note)} Each opens its ClinicalTrials.gov record.</div>${body}`);
+}
+
+function distributionStrip(c) {
+  // Display-only merge: one point per threshold value, but each operator keeps its own count and members.
+  const pts = Strip.mergeByValue(c.distribution);
   const draft = Number(c.draft.value);
   // Rank scale: thresholds evenly spaced in order (close values such as 59 and 60 stay readable); the draft
   // takes its own slot, or shares the slot of the threshold it equals.
@@ -766,21 +756,22 @@ function distributionStrip(c, idx) {
   const maxN = Math.max(...pts.map((p) => p.n), 1);
   const circles = pts.map((p) => {
     const r = 4 + 10 * Math.sqrt(p.n / maxN);
-    const k = checkRows.push({ row: rows[p.i], title: `${varLabel(c.draft.variable)} ${OP_WORDS[p.op] || p.op} ${fmtNum(p.value)} ${p.unit}`,
-      note: `Precedent trials whose ${c.draft.kind} criterion sets this threshold.` }) - 1;
-    return `<g class="dist-point" role="button" tabindex="0" data-row="${k}" aria-label="${esc(fmtNum(p.value))} ${esc(p.unit)}: ${p.n} trials">
-        <title>${esc(fmtNum(p.value))} ${esc(p.unit)}: ${p.n} trial${p.n === 1 ? "" : "s"}</title>
+    const label = Strip.partsLabel(p);
+    const k = checkRows.push({ parts: p.parts, title: `${varLabel(c.draft.variable)} at ${Strip.fmt(p.value)} ${p.unit}`,
+      note: `Precedent trials whose ${c.draft.kind} criterion sets this threshold, by operator.` }) - 1;
+    return `<g class="dist-point" role="button" tabindex="0" data-row="${k}" aria-label="${esc(label)}">
+        <title>${esc(label)}</title>
         <circle cx="${x(p.value)}" cy="${y}" r="${r}"/>
-        <text x="${x(p.value)}" y="${y + 30}" text-anchor="middle">${esc(fmtNum(p.value))}</text>
+        <text x="${x(p.value)}" y="${y + 30}" text-anchor="middle">${esc(Strip.fmt(p.value))}</text>
         <text class="n" x="${x(p.value)}" y="${y - r - 4}" text-anchor="middle">${p.n}</text></g>`;
   }).join("");
   const dx = x(draft);
   return `<svg class="dist-strip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group"
-      aria-label="Precedent thresholds for ${esc(varLabel(c.draft.variable))}, with the draft at ${esc(fmtNum(draft))}">
+      aria-label="Precedent thresholds for ${esc(varLabel(c.draft.variable))}, with the draft at ${esc(Strip.fmt(draft))}">
     <line class="axis" x1="${padX}" x2="${W - padX}" y1="${y}" y2="${y}"/>
     ${circles}
     <line class="draft-mark" x1="${dx}" x2="${dx}" y1="${y - 22}" y2="${y + 16}"/>
-    <text class="draft-label" x="${dx}" y="${y + 40}" text-anchor="middle">draft ${esc(fmtNum(draft))}</text>
+    <text class="draft-label" x="${dx}" y="${y + 40}" text-anchor="middle">draft ${esc(Strip.fmt(draft))}</text>
   </svg>`;
 }
 
@@ -801,6 +792,7 @@ function criterionHtml(c) {
   const note = c.note === "no comparable unit" ? "Precedents state this variable in other units, so no position is given."
     : c.note === "no precedents" ? "No precedent trial uses this variable."
     : c.note === "no precedent thresholds" ? "Precedents use this variable without a threshold to compare."
+    : c.note === "not comparable" ? "Precedent thresholds on this variable bound it the other way, so no position is given."
     : c.note ? c.note : "";
   return `<article class="check-row">
       <div class="check-head">
@@ -843,7 +835,7 @@ async function runCheck(text) {
         <p class="muted small">No rule or extractor read a variable, operator and value from these clauses, so they are not compared. They are listed, not guessed.</p>
         <ul>${r.unparsed.map((u) => `<li class="clause small-clause">${esc(u)}</li>`).join("")}</ul></section>` : ""}`;
     out.querySelectorAll("[data-row]").forEach((n) => {
-      const open = () => { const x = checkRows[Number(n.dataset.row)]; membersDrawer(x.title, x.row, x.note); };
+      const open = () => membersDrawer(checkRows[Number(n.dataset.row)]);
       n.addEventListener("click", open);
       n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
     });
