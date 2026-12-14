@@ -474,18 +474,29 @@ WRITE_BATCH = 25
 # SelfGraph versions whose replace_source keeps every relation of a version written over several calls. Upstream
 # commit 493d7d7a (after 0.3.0) makes a call that repeats a stored text restate the whole source, so the last chunk
 # retires what the earlier chunks of the same version wrote. "0.3.0" also covers the local 0.3.0 build with the
-# keyed-seek patch, which reports the same version.
+# keyed-seek patch, which reports the same version. Upstream main reported "0.3.1.dev0" at 33e692b8, but a git
+# install between releases can still report "0.3.0", so the guard also looks for the code 493d7d7a added.
 CHUNK_SAFE_SELFGRAPH = frozenset({"0.3.0"})
+_RESTATE_MARKER = "restates = await tx.get_node"  # added to SelfGraph's insert path by 493d7d7a
+
+
+def _restates_stored_text() -> bool:
+    """Whether the installed SelfGraph has 493d7d7a's restate rule, read from its source."""
+    import inspect
+
+    from selfgraph import client
+
+    return _RESTATE_MARKER in inspect.getsource(client)
 
 
 def require_chunk_safe_selfgraph(chunks: int) -> None:
     """Refuse a write split into several calls unless the installed SelfGraph keeps chunked versions intact."""
     import selfgraph
 
-    if chunks > 1 and selfgraph.__version__ not in CHUNK_SAFE_SELFGRAPH:
+    if chunks > 1 and (selfgraph.__version__ not in CHUNK_SAFE_SELFGRAPH or _restates_stored_text()):
         raise RuntimeError(
             f"selfgraph {selfgraph.__version__} retires relations written by earlier chunks of the same source "
-            f"version (upstream 493d7d7a); chunked writes need selfgraph in {sorted(CHUNK_SAFE_SELFGRAPH)}. "
+            f"version (upstream 493d7d7a); chunked writes need stock selfgraph {sorted(CHUNK_SAFE_SELFGRAPH)}. "
             "See AGENTS.md, Known issues."
         )
 
