@@ -33,6 +33,7 @@ IMPLICIT_UNITS = {"ecog": "score", "karnofsky": "%", "bmi": "kg/m2", "egfr": "mL
 NUMERIC_VARIABLES = (
     "age", "bmi", "ecog", "karnofsky", "egfr", "creatinine", "bilirubin", "alt", "ast", "glucose",
     "hemoglobin", "hba1c", "platelets", "anc", "uacr", "upcr", "potassium", "bicarbonate", "sbp", "dbp", "crcl",
+    "calcium", "ipth", "phosphorus", "albumin", "ferritin", "tsat", "weight",
 )
 
 # Extra spellings the rules recognize beyond concepts.json (inflections and short forms).
@@ -45,6 +46,7 @@ _EXTRA_NAMES = {
     "egfr": ["estimated glomerular filtration rate"],
     "sbp": ["systolic blood pressure"],
     "dbp": ["diastolic blood pressure"],
+    "calcium": ["Ca"],
 }
 
 # Clauses that name a requirement without a checkable threshold. They are recognized (so not sent to the
@@ -58,6 +60,7 @@ _VAGUE = re.compile(
 # Phrases that qualify when or how a value is measured without changing the threshold.
 _QUALIFIERS = [
     r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation|enrol?lment)",
+    r"on the (?:date|day) of (?:signing )?(?:the )?(?:informed consent|consent)(?: form)?",
     r"at (?:the )?screen(?:ing)?/visit \d+",
     r"\(visit \d+\)",
     (r"(?:at|during|prior to|before) (?:the )?(?:screening|screen|randomi[sz]ation|enrol?lment|baseline)"
@@ -99,9 +102,9 @@ _ALL_SEXES = re.compile(r"\b(?:men|males?) (?:and|or) (?:women|females?)\b|\b(?:
 _OPS: list[tuple[str, Operator]] = [
     ((r"greater than or equal to|greater or equal to|greater or equal than|more or equal than|more or equal to"
       r"|higher or equal to|higher than or equal to|more than or equal to|at least|not less than"
-     r"|no less than|≥|>=|=>|>/="), ">="),
+     r"|no less than|≥|>\s*or\s*=|>=|=>|>/="), ">="),
     ((r"less than or equal to|less or equal to|lower than or equal to|not more than|no more than|must not exceed|not exceed"
-     r"|not exceeding|not greater than|no greater than|≤|<=|=<|</="), "<="),
+     r"|not exceeding|not greater than|no greater than|≤|<\s*or\s*=|<=|=<|</="), "<="),
     (r"greater than|more than|higher than|above|exceeding|over|>|＞|˃", ">"),
     (r"less than|lower than|below|under|<|＜|˂", "<"),
 ]
@@ -128,6 +131,8 @@ def _clean(text: str) -> str:
     t = html.unescape(text.replace("\\", "")).replace("’", "'")
     t = re.sub(r"milliequivalents?/l", "mEq/L", t, flags=re.IGNORECASE)
     t = re.sub(r"(?<=/)1,73(?=\s*m)", "1.73", t)  # decimal comma in the BSA term
+    if not re.search(r"\bage[ds]?\b", t, re.IGNORECASE):
+        t = re.sub(r"\byears?[- ]old\b", "years of age", t, flags=re.IGNORECASE)  # "18 years old" names the age
     t = re.sub(r"\(\s*(?:>=|<=|≥|≤|<|>)\s*\)", " ", t)  # "greater than or equal to (>=) 15": the operator twice
     # "Glomerular filtration rate (calculated according to Schwartz)" is an estimated GFR by definition. Read GFR as
     # eGFR only when the clause names an estimating equation or says estimated/calculated, never when it says
@@ -155,7 +160,7 @@ def _names() -> list[tuple[str, str]]:
 
 def _name_re(name: str) -> re.Pattern[str]:
     flags = 0 if (len(name) <= 4 and name.upper() == name and name.isalpha()) else re.IGNORECASE
-    if name in ("Hb", "Hgb", "K+"):
+    if name in ("Hb", "Hgb", "K+", "Ca"):
         flags = 0
     return re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", flags)
 

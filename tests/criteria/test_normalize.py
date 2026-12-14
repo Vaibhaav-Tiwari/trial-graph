@@ -302,3 +302,178 @@ def test_bound_directions_must_fit_the_clause_kind(text, kind, crits, status):
     ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *c) for c in crits]})
     out = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
     assert out[0][0].parse_status == status
+
+
+# --- extractor-output guards found in the W5 amendment audit (2026-12-15) ------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "crit", "status"),
+    [
+        # (a) a number with words around it, sent as text: refused unless it is an xULN multiple read back as a number
+        ("Hepatic disease (AST greater than 3 mg per deciliter on two visits)", "exclusion",
+         ("ast", ">", "3 mg per deciliter", None, "lab"), "unparsed"),
+        ("Hepatic disease (ALT or AST greater than 3-times the upper limit of normal)", "exclusion",   # NCT02836574
+         ("ast", ">", "3-times the upper limit of normal", None, "lab"), "parsed"),
+        ("NYHA class III or IV heart failure", "exclusion", ("nyha_class", "==", "III", None, "other"), "parsed"),
+        ("CKD stage 3 or 4", "inclusion", ("ckd_stage", "==", "3 or 4", None, "disease"), "parsed"),
+        # ...but "3 times the upper limit of normal" as text is read as 3 xULN (the number is in the clause)
+        ("Total bilirubin ≤ 1.5 x the upper limit of the normal range (ULN).", "inclusion",
+         ("bilirubin", "<=", "1.5 x the upper limit of the normal range", None, "lab"), "parsed"),
+        ("Elevated ALT during the run-in (above 3 times the upper limit of normal)", "exclusion",
+         ("alt", ">", "4 times the upper limit of normal", None, "lab"), "unparsed"),   # 4 is not in the clause
+        # "increased" describes a level; "rising ... after initial drop" is a change
+        ("Increased liver enzymes (ALT > 3 times upper limit of normal) at Screening", "exclusion",
+         ("alt", ">", 3.0, "xULN", "lab"), "parsed"),
+        # (b) "absent" with nothing in the clause that negates (NCT02174627: an inverted extraction)
+        ("Any treatment with roxadustat or a hypoxia-inducible factor prolyl hydroxylase inhibitor (HIF-PHI)",
+         "exclusion", ("roxadustat", "absent", None, None, "prior_therapy"), "unparsed"),
+        ("Not on dialysis", "inclusion", ("dialysis", "absent", None, None, "procedure"), "parsed"),
+        ("Non-dialysis chronic kidney disease", "inclusion", ("dialysis", "absent", None, None, "procedure"), "parsed"),
+        # (c) a rate of change is not a level (NCT07029503)
+        ("Projected decline in eGFR to < 10 ml/min/1.73m2 within 12 months", "exclusion",
+         ("egfr", "<", 10.0, "mL/min/1.73m2", "lab"), "unparsed"),
+    ],
+)
+def test_extractor_output_guards(text, kind, crit, status):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status
+
+
+def test_uln_text_becomes_a_number_in_xuln():
+    text = "Total bilirubin ≤ 1.5 x the upper limit of the normal range (ULN)."
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "bilirubin", "<=", "1.5 x the upper limit of the normal range",
+                                                         None, "lab")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text)], extract=ex))
+    assert (p.variable, p.operator, p.value, p.unit) == ("bilirubin", "<=", 1.5, "xULN")
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "crit", "status"),
+    [
+        # NCT05510323: exclusion "Under 18 years old" stored as age >= 18 (inverted): refused
+        ("Under 18 years old (legal minors in the country)", "exclusion", ("age", ">=", 18.0, "years", "demographic"), "unparsed"),
+        ("Under 18 years old (legal minors in the country)", "exclusion", ("age", "<", 18.0, "years", "demographic"), "parsed"),
+        ("Serum albumin of at least 3.0 g/dL (bromocresol green)", "inclusion", ("albumin", "<", 3.0, "g/dL", "lab"), "unparsed"),
+        # both directions written: no verdict from the words, so the criterion stands
+        ("BMI below 18 or above 40 kg/m2", "exclusion", ("bmi", ">", 40.0, "kg/m2", "demographic"), "parsed"),
+        # reversed notation ("15 ≤ eGFR"): no verdict from the words
+        ("CKD stage 3-4 (15 ≤eGFR<60 ml/(min*1.73m2))", "inclusion", ("egfr", ">=", 15.0, "mL/min/1.73m2", "lab"), "parsed"),
+        # strictness wording is not a direction conflict
+        ("Serum potassium < or = 5.5 mEq/L", "inclusion", ("potassium", "<=", 5.5, "mEq/L", "lab"), "parsed"),
+    ],
+)
+def test_operator_direction_must_match_the_clause_words(text, kind, crit, status):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status
+
+
+# --- PR #52 review fixes, over-refusal check, QA audit fixes (2026-12-15) ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "crit", "status", "value"),
+    [
+        # review 1: a text xULN value in a rate-of-change clause is refused like a numeric one
+        ("ALT rising to > 3 times the upper limit of normal during run-in", "exclusion",
+         ("alt", ">", "3 times the upper limit of normal", None, "lab"), "unparsed", None),
+        # review 2: "3" is not in "3.5"
+        ("Elevated ALT (above 3.5 x ULN) during run-in", "exclusion",
+         ("alt", ">", "3 times the upper limit of normal", None, "lab"), "unparsed", None),
+        # audit #52, #82: xULN in words
+        ("Blood AST/ALT concentration exceeds three times Upper Normal Limit of Normal (UNL)", "exclusion",
+         ("alt", ">", "three times Upper Normal Limit of Normal (UNL)", None, "lab"), "parsed", 3.0),
+        ("Alanine aminotransferase (ALT) > upper limit of normal (ULN)", "exclusion",
+         ("alt", ">", "upper limit of normal", None, "lab"), "parsed", 1.0),
+        ("Bilirubin above twice the upper limit of normal", "exclusion",
+         ("bilirubin", ">", "twice the upper limit of normal", None, "lab"), "parsed", 2.0),
+        # over-refusals that must parse
+        ("HIV-negative", "inclusion", ("hiv", "absent", None, None, "disease"), "parsed", None),
+        ("Negative pregnancy test at screening", "inclusion", ("pregnancy", "absent", None, None, "other"), "parsed", None),
+        ("Treatment-naive for HCV", "inclusion", ("prior_hcv_treatment", "absent", None, None, "prior_therapy"), "parsed", None),
+        ("Decreased kidney function (eGFR < 60 mL/min/1.73m2) by CKD-EPI and something else", "inclusion",
+         ("egfr", "<", 60.0, "mL/min/1.73m2", "lab"), "parsed", 60.0),
+        ("Type 2 diabetes", "inclusion", ("diabetes_type", "==", "type 2", None, "disease"), "parsed", "type 2"),
+        ("CKD stage 3 by KDIGO", "inclusion", ("ckd_stage", "==", "stage 3", None, "disease"), "parsed", "stage 3"),
+        # still refused: a measurement in text, and a real rate
+        ("Hepatic disease (AST greater than 3 mg per deciliter on two visits)", "exclusion",
+         ("ast", ">", "3 mg per deciliter", None, "lab"), "unparsed", None),
+        ("eGFR decline of more than 5 mL/min/1.73m2 in the last year", "exclusion",
+         ("egfr", ">", 5.0, "mL/min/1.73m2", "lab"), "unparsed", None),
+        # subgroup scope written inline (audit #99, #22)
+        ("ESA users: Hb >= 9.0 g/dL", "inclusion", ("hemoglobin", ">=", 9.0, "g/dL", "lab"), "unparsed", None),
+        ("Participants not on dialysis must have an estimated glomerular filtration rate of < 60 mL/min/1.73m2",
+         "inclusion", ("egfr", "<", 60.0, "mL/min/1.73m2", "lab"), "unparsed", None),
+        ("Serum Ca: >= 8.4 mg/dL and < 10.0 mg/dL and other", "inclusion",
+         ("calcium", ">=", 8.4, "mg/dL", "lab"), "parsed", 8.4 * 10 / 40.078),
+    ],
+)
+def test_review_and_audit_fixes(text, kind, crit, status, value):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status, text
+    if value is not None:
+        assert p.value == (pytest.approx(value) if isinstance(value, float) else value)
+
+
+def test_a_clause_scoped_to_a_cohort_is_unparsed():
+    from trialgraph.contracts import Evidence
+
+    ev = Evidence(nct_id="NCT1", quote="Autonomic disorders?", section="eligibility (scope: for health older subjects)")
+    ex = RecordingExtractor({"Autonomic disorders?": lambda t, k: [_parsed(t, k, "autonomic_disorder", "present")]})
+    [[p]] = asyncio.run(normalize_clauses([("Autonomic disorders?", "exclusion", ev)], extract=ex))
+    assert p.parse_status == "unparsed"
+
+
+def test_an_exclusion_of_subjects_on_a_drug_is_not_a_subgroup_scope():
+    text = "Subjects on warfarin or rosuvastatin will also be excluded."
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "warfarin", "present", None, None, "prior_therapy")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
+    assert p.parse_status == "parsed"
+
+
+def test_an_unreadable_uln_value_in_words_is_never_stored_as_text():
+    text = "Transaminases more than two times upper reference levels"
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, "alt", ">", "two times upper reference levels",
+                                                         None, "lab")]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
+    assert p.parse_status == "unparsed"
+
+
+@pytest.mark.parametrize(
+    ("text", "crit"),
+    [
+        ("Serum potassium not exceeding 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("Hemoglobin no less than 9 g/dL (local lab)", ("hemoglobin", ">=", 9.0, "g/dL", "lab")),
+        ("Serum potassium not greater than 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("Serum potassium no greater than 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("Hemoglobin not below 9 g/dL (local lab)", ("hemoglobin", ">=", 9.0, "g/dL", "lab")),
+        ("Serum potassium not above 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("ALT not exceeding 3 times ULN (local lab)", ("alt", "<=", "3 times ULN", None, "lab")),
+    ],
+)
+def test_negated_comparators_are_not_read_as_their_opposite(text, crit):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "inclusion")], extract=ex))
+    assert p.parse_status == "parsed", text
+
+
+@pytest.mark.parametrize(
+    ("text", "crit", "status"),
+    [
+        # review: inverted absent output on a fixed "non-" name is still refused (v4 QA rows)
+        ("Use of NSAIDs (Non-Steroidal Anti-Inflammatory Drugs)", ("nsaid_use", "absent", None, None, "prior_therapy"),
+         "unparsed"),
+        ("Known non-MASH liver disease.", ("non_mash_liver_disease", "absent", None, None, "disease"), "unparsed"),
+        # a real "non-" negation still counts
+        ("Non-smoker", ("smoking", "absent", None, None, "other"), "parsed"),
+        ("Non diabetic patients", ("diabetes", "absent", None, None, "disease"), "parsed"),
+    ],
+)
+def test_non_in_a_fixed_or_own_name_is_not_a_negation(text, crit, status):
+    kind = "inclusion" if status == "parsed" else "exclusion"
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert p.parse_status == status, text

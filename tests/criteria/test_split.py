@@ -138,3 +138,82 @@ def test_html_eligibility_from_history_versions():
 def test_markdown_is_untouched_by_the_html_step():
     text = "Inclusion Criteria:\n* eGFR \\>= 30 mL/min/1.73m2 <for adults>"
     assert split_clauses(text) == [("inclusion", "eGFR >= 30 mL/min/1.73m2 <for adults>")]
+
+
+# --- cohort headers and subgroup scope (QA audit #131, NCT04132648) --------------------------------------------
+
+from trialgraph.criteria.split import split_clauses_scoped
+
+NCT04132648 = """Inclusion Criteria for CKD subjects:
+
+Age 45-80 years old BMI \\<40 kg/m2
+
+Exclusion Criteria for CKD subjects will include answering yes to the following questions:
+
+* Dialysis?
+* Diabetes?
+
+Inclusion Criteria for healthy middle-age and older subjects:
+
+Age 45-80 years old BMI \\<40 kg/m2 1 Able to give informed consent
+
+Exclusion Criteria for health older subjects will include answering yes to the following questions:
+
+* Chronic kidney disease?
+* Autonomic disorders?
+"""
+
+
+def test_long_cohort_headers_switch_the_section():
+    kinds = {text: kind for kind, text in split_clauses(NCT04132648)}
+    assert kinds["Autonomic disorders?"] == "exclusion"
+    assert kinds["Dialysis?"] == "exclusion"
+    assert [k for k, _ in split_clauses(NCT04132648)].count("inclusion") == 2
+
+
+def test_multi_cohort_clauses_carry_their_cohort_scope():
+    rows = split_clauses_scoped(NCT04132648)
+    assert [(k, t) for k, t, _ in rows] == split_clauses(NCT04132648)          # same order and indices
+    scopes = {t: s for _, t, s in rows}
+    assert scopes["Autonomic disorders?"] == "for health older subjects"
+    assert scopes["Dialysis?"] == "for CKD subjects"
+
+
+def test_one_qualified_header_per_kind_is_the_whole_trial_not_a_subgroup():
+    text = "Inclusion Criteria for CKD patients:\n* eGFR < 60 mL/min/1.73m2\nExclusion Criteria:\n* Pregnancy"
+    assert [s for _, _, s in split_clauses_scoped(text)] == [None, None]
+
+
+def test_subgroup_and_alternative_lead_ins_scope_the_clauses_after_them():
+    text = ("Inclusion Criteria:\n* Age >= 18 years\n* ESA users:\n* Hb >= 9.0 g/dL\n"
+            "* Female subjects must meet one of the following:\n* Postmenopausal\n* Surgically sterile\n"
+            "* All of the following must apply:\n* eGFR >= 30 mL/min/1.73m2\nExclusion Criteria:\n* Pregnancy")
+    scopes = [(t, s) for _, t, s in split_clauses_scoped(text)]
+    assert scopes == [
+        ("Age >= 18 years", None), ("ESA users:", None), ("Hb >= 9.0 g/dL", "ESA users"),
+        ("Female subjects must meet one of the following:", None), ("Postmenopausal", "Female subjects must meet one of the following"),
+        ("Surgically sterile", "Female subjects must meet one of the following"),
+        ("All of the following must apply:", None), ("eGFR >= 30 mL/min/1.73m2", None), ("Pregnancy", None)]
+
+
+def test_an_indented_sub_list_ends_the_lead_in_scope():
+    text = ("Inclusion Criteria:\n\n* Female subjects must meet one of the following:\n  * Postmenopausal\n"
+            "  * Surgically sterile\n* eGFR >= 30 mL/min/1.73m2\n")
+    assert [(t, s) for _, t, s in split_clauses_scoped(text)] == [
+        ("Female subjects must meet one of the following:", None),
+        ("Postmenopausal", "Female subjects must meet one of the following"),
+        ("Surgically sterile", "Female subjects must meet one of the following"),
+        ("eGFR >= 30 mL/min/1.73m2", None)]
+
+
+def test_any_of_the_following_in_an_exclusion_list_is_not_a_scope():
+    text = "Exclusion Criteria:\n* Patients are excluded if any of the following apply:\n* Pregnancy\n* Dialysis"
+    assert [s for _, _, s in split_clauses_scoped(text)] == [None, None, None]
+
+
+def test_a_definition_of_the_trial_population_is_not_a_scope():
+    # NCT07181135, NCT05687890: the items under these lead-ins are all required of every participant
+    for lead in ["Adults (≥18 years) with Chronic Kidney Disease defined as:",
+                 "Patients with CKD stage G1~G3 with albuminuria, requirements:"]:
+        text = f"Inclusion Criteria:\n1. {lead}\n   * eGFR ≥25 mL/min/1.73 m2\n   * UACR ≥100 mg/g\n2. Age ≥ 18"
+        assert [s for _, _, s in split_clauses_scoped(text)] == [None] * 4, lead

@@ -211,3 +211,25 @@ def test_gfr_is_egfr_only_when_estimated(text, expected):
     out = parse_rules(text, "inclusion", _ev(text))
     got = None if not out or out[0].parse_status != "parsed" else [(p.variable, p.operator, p.value) for p in out]
     assert got == expected
+
+
+# --- cheap recall (QA audit): unit-table variables, "years old", "> or =", consent-date qualifier ---------------
+
+
+def test_recall_additions():
+    from trialgraph.contracts import Evidence
+    from trialgraph.criteria.rules import parse_rules
+
+    def got(text, kind="inclusion"):
+        r = parse_rules(text, kind, Evidence(nct_id="NCT1", quote=text, section="eligibility"))
+        return r and [(p.parse_status, p.variable, p.operator, p.value, p.unit) for p in r]
+
+    assert got("Serum Ca: ≥ 8.4 mg/dL and < 10.0 mg/dL") == [
+        ("parsed", "calcium", ">=", 8.4, "mg/dL"), ("parsed", "calcium", "<", 10.0, "mg/dL")]
+    assert got("The subject is male or female, 30 to 80 years of age on the date of informed consent.") == [
+        ("parsed", "age", ">=", 30.0, "years"), ("parsed", "age", "<=", 80.0, "years")]
+    assert got("Patient is > or = 18 years old.") == [("parsed", "age", ">=", 18.0, "years")]
+    assert got("Systolic Blood Pressure (SBP) > or = 110 mmHg and < or = 180 mmHg") == [
+        ("parsed", "sbp", ">=", 110.0, "mmHg"), ("parsed", "sbp", "<=", 180.0, "mmHg")]
+    assert got("CA-125 elevated", "exclusion") is None              # "Ca" is case-sensitive: not calcium
+    assert got("Plasma iPTH ≥350 pg/mL (35 pmol/L) and <1000 pg/mL (100 pmol/L)")[0][0] == "unparsed"
