@@ -58,6 +58,7 @@ _VAGUE = re.compile(
 _QUALIFIERS = [
     r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation)",
     r"at (?:the )?screen(?:ing)?/visit \d+",
+    r"\(visit \d+\)",
     (r"(?:at|during|prior to|before) (?:the )?(?:screening|screen|randomi[sz]ation|enrol?lment|baseline)"
     r"(?: visit| period)?"),
     (r"within (?:the )?(?:last |past )?\d+ (?:days|weeks|months) (?:of|prior to|before) (?:the )?"
@@ -66,6 +67,9 @@ _QUALIFIERS = [
     r"(?:according to|by|using) (?:the )?(?:ckd[- ]?epi|mdrd)(?: formula| equation)?",
     r"(?:ckd[- ]?epi|mdrd)(?: formula| equation)?",
     r"(?:by |using )?(?:the )?chronic kidney disease epidemiology collaboration(?: equation| formula)?",
+    # The estimating equation is a measurement detail; the threshold and variable stay the same.
+    (r"\(?(?:as )?(?:calculated |estimated |determined |assessed |measured )?(?:by|using|with|based on|per)"
+     r" (?:the )?(?:[a-z0-9()-]+ ){0,8}?(?:equations?|formula)\)?"),
     r"\(?inclusive\)?",
     r"laboratory values?",
     r"within the range",
@@ -225,6 +229,24 @@ def _threshold(toks: list[_Tok], kind: Kind) -> list[_Bound] | None:
         if lo.value >= hi.value:
             return None
         return [_Bound(">=", lo.value, unit), _Bound("<=", hi.value, unit)]
+    if shape in ("num conn op num", "num sep op num") and (t[1].kind == "sep" or t[1].text == "and"):
+        # "between 15 and < 60": the lower bound is inclusive, the upper one is as written.
+        if kind == "exclusion" or t[2].op not in ("<", "<="):
+            return None
+        lo, hi = t[0], t[3]
+        if (lo.unit and hi.unit and lo.unit != hi.unit) or lo.value >= hi.value:
+            return None
+        unit = hi.unit or lo.unit
+        return [_Bound(">=", lo.value, unit), _Bound(t[2].op, hi.value, unit)]
+    if shape == "op num sep op num":
+        # "of ≥15 to <60"
+        if kind == "exclusion" or t[0].op not in (">", ">=") or t[3].op not in ("<", "<="):
+            return None
+        lo, hi = t[1], t[4]
+        if (lo.unit and hi.unit and lo.unit != hi.unit) or lo.value >= hi.value:
+            return None
+        unit = hi.unit or lo.unit
+        return [_Bound(t[0].op, lo.value, unit), _Bound(t[3].op, hi.value, unit)]
     if shape == "op num conn op num":
         if (kind == "inclusion" and t[2].text != "and") or (kind == "exclusion" and t[2].text != "or"):
             return None
@@ -245,6 +267,13 @@ def _parsed(kind: Kind, evidence: Evidence, variable: str, op: Operator, value, 
     return CriterionProps(kind=kind, category=load_concepts()[variable].category, parse_status="parsed",
                           confidence=1.0, variable=variable, operator=op, value=value, unit=unit,
                           parser="rules", evidence=evidence)
+
+
+_CKD_DESCRIPTOR = re.compile(
+    r"\b(?:(?:a )?diagnosis of |diagnosed with )?(?:chronic kidney disease|ckd)(?! epidemiology)(?: \(ckd\))?"
+    r"(?: patients)?(?:,? (?:defined as|as defined by|with))?\b",
+    re.IGNORECASE,
+)
 
 
 # --- yes/no rules -----------------------------------------------------------------------------------------
@@ -316,6 +345,10 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
     mentions = _mentions(t)
     if not mentions:
         return None
+    if any(var == "egfr" for _s, _e, var in mentions):
+        # "Chronic kidney disease patients (eGFR < 60 ...)": the population name around an eGFR threshold.
+        t = _CKD_DESCRIPTOR.sub(" ", t)
+        mentions = _mentions(t)
 
     # One group per run of mentions of the same variable ("alanine aminotransferase (ALT)").
     groups: list[tuple[str, int, int]] = []  # (variable, first mention start, last mention end)
