@@ -11,11 +11,13 @@ import asyncio
 import dataclasses
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import drop_entities, integration_node_up, scratch_namespace, write_settings
 
 from trialgraph import ingest
+from trialgraph.criteria_ingest import ingest_criteria
 from trialgraph.ingest import (
     check_id_fingerprint,
     ingest_trial,
@@ -26,6 +28,15 @@ from trialgraph.ingest import (
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "NCT01279954.json"
+
+
+def _CLAUSE(nct):
+    text = "eGFR < 30 mL/min/1.73m2"
+    props = {"kind": "exclusion", "category": "lab", "parse_status": "parsed", "confidence": 1.0, "variable": "egfr",
+             "operator": "<", "value": 30.0, "unit": "mL/min/1.73m2", "parser": "rules",
+             "evidence": {"nct_id": nct, "quote": text, "section": "exclusion"}}
+    return {"nct_id": nct, "index": 0, "kind": "exclusion", "text": text, "parse_status": "parsed", "path": "rules",
+            "reason": None, "criteria": [props]}
 
 
 def test_id_fingerprint_of_the_pinned_selfgraph():
@@ -42,6 +53,49 @@ def test_a_namespace_refuses_a_build_that_spells_ids_differently(monkeypatch):
     check_id_fingerprint("aaa", "bbb")  # a deliberate migration
 
 
+class _Page:
+    def __init__(self, items, cursor):
+        self.items, self.next_cursor = items, cursor
+
+
+class _Trials:
+    """entities.list over pages of Trial entities, the way SelfGraph pages them (by id)."""
+
+    def __init__(self, pages):
+        self.pages = pages
+
+    async def list(self, *, type, limit, cursor=None):
+        i = int(cursor or 0)
+        return _Page(self.pages[i], str(i + 1) if i + 1 < len(self.pages) else None)
+
+
+def _trial(eid, fingerprint=None):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(id=eid, properties={"selfgraph_ids": fingerprint} if fingerprint else {})
+
+
+def _graph(pages, ns="trialgraph_x"):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(namespace=ns, entities=_Trials(pages))
+
+
+def test_the_guard_finds_a_fingerprint_beyond_the_first_page(monkeypatch):
+    # The PR #55 review case: only late-sorting trials carry the fingerprint.
+    monkeypatch.setattr(ingest, "_recorded_ids", {})
+    pages = [[_trial(f"trial:nct0{i}") for i in range(1000)], [_trial("trial:nct9", "ce3266556282")]]
+    with pytest.raises(RuntimeError, match="duplicate entities"):
+        asyncio.run(ingest.require_namespace_ids(_graph(pages)))
+
+
+def test_the_guard_refuses_a_namespace_that_already_mixes_builds(monkeypatch):
+    monkeypatch.setattr(ingest, "_recorded_ids", {})
+    pages = [[_trial("trial:nct1", selfgraph_id_fingerprint())], [_trial("trial:nct2", "ce3266556282")]]
+    with pytest.raises(RuntimeError, match="more than one"):
+        asyncio.run(ingest.require_namespace_ids(_graph(pages)))
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
 def test_a_matching_key_with_stale_relations_is_repaired_not_skipped(monkeypatch):
@@ -54,6 +108,12 @@ def test_a_matching_key_with_stale_relations_is_repaired_not_skipped(monkeypatch
             try:
                 first = await ingest_trial(graph, docs)
                 assert not first["skipped"] and await stale_relations(graph, docs[-1]) == []
+                nct = docs[0].nct_id
+                await ingest_criteria(settings, SimpleNamespace(namespace=settings.namespace), {nct: [_CLAUSE(nct)]},
+                                      [nct], version="vtest")
+                tid = f"trial:{nct.lower()}"
+                crit = {r.id for r in (await graph.neighbors(tid, direction="out", types=["HAS_CONSTRAINT"])).relations}
+                assert crit
                 assert (await ingest_trial(graph, docs))["skipped"]  # complete and same key: skipped
 
                 # Damage it the way the 167 trials were damaged: relations of the current document gone, including
@@ -69,6 +129,9 @@ def test_a_matching_key_with_stale_relations_is_repaired_not_skipped(monkeypatch
                 again = await ingest_trial(graph, docs)
                 assert not again["skipped"] and again["repaired_relations"] == len(pick)
                 assert await stale_relations(graph, docs[-1]) == []
+                # The PR #55 review case: the repair must not delete the criteria layer ingest_criteria wrote.
+                after = {r.id for r in (await graph.neighbors(tid, direction="out", types=["HAS_CONSTRAINT"])).relations}
+                assert after == crit
                 trial = await graph.entities.get(f"trial:{docs[0].nct_id.lower()}")
                 assert trial.properties["selfgraph_ids"] == selfgraph_id_fingerprint()
             finally:

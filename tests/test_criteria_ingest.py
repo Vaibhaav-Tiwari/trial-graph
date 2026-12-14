@@ -111,6 +111,11 @@ def test_criteria_writes_supersede_a_changed_parse_status(monkeypatch):
 
     monkeypatch.setattr(ing, "open_graph", fake_open)
     monkeypatch.setattr(ing, "require_chunk_safe_selfgraph", no_probe)
+
+    async def any_ids(graph):
+        return "test"
+
+    monkeypatch.setattr(ing, "require_namespace_ids", any_ids)
     settings = SimpleNamespace(for_indication=lambda: SimpleNamespace(namespace="x"))
     monkeypatch.setattr(criteria_ingest.dataclasses, "replace", lambda s, **kw: s)
     asyncio.run(criteria_ingest.ingest_criteria(settings, SimpleNamespace(namespace="trialgraph_x"),

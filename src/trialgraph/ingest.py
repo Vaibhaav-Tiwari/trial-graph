@@ -451,13 +451,35 @@ def check_id_fingerprint(recorded: str | None, current: str) -> None:
 _recorded_ids: dict[str, str | None] = {}
 
 
+async def recorded_id_fingerprints(graph) -> set[str]:
+    """Every id fingerprint the namespace's Trial entities record, paging through all of them."""
+    found: set[str] = set()
+    cursor = None
+    while True:
+        page = await graph.entities.list(type="Trial", limit=1000, cursor=cursor)
+        found.update(e.properties["selfgraph_ids"] for e in page.items if e.properties.get("selfgraph_ids"))
+        cursor = page.next_cursor
+        if not cursor:
+            return found
+
+
 async def require_namespace_ids(graph) -> str:
-    """Check the installed build against the namespace's recorded id fingerprint, once per namespace per process."""
+    """Check the installed build against the namespace's recorded id fingerprint, once per namespace per process.
+
+    Reads every Trial, not a first page: only trials ingest_trial rewrote carry the fingerprint, and they need not
+    sort first. A namespace that already records two fingerprints was written by mixed builds, so it is refused.
+    """
+    import os
+
     current = selfgraph_id_fingerprint()
     if graph.namespace not in _recorded_ids:
-        page = await graph.entities.list(type="Trial", limit=200)
-        _recorded_ids[graph.namespace] = next(
-            (e.properties["selfgraph_ids"] for e in page.items if e.properties.get("selfgraph_ids")), None)
+        found = await recorded_id_fingerprints(graph)
+        if len(found) > 1 and os.environ.get("TRIALGRAPH_ALLOW_ID_CHANGE") != "1":
+            raise RuntimeError(
+                f"namespace {graph.namespace} records more than one SelfGraph id fingerprint ({sorted(found)}): it "
+                "was written by builds that spell entity ids differently. See AGENTS.md, Known issues."
+            )
+        _recorded_ids[graph.namespace] = next(iter(found)) if len(found) == 1 else None
     check_id_fingerprint(_recorded_ids[graph.namespace], current)
     return current
 
@@ -468,7 +490,8 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
     Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
     key changed is cleared and written again from its first version. A matching key is not enough: a write by an
     incompatible SelfGraph build can leave relations of the current document retired, and rewriting the same text
-    does not bring them back. So those relations are deleted and the trial is written again.
+    does not bring them back. So those relations are deleted and the documents are written again; the trial's
+    entities, and the criteria layer on its clause entities, stay.
     """
     ids = await require_namespace_ids(graph)
     trial_id = f"trial:{docs[0].nct_id.lower()}"
@@ -480,8 +503,11 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
         if not stale:
             return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
                     "relations_retired": 0, "warnings": []}
-        await graph.relations.delete_many(stale)  # includes edges of shared entities, which _clear_trial keeps
-    if stored is not None:
+        # Same key, so the trial's entities are already the right ones: delete only the stale relations (edges of
+        # shared entities included) and rewrite the documents. Clearing the trial would also delete its clause
+        # entities and with them the criteria layer ingest_criteria wrote, which this path does not rewrite.
+        await graph.relations.delete_many(stale)
+    elif stored is not None:
         await _clear_trial(graph, docs[0].nct_id)
     totals = await ingest_documents(graph, docs, batch=batch or WRITE_BATCH)
     await graph.entities.update(trial_id, properties={"ingest_key": key, "selfgraph_ids": ids})
