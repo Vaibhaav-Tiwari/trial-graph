@@ -3,12 +3,15 @@ answers from deploy/recorded/ at desktop and phone widths. Skipped unless Playwr
 recording exists:
 
     PYTHONPATH=<playwright site-packages> .venv/bin/python -m pytest tests/e2e/test_recorded_demo.py -m e2e
+
+With TRIALGRAPH_DEMO_URL set, the same tests run against that deployment instead of a local build.
 """
 
 from __future__ import annotations
 
 import functools
 import json
+import os
 import re
 import sys
 import threading
@@ -39,6 +42,9 @@ class Quiet(SimpleHTTPRequestHandler):
 
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
+    if url := os.environ.get("TRIALGRAPH_DEMO_URL"):  # a deployed copy of this build (checked after promotion)
+        yield url.rstrip("/")
+        return
     from build_recorded import build
 
     out = tmp_path_factory.mktemp("site") / "dist"
