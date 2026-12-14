@@ -1,0 +1,665 @@
+{
+  "labelling": "agent-labelled, not expert-validated",
+  "metric": "criterion-level; numeric criteria; values compared in canonical units; Wilson 95% intervals",
+  "strata": {
+    "main": {
+      "n_rows": 200,
+      "precision": {
+        "k": 23,
+        "n": 25,
+        "p": 0.92,
+        "lo": 0.750339,
+        "hi": 0.97778
+      },
+      "recall": {
+        "k": 23,
+        "n": 55,
+        "p": 0.418182,
+        "lo": 0.297378,
+        "hi": 0.549669
+      },
+      "unparsed_rate": {
+        "k": 141,
+        "n": 200,
+        "p": 0.705,
+        "lo": 0.638413,
+        "hi": 0.763861
+      }
+    },
+    "numeric-supplement": {
+      "n_rows": 100,
+      "precision": {
+        "k": 138,
+        "n": 138,
+        "p": 1.0,
+        "lo": 0.972917,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 138,
+        "n": 138,
+        "p": 1.0,
+        "lo": 0.972917,
+        "hi": 1.0
+      },
+      "unparsed_rate": {
+        "k": 0,
+        "n": 100,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.036993
+      }
+    }
+  },
+  "pooled_numeric": {
+    "precision": {
+      "k": 161,
+      "n": 163,
+      "p": 0.98773,
+      "lo": 0.956372,
+      "hi": 0.996629
+    },
+    "disclosure": "pooled over the random main sample and the parsed-numeric supplement, which is stratified by variable; not a population estimate"
+  },
+  "by_variable": {
+    "age": {
+      "precision": {
+        "k": 19,
+        "n": 19,
+        "p": 1.0,
+        "lo": 0.831821,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 19,
+        "n": 22,
+        "p": 0.863636,
+        "lo": 0.66665,
+        "hi": 0.95251
+      }
+    },
+    "albumin": {
+      "precision": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      }
+    },
+    "alt": {
+      "precision": {
+        "k": 6,
+        "n": 6,
+        "p": 1.0,
+        "lo": 0.609666,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 6,
+        "n": 8,
+        "p": 0.75,
+        "lo": 0.409275,
+        "hi": 0.928521
+      }
+    },
+    "anc": {
+      "precision": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      }
+    },
+    "ast": {
+      "precision": {
+        "k": 7,
+        "n": 7,
+        "p": 1.0,
+        "lo": 0.64567,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 7,
+        "n": 9,
+        "p": 0.777778,
+        "lo": 0.452589,
+        "hi": 0.936775
+      }
+    },
+    "bicarbonate": {
+      "precision": {
+        "k": 5,
+        "n": 5,
+        "p": 1.0,
+        "lo": 0.565518,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 5,
+        "n": 5,
+        "p": 1.0,
+        "lo": 0.565518,
+        "hi": 1.0
+      }
+    },
+    "bilirubin": {
+      "precision": {
+        "k": 5,
+        "n": 5,
+        "p": 1.0,
+        "lo": 0.565518,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 5,
+        "n": 6,
+        "p": 0.833333,
+        "lo": 0.436497,
+        "hi": 0.969947
+      }
+    },
+    "bmi": {
+      "precision": {
+        "k": 6,
+        "n": 6,
+        "p": 1.0,
+        "lo": 0.609666,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 6,
+        "n": 6,
+        "p": 1.0,
+        "lo": 0.609666,
+        "hi": 1.0
+      }
+    },
+    "calcium": {
+      "precision": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      }
+    },
+    "crcl": {
+      "precision": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      }
+    },
+    "creatinine": {
+      "precision": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      }
+    },
+    "dbp": {
+      "precision": {
+        "k": 7,
+        "n": 7,
+        "p": 1.0,
+        "lo": 0.64567,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 7,
+        "n": 7,
+        "p": 1.0,
+        "lo": 0.64567,
+        "hi": 1.0
+      }
+    },
+    "diabetes_duration": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "ecog": {
+      "precision": {
+        "k": 1,
+        "n": 1,
+        "p": 1.0,
+        "lo": 0.206549,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 1,
+        "n": 1,
+        "p": 1.0,
+        "lo": 0.206549,
+        "hi": 1.0
+      }
+    },
+    "egfr": {
+      "precision": {
+        "k": 14,
+        "n": 14,
+        "p": 1.0,
+        "lo": 0.784689,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 14,
+        "n": 16,
+        "p": 0.875,
+        "lo": 0.639772,
+        "hi": 0.965023
+      }
+    },
+    "ferritin": {
+      "precision": {
+        "k": 7,
+        "n": 7,
+        "p": 1.0,
+        "lo": 0.64567,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 7,
+        "n": 8,
+        "p": 0.875,
+        "lo": 0.529112,
+        "hi": 0.977583
+      }
+    },
+    "folate": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 3,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.561497
+      }
+    },
+    "ggt": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "glucose": {
+      "precision": {
+        "k": 2,
+        "n": 2,
+        "p": 1.0,
+        "lo": 0.34238,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 2,
+        "n": 2,
+        "p": 1.0,
+        "lo": 0.34238,
+        "hi": 1.0
+      }
+    },
+    "hba1c": {
+      "precision": {
+        "k": 6,
+        "n": 6,
+        "p": 1.0,
+        "lo": 0.609666,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 6,
+        "n": 7,
+        "p": 0.857143,
+        "lo": 0.486872,
+        "hi": 0.97432
+      }
+    },
+    "hemoglobin": {
+      "precision": {
+        "k": 9,
+        "n": 9,
+        "p": 1.0,
+        "lo": 0.700855,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 9,
+        "n": 9,
+        "p": 1.0,
+        "lo": 0.700855,
+        "hi": 1.0
+      }
+    },
+    "hla_antibody_mfi": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "ipth": {
+      "precision": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      }
+    },
+    "kt_v": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "lvef": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "panel_reactive_antibody": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "phosphorus": {
+      "precision": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 4,
+        "n": 6,
+        "p": 0.666667,
+        "lo": 0.299993,
+        "hi": 0.903229
+      }
+    },
+    "platelets": {
+      "precision": {
+        "k": 5,
+        "n": 5,
+        "p": 1.0,
+        "lo": 0.565518,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 5,
+        "n": 5,
+        "p": 1.0,
+        "lo": 0.565518,
+        "hi": 1.0
+      }
+    },
+    "potassium": {
+      "precision": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 4,
+        "n": 4,
+        "p": 1.0,
+        "lo": 0.510109,
+        "hi": 1.0
+      }
+    },
+    "qtcb": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "sbp": {
+      "precision": {
+        "k": 9,
+        "n": 9,
+        "p": 1.0,
+        "lo": 0.700855,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 9,
+        "n": 9,
+        "p": 1.0,
+        "lo": 0.700855,
+        "hi": 1.0
+      }
+    },
+    "tsat": {
+      "precision": {
+        "k": 5,
+        "n": 5,
+        "p": 1.0,
+        "lo": 0.565518,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 5,
+        "n": 8,
+        "p": 0.625,
+        "lo": 0.305742,
+        "hi": 0.863156
+      }
+    },
+    "uacr": {
+      "precision": {
+        "k": 7,
+        "n": 7,
+        "p": 1.0,
+        "lo": 0.64567,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 7,
+        "n": 9,
+        "p": 0.777778,
+        "lo": 0.452589,
+        "hi": 0.936775
+      }
+    },
+    "upcr": {
+      "precision": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      },
+      "recall": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "lo": 0.438503,
+        "hi": 1.0
+      }
+    },
+    "urine_output": {
+      "precision": {
+        "k": 0,
+        "n": 0,
+        "p": null,
+        "lo": null,
+        "hi": null
+      },
+      "recall": {
+        "k": 0,
+        "n": 1,
+        "p": 0.0,
+        "lo": 0.0,
+        "hi": 0.793451
+      }
+    },
+    "weight": {
+      "precision": {
+        "k": 9,
+        "n": 11,
+        "p": 0.818182,
+        "lo": 0.523019,
+        "hi": 0.948632
+      },
+      "recall": {
+        "k": 9,
+        "n": 11,
+        "p": 0.818182,
+        "lo": 0.523019,
+        "hi": 0.948632
+      }
+    }
+  },
+  "recall_note": "recall in the parsed-numeric supplement is selected on the normalizer's parses; use the main stratum for recall",
+  "summary": {
+    "precision_numeric_parsed": 0.9877300613496932,
+    "n_numeric_parsed": 163,
+    "unparsed_rate": 0.47,
+    "n": 300
+  },
+  "source": {
+    "criteria": "ckd-criteria-v1",
+    "normalizer": {
+      "git_commit": "f060e92",
+      "extractor_fingerprint": "a7ff41dfe18f44b6",
+      "egfr_fingerprint": "208dced3b3e0ae9d",
+      "model": "anthropic/claude-sonnet-4-6",
+      "schema": "trialgraph.contracts.CriterionProps",
+      "values": "canonical units (trialgraph.criteria.units.CANONICAL)"
+    },
+    "sheets": [
+      "main=data/criteria/label_sample.jsonl",
+      "numeric-supplement=data/criteria/label_sample_numeric.jsonl"
+    ],
+    "unlabelled_rows": 0
+  }
+}
