@@ -64,26 +64,26 @@ def test_position_stricter_than():
 
 # Stricter = admits fewer patients. Real CKD criteria shapes, one test per kind and bound direction.
 def test_inclusion_lower_bound_higher_is_stricter():  # "eGFR >= 30" (inclusion)
-    rows = [row(f"egfr|inclusion|>=|{v}|{EGFR}", ["X"]) for v in ("15", "20", "30", "45")]
+    rows = [row(f"egfr|inclusion|>=|{v}|{EGFR}", [f"T{v}"]) for v in ("15", "20", "30", "45")]
     p = position(30.0, "lower", rows, "inclusion")
     assert (p.stricter_than, p.looser_than) == (0.5, 0.25)  # stricter than >=15 and >=20, looser than >=45
 
 
 def test_inclusion_upper_bound_lower_is_stricter():  # "eGFR <= 60" (inclusion)
-    rows = [row(f"egfr|inclusion|<=|{v}|{EGFR}", ["X"]) for v in ("45", "60", "75", "90")]
+    rows = [row(f"egfr|inclusion|<=|{v}|{EGFR}", [f"T{v}"]) for v in ("45", "60", "75", "90")]
     p = position(60.0, "upper", rows, "inclusion")
     assert (p.stricter_than, p.looser_than) == (0.5, 0.25)  # stricter than <=75 and <=90, looser than <=45
 
 
 def test_exclusion_greater_than_lower_is_stricter():  # "exclude potassium > 5.5"
-    rows = [row(f"potassium|exclusion|>|{v}|mmol/L", ["X"]) for v in ("5", "5.5", "6", "6.5")]
+    rows = [row(f"potassium|exclusion|>|{v}|mmol/L", [f"T{v}"]) for v in ("5", "5.5", "6", "6.5")]
     p = position(5.5, "lower", rows, "exclusion")
     # Excluding above 5.5 excludes more patients than excluding above 6 or 6.5 (stricter), fewer than above 5.
     assert (p.stricter_than, p.looser_than) == (0.5, 0.25)
 
 
 def test_exclusion_less_than_higher_is_stricter():  # "exclude eGFR < 15"
-    rows = [row(f"egfr|exclusion|<|{v}|{EGFR}", ["X"]) for v in ("10", "15", "20", "30")]
+    rows = [row(f"egfr|exclusion|<|{v}|{EGFR}", [f"T{v}"]) for v in ("10", "15", "20", "30")]
     p = position(15.0, "upper", rows, "exclusion")
     # Excluding below 15 excludes more than below 10 (stricter), fewer than below 20 or 30 (looser).
     assert (p.stricter_than, p.looser_than) == (0.25, 0.5)
@@ -194,3 +194,15 @@ def test_check_request_wiring_matches_entry_point():
         asyncio.run(fn(DraftCheckRequest(indication="ckd", text="  ")))
     with pytest.raises(KeyError):
         asyncio.run(fn(DraftCheckRequest(indication="no-such", text="Age >= 18")))
+
+
+def test_a_trial_with_two_thresholds_counts_once_at_its_binding_one():
+    # Trial A states age >= 18 in one clause and age >= 20 in another; its binding (strictest) bound is >= 20.
+    rows = [row("age|inclusion|>=|18|years", ["A", "B"]), row("age|inclusion|>=|20|years", ["A"]),
+            row("age|inclusion|>=|21|years", ["C"])]
+    p = position(19.0, "lower", rows, "inclusion")
+    assert p.comparable == 3  # distinct trials, not 4 trial-threshold pairs
+    # Draft >= 19 is stricter than B (>= 18) and looser than A (>= 20) and C (>= 21); A is not counted twice.
+    assert (p.stricter_than, p.looser_than) == (round(1 / 3, 4), round(2 / 3, 4))
+    q = position(20.0, "lower", rows, "inclusion")  # ties with A's binding bound
+    assert (q.stricter_than, q.looser_than, q.comparable) == (round(1 / 3, 4), round(1 / 3, 4), 3)

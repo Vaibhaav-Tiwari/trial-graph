@@ -62,27 +62,29 @@ def position(draft_value: float, operator_family: str, rows: list[AggRow], kind:
     - exclusion "exclude if > X": a lower X is stricter (it excludes more);
     - exclusion "exclude if < X": a higher X is stricter.
     `rows` must already share the draft's variable, kind, bound direction and unit (select_distribution does
-    that). `equal` thresholds have no order, so they get no position. Each row is one threshold with `value`
-    trials.
+    that). `equal` thresholds have no order, so they get no position.
+
+    Each trial counts once, at its binding threshold: when a trial states two thresholds of this kind and direction
+    (age >= 18 in one clause, age >= 20 in another), the strictest one decides who it admits. `comparable` is the
+    number of distinct member trials.
     """
     if operator_family not in ("lower", "upper"):
         return None
     stricter_if_higher = (kind == "inclusion") == (operator_family == "lower")
-    comparable = stricter = looser = 0
+    binding: dict[str, float] = {}
     for r in rows:
         threshold = parse_constraint_name(r.key)[3]
         if not isinstance(threshold, float):
             continue
-        n = int(r.value)
-        comparable += n
-        if threshold == draft_value:
-            continue
-        if (draft_value > threshold) == stricter_if_higher:
-            stricter += n
-        else:
-            looser += n
-    if not comparable:
+        for nct in r.members:
+            prev = binding.get(nct)
+            if prev is None or (threshold > prev) == stricter_if_higher:
+                binding[nct] = threshold
+    if not binding:
         return None
+    stricter = sum(1 for t in binding.values() if t != draft_value and (draft_value > t) == stricter_if_higher)
+    looser = sum(1 for t in binding.values() if t != draft_value and (draft_value > t) != stricter_if_higher)
+    comparable = len(binding)
     return DraftPosition(stricter_than=round(stricter / comparable, 4), looser_than=round(looser / comparable, 4),
                          comparable=comparable)
 
