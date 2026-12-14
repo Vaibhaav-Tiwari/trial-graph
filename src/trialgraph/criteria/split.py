@@ -5,8 +5,11 @@ is its position in this list. Indication ingestion (W1.5) uses it; the 13-trial 
 ``ingest._parse_criteria`` so trialgraph_eval's documents and keys don't change.
 
 Differences from ``ingest._parse_criteria``:
-- a short line (under 40 characters) containing "inclusion criteria" or "exclusion criteria" is a section header,
-  so "Key Inclusion Criteria:" switches the section instead of becoming a clause;
+- a section header is a label: optional bullet, enumerator ("A.", "2)") or blockquote marks, at most four words
+  that are not sentence words (not, meet, all, other, further, may, ...), then "inclusion/exclusion criteria", then
+  at most a short qualifier ("(US Only)", "for Part B") and a colon. So "Key Inclusion Criteria:" switches the
+  section instead of becoming a clause, while "* Not meeting all inclusion criteria" or "Other Exclusion Criteria
+  may apply" stay clauses;
 - CT.gov's markdown escapes ``\\<``, ``\\>``, ``\\[``, ``\\]`` are removed.
 """
 
@@ -18,6 +21,33 @@ from trialgraph.contracts import Kind
 
 _HEADER_MAX = 40
 _BULLET = re.compile(r"^(?:[*\-•]|\d+[.)])\s*")
+_QUOTE = re.compile(r"^[>\s]+|[>\s:]+$")
+_ENUM = re.compile(r"^(?:[*\-•]|\d+[.)]|[A-Za-z][.)])\s*")
+# A header is a label: at most four words, then "inclusion/exclusion criteria", then at most a short qualifier
+# ("(US Only)", "for Part B", "include", "Disease Related").
+_HEADER = re.compile(
+    r"^((?:[\w/-]+\s+){0,4}?)(inclusion|exclusion)\s+criteria"
+    r"((?:\s*\([^)]{0,30}\)|\s+for\s+[\w\s-]{1,25}|(?:\s+[\w-]+){1,3}))?$",
+    re.IGNORECASE,
+)
+# Words that make the line a sentence about criteria, not a label: "Not meeting all inclusion criteria".
+_SENTENCE_WORDS = {"not", "no", "meet", "meets", "meeting", "met", "fulfil", "fulfill", "fulfils", "fulfills",
+                   "fulfilling", "satisfy", "satisfies", "satisfying", "all", "any", "other", "further", "may", "must",
+                   "apply", "applies", "continue", "continues", "of", "per", "see", "above", "listed", "below",
+                   "following", "same", "these", "those", "study's"}
+_HEADER_MAX = 60
+
+
+def _header_kind(line: str) -> str | None:
+    bare = _QUOTE.sub("", _ENUM.sub("", _QUOTE.sub("", line)))
+    m = _HEADER.match(bare)
+    if not m or len(bare) >= _HEADER_MAX:
+        return None
+    suffix = (m.group(3) or "").strip()
+    bare_suffix = "" if suffix.startswith("(") or suffix.lower().startswith("for ") else suffix  # qualifiers
+    if set(f"{m.group(1)} {bare_suffix}".lower().split()) & _SENTENCE_WORDS:
+        return None
+    return m.group(2).lower()
 
 
 def split_clauses(text: str) -> list[tuple[Kind, str]]:
@@ -28,12 +58,12 @@ def split_clauses(text: str) -> list[tuple[Kind, str]]:
         line = raw.strip().replace("\\<", "<").replace("\\>", ">").replace("\\[", "[").replace("\\]", "]")
         if not line:
             continue
-        low = line.lower().rstrip(":")
-        if "inclusion criteria" in low and len(low) < _HEADER_MAX:
-            kind = "inclusion"
-            continue
-        if "exclusion criteria" in low and len(low) < _HEADER_MAX:
-            kind = "exclusion"
+        # A header is a label ("Key Inclusion Criteria:", "A. Exclusion Criteria:", "* Inclusion Criteria"). A clause
+        # that mentions the criteria ("* Not meeting all inclusion criteria") is not: reading it as a header would
+        # flip the kind of every clause after it.
+        header = _header_kind(line)
+        if header:
+            kind = header  # type: ignore[assignment]
             continue
         item = _BULLET.sub("", line).strip()
         if item:
