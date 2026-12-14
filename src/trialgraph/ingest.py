@@ -164,12 +164,16 @@ class _Builder:
 
 
 def build_document(study: dict[str, Any], *, event_time: str | None = None, first_posted: bool = False,
-                   ) -> TrialDocument:
+                   structural: bool = False) -> TrialDocument:
     """Render one CT.gov v2 study as markdown and build its facts. Pure and deterministic.
 
     ``event_time`` defaults to the first-posted date; protocol versions pass their effective date.
     ``first_posted`` adds Trial -[FIRST_POSTED]-> FirstPosted (contracts.first_posted_id), the anchor of the
     aggregation ``before`` filter. Indication ingest sets it; the benchmark documents stay as they were.
+    ``structural`` adds the W3.4 benchmark carry-over edges (contracts.py): Trial -[HAS_TITLE]-> TrialTitle,
+    Trial -[STARTED]-> StartDate,
+    Trial -[USES_INTERVENTION_TYPE]-> InterventionType and OutcomeMeasure -[HAS_SOURCE]-> OutcomeSource. With it
+    off the output is byte-identical to before.
     """
     ps = study["protocolSection"]
     ident = ps["identificationModule"]
@@ -198,14 +202,23 @@ def build_document(study: dict[str, Any], *, event_time: str | None = None, firs
     b.lines.append(f"# {nct}: {official}")
     b.heading("## Identification")
     b.line(f"NCT ID: {nct}")
-    b.line(f"Official title: {official}")
-    b.line(f"Brief title: {brief}")
+    titles = [(b.line(f"Official title: {official}"), official), (b.line(f"Brief title: {brief}"), brief)]
+    if structural:
+        from trialgraph.contracts import title_id
+
+        for q, title in titles:
+            b.relate(trial, "HAS_TITLE", b.entity("TrialTitle", _clip(title), eid=title_id(title)), q)
 
     b.heading("## Status")
     if status.get("overallStatus"):
         b.line(f"Overall status: {_title_case_enum(status['overallStatus'])}")
     if start:
-        b.line(f"Start date: {start}")
+        q = b.line(f"Start date: {start}")
+        if structural:
+            from trialgraph.contracts import start_date_id
+
+            day = _date(start)
+            b.relate(trial, "STARTED", b.entity("StartDate", day, eid=start_date_id(day)), q)
     first_post = (status.get("studyFirstPostDateStruct") or {}).get("date")
     if first_post:
         q = b.line(f"First posted: {first_post}")
@@ -262,7 +275,10 @@ def build_document(study: dict[str, Any], *, event_time: str | None = None, firs
             q = b.line(f"Intervention: {name} (type: {type_name})")
             iid = b.entity("Intervention", name)
             b.relate(trial, "USES_INTERVENTION", iid, q)
-            b.relate(iid, "HAS_INTERVENTION_TYPE", b.entity("InterventionType", type_name), q)
+            tid = b.entity("InterventionType", type_name)
+            b.relate(iid, "HAS_INTERVENTION_TYPE", tid, q)
+            if structural:
+                b.relate(trial, "USES_INTERVENTION_TYPE", tid, q)
 
     def add_outcome(kind: str, designation: str, measure: str, time_frame: str | None, source: str):
         label = OUTCOME_DESIGNATIONS.get(designation, _title_case_enum(designation))
@@ -278,6 +294,10 @@ def build_document(study: dict[str, Any], *, event_time: str | None = None, firs
         )
         b.relate(trial, "HAS_OUTCOME", oid, q)
         b.relate(oid, "HAS_DESIGNATION", b.entity("OutcomeDesignation", label), q)
+        if structural:
+            from trialgraph.contracts import outcome_source_id
+
+            b.relate(oid, "HAS_SOURCE", b.entity("OutcomeSource", source, eid=outcome_source_id(source)), q)
 
     outcomes = ps.get("outcomesModule") or {}
     registered = [(d, o) for key, d in _PROTOCOL_OUTCOME_KEYS for o in outcomes.get(key, [])]
@@ -338,7 +358,7 @@ def build_document(study: dict[str, Any], *, event_time: str | None = None, firs
 
 
 def trial_documents(study: dict[str, Any], versions: list | None = None, *, first_posted: bool = False,
-                    ) -> list[TrialDocument]:
+                    structural: bool = False) -> list[TrialDocument]:
     """Documents to write for one trial, oldest first.
 
     Without history this is the current record dated at first posting. With history, each protocol
@@ -348,13 +368,14 @@ def trial_documents(study: dict[str, Any], versions: list | None = None, *, firs
     protocolSection would re-split unchanged criteria and look like an amendment.
     """
     if not versions:
-        return [build_document(study, first_posted=first_posted)]
-    docs = [build_document(v.study, event_time=v.effective_at, first_posted=first_posted) for v in versions]
+        return [build_document(study, first_posted=first_posted, structural=structural)]
+    docs = [build_document(v.study, event_time=v.effective_at, first_posted=first_posted, structural=structural)
+            for v in versions]
     status = study["protocolSection"].get("statusModule", {})
     last_update = _date((status.get("lastUpdatePostDateStruct") or {}).get("date")) or versions[-1].effective_at
     final = {**study, "protocolSection": versions[-1].study["protocolSection"]}
     docs.append(build_document(final, event_time=max(last_update, versions[-1].effective_at),
-                               first_posted=first_posted))
+                               first_posted=first_posted, structural=structural))
     return docs
 
 

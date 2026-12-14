@@ -126,6 +126,21 @@ ENTITY_TYPES: list[dict] = [
         "synonyms": ["threshold", "eligibility constraint"],
     },
     {
+        "name": "StartDate",
+        "description": "A trial start date, shared by the trials that started that day; its name is the ISO date.",
+        "synonyms": ["start date", "started"],
+    },
+    {
+        "name": "TrialTitle",
+        "description": "A trial's official or brief title, so a question that names a trial by title can find it.",
+        "synonyms": ["title", "study title"],
+    },
+    {
+        "name": "OutcomeSource",
+        "description": "Where an outcome measure comes from: posted results or the registered protocol.",
+        "synonyms": ["outcome source"],
+    },
+    {
         "name": "FirstPosted",
         "description": "A first-posted date, shared by the trials posted that day; its name is the ISO date.",
         "synonyms": ["first posted"],
@@ -194,6 +209,11 @@ RELATION_TYPES: list[dict] = [
     _rel("AMENDS_EXCLUDED_VARIABLE", "VariableAmendment", "Variable", from_max=1),
     _rel("HAS_EVENT", "VariableAmendment", "AmendmentEvent"),
     _rel("HAS_COVERAGE", "Trial", "HistoryCoverage", from_max=1),
+    # Benchmark carry-over structure (contracts.py, W3.4).
+    _rel("HAS_SOURCE", "OutcomeMeasure", "OutcomeSource", from_max=1),
+    _rel("USES_INTERVENTION_TYPE", "Trial", "InterventionType"),
+    _rel("STARTED", "Trial", "StartDate", from_max=1),
+    _rel("HAS_TITLE", "Trial", "TrialTitle"),
     _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
     _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),
 ]

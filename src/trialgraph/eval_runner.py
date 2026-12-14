@@ -142,9 +142,9 @@ def _extras(rs: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
-def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
+def summarize(records: list[dict[str, Any]], systems: tuple[str, ...] | list[str] = SYSTEMS) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for system in SYSTEMS:
+    for system in systems:
         rs = [r for r in records if r["system"] == system]
         if not rs:
             continue

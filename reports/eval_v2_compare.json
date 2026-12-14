@@ -1,0 +1,129 @@
+{
+  "accuracy": {
+    "trialgraph_v2": {
+      "dev": {
+        "correct": 168,
+        "n": 174,
+        "accuracy": 96.6
+      },
+      "test": {
+        "correct": 166,
+        "n": 173,
+        "accuracy": 96.0
+      },
+      "full": {
+        "correct": 334,
+        "n": 347,
+        "accuracy": 96.3
+      }
+    },
+    "trialgraph": {
+      "dev": {
+        "correct": 157,
+        "n": 174,
+        "accuracy": 90.2
+      },
+      "test": {
+        "correct": 154,
+        "n": 173,
+        "accuracy": 89.0
+      },
+      "full": {
+        "correct": 311,
+        "n": 347,
+        "accuracy": 89.6
+      }
+    },
+    "sql": {
+      "dev": {
+        "correct": 161,
+        "n": 174,
+        "accuracy": 92.5
+      },
+      "test": {
+        "correct": 161,
+        "n": 173,
+        "accuracy": 93.1
+      },
+      "full": {
+        "correct": 322,
+        "n": 347,
+        "accuracy": 92.8
+      }
+    }
+  },
+  "flips_vs_published_trialgraph": {
+    "dev": {
+      "wrong_to_right": [
+        "15490d65870d7a7c",
+        "1a05364a15a6d3df",
+        "521eaca614ae4d5a",
+        "b2e87887e211adc8",
+        "b434a64ee46f5198",
+        "b9de55804ddb3bdd",
+        "c9a01789ce35b2c6",
+        "d964a2b4db5476a9",
+        "df9c68094abba06d",
+        "e1b13eed4490d36f",
+        "f4b681d56b14a0d9"
+      ],
+      "right_to_wrong": []
+    },
+    "test": {
+      "wrong_to_right": [
+        "117a253fc21e1aaa",
+        "58b4d0a1e9e3c26e",
+        "646d709d10bb14fe",
+        "763c07a9bf9ba671",
+        "91c9b144611565a2",
+        "97300d1f3a5e984d",
+        "ae1acf1b1fcccbda",
+        "b4b863f2036b6acd",
+        "babb44c6fae7f99f",
+        "bb400b1f09966fe3",
+        "cbb5d5c4628420dc",
+        "ea5dde91e795f39b",
+        "fc6f7c80b45826f5"
+      ],
+      "right_to_wrong": [
+        "5ad60722e6b430a4"
+      ]
+    },
+    "full": {
+      "wrong_to_right": [
+        "117a253fc21e1aaa",
+        "15490d65870d7a7c",
+        "1a05364a15a6d3df",
+        "521eaca614ae4d5a",
+        "58b4d0a1e9e3c26e",
+        "646d709d10bb14fe",
+        "763c07a9bf9ba671",
+        "91c9b144611565a2",
+        "97300d1f3a5e984d",
+        "ae1acf1b1fcccbda",
+        "b2e87887e211adc8",
+        "b434a64ee46f5198",
+        "b4b863f2036b6acd",
+        "b9de55804ddb3bdd",
+        "babb44c6fae7f99f",
+        "bb400b1f09966fe3",
+        "c9a01789ce35b2c6",
+        "cbb5d5c4628420dc",
+        "d964a2b4db5476a9",
+        "df9c68094abba06d",
+        "e1b13eed4490d36f",
+        "ea5dde91e795f39b",
+        "f4b681d56b14a0d9",
+        "fc6f7c80b45826f5"
+      ],
+      "right_to_wrong": [
+        "5ad60722e6b430a4"
+      ]
+    }
+  },
+  "routed_to_templates": {
+    "dev": 90,
+    "test": 73,
+    "full": 163
+  }
+}

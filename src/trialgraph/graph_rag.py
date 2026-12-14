@@ -121,10 +121,15 @@ def split_passage(text: str) -> tuple[str, str, str]:
 
 
 class TrialGraphQA:
-    def __init__(self, graph, llm: LLM | None, *, ppr_budget: int = PPR_BUDGET_TOKENS) -> None:
+    def __init__(self, graph, llm: LLM | None, *, ppr_budget: int = PPR_BUDGET_TOKENS,
+                 aggregate_routing: bool = False) -> None:
         self.graph = graph
         self.llm = llm
         self.ppr_budget = ppr_budget
+        # W3.4: aggregate-intent questions answered from fixed Cypher templates (benchmark_aggregate). Off by
+        # default; it needs the trialgraph_eval_v2 structure.
+        self.aggregate_routing = aggregate_routing
+        self._aggregate_facts = None
         self._trial_ids: list[str] | None = None
         self._start_lines: dict[str, asyncio.Future] = {}
         self.cache = None  # graph_cache.VersionedCache when the read cache is installed
@@ -133,6 +138,7 @@ class TrialGraphQA:
         """Drop per-corpus values cached on this object (the graph changed)."""
         self._trial_ids = None
         self._start_lines.clear()
+        self._aggregate_facts = None
 
     async def trial_ids(self) -> list[str]:
         if self._trial_ids is None:
@@ -408,7 +414,33 @@ class TrialGraphQA:
                         raw_reply=reply.text, verdict=verdict,
                         input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
 
+    async def run_aggregate(self, question: str, options: list[str] | None = None) -> GraphRun | None:
+        """The template answer for an aggregate-intent question, or None when no template fits. The rows and the
+        computed result come from benchmark_aggregate; the LLM only phrases them, with the shared answer prompt."""
+        from trialgraph.benchmark_aggregate import answer_aggregate, load_facts
+
+        start = time.perf_counter()
+        if self._aggregate_facts is None:
+            self._aggregate_facts = await load_facts(self.graph)
+        result = answer_aggregate(question, self._aggregate_facts)
+        if result is None:
+            return None
+        if self.llm is None:
+            raise RuntimeError("TrialGraphQA needs an LLM to generate an answer")
+        context = result.context()
+        reply = await answer_from_context(self.llm, question, context, options)
+        members = sorted({m for row in result.rows for m in row["members"]})
+        ans = GraphAnswer(answer=reply.text.strip(), abstained=is_abstention(reply.text),
+                          retrieved_tokens=count_tokens(context), latency_ms=(time.perf_counter() - start) * 1000,
+                          cost_usd=reply.cost_usd, trials_in_context=members)
+        return GraphRun(ans, context=context, raw_reply=reply.text, verdict=f"aggregate:{result.intent}",
+                        input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+
     async def run(self, question: str, *, as_of: datetime | None = None, options: list[str] | None = None) -> GraphRun:
+        if self.aggregate_routing and as_of is None:
+            routed = await self.run_aggregate(question, options)
+            if routed is not None:
+                return routed
         early, start, verdict, context, numbered = await self._prepare(question, as_of)
         if early is not None:
             return early
