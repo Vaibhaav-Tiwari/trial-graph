@@ -555,7 +555,7 @@ async function runCompare({ id = null, question = null } = {}) {
         compareStatus("");
       }
     }
-    if (stale()) return;
+    if (stale()) { stops.forEach((s) => s()); return; }
     let verdict = { graph: null, hybrid: null };
     if (r.gold != null) {
       try {
