@@ -102,7 +102,8 @@ ENTITY_TYPES: list[dict] = [
         "synonyms": ["eligibility", "inclusion criterion", "exclusion criterion", "criterion"],
         "properties": [
             {"name": "kind", "type": "string", "required": True},
-            # Shape A normalization (contracts.CriterionProps); optional, so the benchmark graph still validates.
+            # contracts.CriterionProps on the clause node, for reading back; optional, so the benchmark graph still
+            # validates. HydraDB Cypher cannot filter on these: queries use the Constraint structure instead.
             {"name": "variable", "type": "string"},
             {"name": "operator", "type": "string"},
             {"name": "value", "type": "json"},
@@ -112,6 +113,22 @@ ENTITY_TYPES: list[dict] = [
             {"name": "confidence", "type": "float"},
             {"name": "parser", "type": "string"},
         ],
+    },
+    {
+        "name": "Variable",
+        "description": "A normalized eligibility variable, such as eGFR or age (contracts.variable_node_id).",
+        "synonyms": ["eligibility variable"],
+    },
+    {
+        "name": "Constraint",
+        "description": "One normalized threshold on a variable, shared by every clause that states it "
+        "(contracts.constraint_name and constraint_node_id).",
+        "synonyms": ["threshold", "eligibility constraint"],
+    },
+    {
+        "name": "RegistrationEvent",
+        "description": "A trial's first posting; the REGISTERED relation's event_time is the first-posted date.",
+        "synonyms": ["first posted"],
     },
     {"name": "Sponsor", "description": "The lead sponsor organization.", "synonyms": ["sponsor"]},
     {"name": "Phase", "description": "The trial phase, such as Phase 2.", "synonyms": ["trial phase"]},
@@ -143,6 +160,10 @@ RELATION_TYPES: list[dict] = [
     _rel("HAS_MIN_AGE", "Trial", "EligibilityCriterion", from_max=1),
     _rel("HAS_MAX_AGE", "Trial", "EligibilityCriterion", from_max=1),
     _rel("HAS_PHASE", "Trial", "Phase", from_max=1),
+    # Shape A normalized criteria as graph structure (see contracts.py): queryable in HydraDB Cypher.
+    _rel("CONSTRAINS", "EligibilityCriterion", "Constraint"),
+    _rel("OF_VARIABLE", "Constraint", "Variable", from_max=1),
+    _rel("REGISTERED", "Trial", "RegistrationEvent", from_max=1),
     _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
     _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),
 ]
