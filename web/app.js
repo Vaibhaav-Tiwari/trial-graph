@@ -75,6 +75,18 @@ function errorHtml(err, what) {
 
 /* ---------- header status ---------- */
 
+// No model key on the server: questions cannot be answered, so the Ask and Compare buttons are off, with the reason.
+let answersOff = false;
+function setAnswersOff(off) {
+  answersOff = off;
+  document.querySelectorAll("#query-form button[type=submit], #compare-form button[type=submit]").forEach((b) => {
+    if (off) b.disabled = true;
+    else if (!b.dataset.running) b.disabled = false;
+  });
+  document.querySelectorAll(".key-note").forEach((n) => { n.hidden = !off; });
+}
+const NO_KEY_NOTE = "Answers are off: this server has no language model key configured.";
+
 async function loadHealth() {
   const el = $("#health");
   try {
@@ -82,6 +94,7 @@ async function loadHealth() {
     el.className = `health ${h.hydradb ? "ok" : "bad"}`;
     el.textContent = h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key")
       : "Graph not responding";
+    setAnswersOff(!h.llm_key_present);
   } catch {
     el.className = "health bad";
     el.textContent = "Server not responding";
@@ -287,7 +300,13 @@ async function runQuery(question) {
   if (askController) askController.abort();
   const ctrl = askController = new AbortController();
   const btn = $("#query-form button[type=submit]");
+  if (answersOff) {
+    $("#answer").className = "answer";
+    $("#answer").innerHTML = errorHtml({ message: NO_KEY_NOTE }, "No answer.");
+    return;
+  }
   btn.disabled = true;
+  btn.dataset.running = "1";
   $("#question").value = question;
   const el = $("#answer");
   el.className = "answer";
@@ -357,7 +376,8 @@ async function runQuery(question) {
     clearInterval(timer);
     if (ctrl === askController) {
       askController = null;
-      btn.disabled = false;
+      delete btn.dataset.running;
+      btn.disabled = answersOff;
     }
   }
 }
@@ -597,10 +617,23 @@ async function runCompare({ id = null, question = null } = {}) {
   $("#compare-question").value = question;
   $("#compare-gold").hidden = true;
   $("#compare-evidence").hidden = true;
-  btn.disabled = true;
+  if (answersOff) {
+    $("#compare-columns").hidden = true;
+    compareStatus(errorHtml({ message: NO_KEY_NOTE }, "The comparison cannot run."), "failed");
+    return;
+  }
+  // While a request is out the button is locked; while waiting (index, graph, busy) it is free, so a new question
+  // can supersede the waiting one.
+  const lock = (on) => {
+    if (on) btn.dataset.running = "1"; else delete btn.dataset.running;
+    btn.disabled = on || answersOff;
+  };
+  lock(true);
   let stops = [];
   try {
+    lock(false);
     await waitForGraph(stale);
+    if (!stale()) lock(true);
     if (stale()) return;
     compareStatus("");
     let r;
@@ -615,8 +648,10 @@ async function runCompare({ id = null, question = null } = {}) {
           $("#compare-columns").hidden = true;
           compareStatus(`<p class="loading" role="status"><span class="step">The server is busy answering other
             questions. Retrying in a few seconds.</span></p>`);
+          lock(false);
           await new Promise((ok) => setTimeout(ok, 3000));
           if (stale()) return;
+          lock(true);
           compareStatus("");
           continue;
         }
@@ -631,7 +666,9 @@ async function runCompare({ id = null, question = null } = {}) {
           comparison index. This happens once after the server starts; the question is sent as soon as it is ready.</span></p>`);
         const elapsed = $("#compare-status .elapsed");
         const tick = setInterval(() => { elapsed.textContent = `${Math.round((performance.now() - t0) / 1000)} s`; }, 500);
+        lock(false);
         try { await waitForCompareIndex(); } finally { clearInterval(tick); }
+        if (!stale()) lock(true);
         if (stale()) return;
         compareStatus("");
       }
@@ -679,7 +716,7 @@ async function runCompare({ id = null, question = null } = {}) {
     compareStatus(errorHtml(err, err.status === 429 ? "The comparison limit was reached."
       : "The comparison did not finish."), "failed");
   } finally {
-    if (!stale()) btn.disabled = false;
+    if (!stale()) lock(false);
   }
 }
 

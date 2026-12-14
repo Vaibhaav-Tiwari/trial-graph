@@ -63,7 +63,7 @@ class Hybrid(HybridBaseline):
                 "trials_covered": [], "retrieved_tokens": 10, "latency_ms": 200, "cost_usd": 0.0}
 
 
-def serve(*, build_s=0.0, warm=True, **state):
+def serve(*, build_s=0.0, warm=True, key="test-key", **state):
     state = {"graph_down": False, "calls": 0, **state}
 
     async def answer_fn(question, *, as_of=None, options=None):
@@ -80,7 +80,7 @@ def serve(*, build_s=0.0, warm=True, **state):
     hybrid = Hybrid(state, build_s)
     if warm:
         hybrid.start()
-    app = create_app(settings=Settings(), graphs=Graphs(state), answer_fn=answer_fn, options_lookup=opts,
+    app = create_app(settings=Settings(llm_api_key=key), graphs=Graphs(state), answer_fn=answer_fn, options_lookup=opts,
                      hybrid=hybrid, guard=RequestGuard(0, 0), slots=QuerySlots(2, 1))
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
@@ -112,8 +112,14 @@ def submit_compare(page, question=Q):
     page.click("#compare-form button[type=submit]")
 
 
+DONE = """() => { const b = document.querySelector('#compare-form button[type=submit]');
+  const st = document.querySelector('#compare-status');
+  return !b.dataset.running && (st.hidden || !!st.querySelector('.error')); }"""
+
+
 def wait_compare_done(page, timeout=60000):
-    page.wait_for_function("!document.querySelector('#compare-form button[type=submit]').disabled", timeout=timeout)
+    page.wait_for_timeout(500)  # the run starts on the hashchange tick after the click
+    page.wait_for_function(DONE, timeout=timeout)
 
 
 # D1: a cold start waits for the index (longer than the old 30 s budget is simulated by 8 s here) and finishes.
@@ -204,4 +210,44 @@ def test_d12_amendments_error_state(browser):
     text = page.inner_text("#redline")
     assert "not responding" in text and "500" not in text and "neo4j://" not in text
     assert page.locator("#run-diff").is_disabled()
+    server.should_exit = True
+
+
+# D14: while one comparison waits for the index, the button is free and a different question supersedes it.
+def test_d14_new_question_supersedes_a_waiting_one(browser):
+    url, _state, server = serve(build_s=6, warm=False)
+    page = page_at(browser, f"{url}/#/compare")
+    submit_compare(page)
+    page.wait_for_selector("#compare-status:not([hidden]) >> text=Preparing the comparison index")
+    assert not page.locator("#compare-form button[type=submit]").is_disabled()
+    submit_compare(page, TF_Q)
+    wait_compare_done(page)
+    assert page.input_value("#compare-question") == TF_Q
+    assert "Yes (t)" in page.inner_text("#col-graph")  # the newer question's answer is the one shown
+    server.should_exit = True
+
+
+# D10: no model key -> Ask and Compare are disabled with the reason on screen.
+def test_d10_no_key_disables_answers_with_a_reason(browser):
+    url, state, server = serve(key=None)
+    for route, form in (("ask", "#query-form"), ("compare", "#compare-form")):
+        page = page_at(browser, f"{url}/#/{route}")
+        page.wait_for_selector(f"{form} .key-note:not([hidden])")
+        assert page.locator(f"{form} button[type=submit]").is_disabled()
+        assert "no language model key" in page.inner_text(f"{form} .key-note")
+    assert state["calls"] == 0
+    server.should_exit = True
+
+
+# D9: at 390 px every section link is visible (no links hidden off-screen).
+def test_d9_all_nav_links_visible_on_a_phone(browser):
+    url, _state, server = serve()
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.goto(f"{url}/#/compare")
+    boxes = page.eval_on_selector_all(".site-nav a", "els => els.map(e => { const r = e.getBoundingClientRect(); "
+                                      "return [e.textContent.trim(), r.left, r.right]; })")
+    assert len(boxes) == 6
+    for name, left, right in boxes:
+        assert left >= 0 and right <= 390, (name, left, right)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 391
     server.should_exit = True

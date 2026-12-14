@@ -328,8 +328,9 @@ tr.is-graph td:first-child { color: var(--graph); font-weight: 600; }
 }
 @media (max-width: 720px) {
   .site-header { flex-wrap: wrap; height: auto; padding: var(--s3) var(--s4) 0; gap: var(--s2) var(--s4); }
-  .site-nav { order: 3; width: 100%; overflow-x: auto; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s2); }
-  .site-nav a { padding: var(--s3) var(--s3); }
+  /* Every section stays visible on a phone: the links wrap to a second row instead of scrolling off-screen. */
+  .site-nav { order: 3; width: 100%; flex-wrap: wrap; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s2); }
+  .site-nav a { padding: var(--s2) var(--s3); }
   main { padding: var(--s5) var(--s4) var(--s7); }
   .lede h1 { font-size: 30px; }
   h1 { font-size: 26px; }
@@ -365,3 +366,5 @@ tr.is-graph td:first-child { color: var(--graph); font-weight: 600; }
 .computed .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .computed .members { color: var(--muted); overflow-wrap: anywhere; }
 .computed-result td { border-top: 1px solid var(--ink); }
+
+.key-note { color: var(--incorrect); margin: var(--s2) 0 0; }
