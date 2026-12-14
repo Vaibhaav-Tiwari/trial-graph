@@ -79,3 +79,40 @@ def test_rendered_text_quotes_every_clause_and_names_the_version():
     text = render_criteria(NCT, [_clause(0, TEXT), _clause(1, "be  18\nor older", kind="inclusion")], "v9")
     assert "(v9)" in text and f"- {TEXT}" in text and "- be 18 or older" in text
     assert text.index("## Inclusion") < text.index("## Exclusion")
+
+
+def test_criteria_writes_supersede_a_changed_parse_status(monkeypatch):
+    """A new criteria version can change a clause's parse status; HAS_PARSE_STATUS has max_count 1, so the write must
+    supersede the old edge instead of being rejected (seen on the v3 -> v4 CKD rewrite)."""
+    import asyncio
+    import contextlib
+    from types import SimpleNamespace
+
+    import trialgraph.ingest as ing
+    from trialgraph import criteria_ingest
+
+    calls = []
+
+    class Insert:
+        async def text(self, text, **kw):
+            calls.append(kw)
+            return SimpleNamespace(entities=[], relations=[], source_diff=None)
+
+    class Graph:
+        namespace = "trialgraph_x"
+        insert = Insert()
+
+    @contextlib.asynccontextmanager
+    async def fake_open(settings):
+        yield Graph()
+
+    async def no_probe(chunks):
+        return None
+
+    monkeypatch.setattr(ing, "open_graph", fake_open)
+    monkeypatch.setattr(ing, "require_chunk_safe_selfgraph", no_probe)
+    settings = SimpleNamespace(for_indication=lambda: SimpleNamespace(namespace="x"))
+    monkeypatch.setattr(criteria_ingest.dataclasses, "replace", lambda s, **kw: s)
+    asyncio.run(criteria_ingest.ingest_criteria(settings, SimpleNamespace(namespace="trialgraph_x"),
+                                                {NCT: [_clause(0, TEXT, criteria=[_props()])]}, [NCT], version="v9"))
+    assert calls and all(kw.get("contradiction") == "supersede" for kw in calls)
