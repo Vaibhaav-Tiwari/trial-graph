@@ -11,6 +11,7 @@ loads a local file the build does not have.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -36,6 +37,20 @@ def missing_assets(out: Path) -> list[str]:
     refs = re.findall(r"""(?:src|href)=["']([^"'#?]+)""", html)
     local = {r.lstrip("/") for r in refs if not re.match(r"(https?:|data:|mailto:|//)", r) and r.strip("/")}
     return sorted(r for r in local if not (out / r).is_file())
+
+
+def bust_cache(out: Path) -> None:
+    """Tag every local script and stylesheet in index.html with ?v=<content hash>, so during a deploy switch a page
+    never pairs new HTML with an old cached copy of app.js or style.css (a changed file gets a new URL)."""
+    html = (out / "index.html").read_text()
+
+    def tag(m: re.Match[str]) -> str:
+        attr, path = m.group(1), m.group(2)
+        digest = hashlib.sha256((out / path.lstrip("/")).read_bytes()).hexdigest()[:10]
+        return f'{attr}="{path}?v={digest}"'
+
+    html = re.sub(r'(src|href)="((?!https?:|data:|//|#)[^"?#]+\.(?:js|css))"', tag, html)
+    (out / "index.html").write_text(html)
 
 
 def build(out: Path) -> None:
@@ -66,6 +81,13 @@ def build(out: Path) -> None:
     for chart in json.loads((RECORDED / "get" / "reports_charts.json").read_text()):
         shutil.copy(ROOT / "reports" / "charts" / chart, out / "reports" / "charts" / chart)
     shutil.copy(ROOT / "deploy" / "vercel.json", out / "vercel.json")
+    # The picker's question list, exactly as the live server's GET /benchmark/questions returns it: a small file, so
+    # the hosted page never downloads the 4.7 MB results file for it. Generated, not recorded.
+    sys.path.insert(0, str(ROOT / "src"))
+    from trialgraph.benchmark_api import EvalResults, questions_view
+
+    (out / "_recorded" / "get" / "benchmark_questions.json").write_text(json.dumps(
+        questions_view(EvalResults(ROOT / "reports" / "eval_results.json")), ensure_ascii=False, separators=(",", ":")))
     # The recordings only: the UI code is the repo's, and tests/e2e checks the text it renders.
     leaks = [f"{p.relative_to(out)}: {m.group(0)!r}" for p in (out / "_recorded").rglob("*.json")
              if (m := LEAK.search(p.read_text()))]
@@ -73,6 +95,7 @@ def build(out: Path) -> None:
         sys.exit("internal names in the build:\n" + "\n".join(leaks))
     if missing := missing_assets(out):
         sys.exit("index.html references files the build does not have (not committed?):\n" + "\n".join(missing))
+    bust_cache(out)
     meta = index["meta"]
     print(f"built {out}: {meta['questions']} questions, {meta['comparisons']} comparisons, "
           f"recorded {meta['recorded_at']} at {meta['commit'][:7]}")

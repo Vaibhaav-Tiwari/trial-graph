@@ -45,18 +45,12 @@
     if (p === "/benchmark/summary") return json(await file("get/benchmark_summary.json"));
     if (p === "/reports/charts") return json(await file("get/reports_charts.json"));
     if (p === "/benchmark/questions") {
-      // The 347 benchmark questions (from the published results file this site ships), each marked with whether
-      // this recording holds its Ask and its Compare answer, so the picker can offer only what will answer.
-      const res = await fetch("/reports/eval_results.json");
-      if (!res.ok) return miss("the benchmark question list");
-      const seen = new Map();
-      for (const r of (await res.json()).records || []) {
-        if (seen.has(r.id)) continue;
-        seen.set(r.id, { id: r.id, question: r.question, question_type: r.question_type,
-          recorded: { ask: Boolean((idx.query || {})[`${norm(r.question)}|`]), compare: Boolean((idx.compare || {})[norm(r.question)]) } });
-      }
-      return json([...seen.values()].sort((a, b) => (a.question_type || "").localeCompare(b.question_type || "") ||
-        a.question.localeCompare(b.question)));
+      // The 347 benchmark questions as the live server lists them (id, text, type; written by the build, about
+      // 90 kB), each marked with whether this recording holds its Ask and its Compare answer, so the picker offers
+      // only what will answer.
+      const qs = await file("get/benchmark_questions.json");
+      return json(qs.map((q) => ({ ...q, recorded: {
+        ask: Boolean((idx.query || {})[`${norm(q.question)}|`]), compare: Boolean((idx.compare || {})[norm(q.question)]) } })));
     }
     if (p === "/draft-check/preset") {
       return idx.check ? json(await file("get/draft_check_preset.json")) : miss("the Protocol check");
