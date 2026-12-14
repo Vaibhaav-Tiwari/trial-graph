@@ -38,3 +38,18 @@ def test_configs_match_the_snapshot_watch_set():
 def test_unknown_indication_raises():
     with pytest.raises(KeyError, match="ckd"):
         load_indication("psoriasis")
+
+
+def test_filter_comes_from_the_snapshot_watch_set():
+    from trialgraph.snapshots import precedent_filter
+
+    assert ctgov_params(load_indication("ckd"))["filter.advanced"] == precedent_filter(2010)
+    assert ctgov_params(load_indication("t2d"))["filter.advanced"] == precedent_filter(2015)
+
+
+def test_floors_and_phases_the_watch_filter_cannot_express_are_refused():
+    ckd = load_indication("ckd")
+    with pytest.raises(ValueError, match="January 1"):
+        ctgov_params(ckd, first_posted_from=date(2015, 6, 1))
+    with pytest.raises(ValueError, match="phases"):
+        ctgov_params(ckd.model_copy(update={"phases": ["PHASE3"]}))

@@ -27,13 +27,15 @@ def load_indication(key: str) -> Indication:
 
 
 def ctgov_params(ind: Indication, *, first_posted_from: date | None = None) -> dict[str, str]:
-    """Query parameters for /api/v2/studies. No status filter: terminated and withdrawn trials count."""
-    since = (first_posted_from or ind.first_posted_from).isoformat()
-    phases = " OR ".join(f"AREA[Phase]{p}" for p in ind.phases)
-    return {
-        "query.cond": " OR ".join(ind.conditions),
-        # Phase 1/2 records list PHASE1 and PHASE2; excluding PHASE1 keeps Phase 2, 2/3 and 3 only.
-        "filter.advanced": (f"AREA[StudyType]INTERVENTIONAL AND ({phases}) AND NOT AREA[Phase]PHASE1 "
-                            f"AND AREA[StudyFirstPostDate]RANGE[{since},MAX]"),
-        "pageSize": "1000",
-    }
+    """Query parameters for /api/v2/studies, with the snapshot watch set's filter (snapshots.precedent_filter),
+    so the indication corpus and the watch set can't drift. No status filter: terminated and withdrawn trials
+    count."""
+    from trialgraph.snapshots import precedent_filter
+
+    since = first_posted_from or ind.first_posted_from
+    if (since.month, since.day) != (1, 1):
+        raise ValueError(f"the watch filter takes a year; first-posted floor must be January 1, got {since}")
+    if ind.phases != ["PHASE2", "PHASE3"]:
+        raise ValueError(f"the watch filter is Phase 2, 2/3 or 3; indication {ind.key!r} asks for phases {ind.phases}")
+    return {"query.cond": " OR ".join(ind.conditions), "filter.advanced": precedent_filter(since.year),
+            "pageSize": "1000"}
