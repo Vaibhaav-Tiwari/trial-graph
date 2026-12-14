@@ -15,6 +15,7 @@ rule matched only part of the clause, and the clause is returned unparsed. Nothi
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 
@@ -31,7 +32,7 @@ IMPLICIT_UNITS = {"ecog": "score", "karnofsky": "%", "bmi": "kg/m2", "egfr": "mL
 # Variables the numeric rules handle (keys of concepts.json with a numeric scale).
 NUMERIC_VARIABLES = (
     "age", "bmi", "ecog", "karnofsky", "egfr", "creatinine", "bilirubin", "alt", "ast", "glucose",
-    "hemoglobin", "hba1c", "platelets", "anc", "uacr", "upcr", "potassium", "bicarbonate", "sbp", "dbp",
+    "hemoglobin", "hba1c", "platelets", "anc", "uacr", "upcr", "potassium", "bicarbonate", "sbp", "dbp", "crcl",
 )
 
 # Extra spellings the rules recognize beyond concepts.json (inflections and short forms).
@@ -56,7 +57,7 @@ _VAGUE = re.compile(
 
 # Phrases that qualify when or how a value is measured without changing the threshold.
 _QUALIFIERS = [
-    r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation)",
+    r"at (?:the )?time of (?:screening|consent|(?:signing )?(?:the )?informed consent|randomi[sz]ation|enrol?lment)",
     r"at (?:the )?screen(?:ing)?/visit \d+",
     r"\(visit \d+\)",
     (r"(?:at|during|prior to|before) (?:the )?(?:screening|screen|randomi[sz]ation|enrol?lment|baseline)"
@@ -69,8 +70,13 @@ _QUALIFIERS = [
     r"(?:by |using )?(?:the )?chronic kidney disease epidemiology collaboration(?: equation| formula)?",
     # The estimating equation is a measurement detail; the threshold and variable stay the same.
     (r"\(?(?:as )?(?:calculated |estimated |determined |assessed |measured )?(?:by|using|with|based on|per)"
-     r" (?:the )?(?:[a-z0-9()-]+ ){0,8}?(?:equations?|formula)\)?"),
+     r" (?:the )?(?:[a-z0-9(),-]+ ){0,12}?(?:equations?|formula|method|calculation)\)?"),
+    r"\(?(?:mdrd,? )?modification of diet in renal disease(?: study group)?(?: \(mdrd\))?\)?",
     r"\(?inclusive\)?",
+    r"within (?:the )?(?:past|last|prior|previous) \d+ (?:days|weeks|months)",
+    r"\(?(?:per |by |at )?(?:the )?(?:local or central|central or local|central|local) laborator(?:y|ies)(?: values?)?\)?",
+    r"at screening and baseline",
+    r"as determined at screening",
     r"laboratory values?",
     r"within the range",
 ]
@@ -82,18 +88,19 @@ _FILLER = {
     "levels", "value", "values", "count", "serum", "plasma", "blood", "total", "patients", "patient",
     "subjects", "subject", "participants", "participant", "screening", "at", "visit", "estimated", "any",
     "aged", "old", "glomerular", "filtration", "rate", "egfr", "_ckd-epi", "using", "according", "to", "by",
-    "formula", "equation", "screen", "during", "adult", "adults",
+    "formula", "equation", "screen", "during", "adult", "adults", "baseline", "gfr", "calculated", "acr", "pcr",
 }
 _ALL_SEXES = re.compile(r"\b(?:men|males?) (?:and|or) (?:women|females?)\b|\b(?:women|females?) (?:and|or) (?:men|males?)\b",
                         re.IGNORECASE)
 
 _OPS: list[tuple[str, Operator]] = [
-    ((r"greater than or equal to|greater or equal to|higher than or equal to|more than or equal to|at least|not less than"
+    ((r"greater than or equal to|greater or equal to|greater or equal than|more or equal than|more or equal to"
+      r"|higher or equal to|higher than or equal to|more than or equal to|at least|not less than"
      r"|no less than|≥|>=|=>|>/="), ">="),
     ((r"less than or equal to|less or equal to|lower than or equal to|not more than|no more than|must not exceed|not exceed"
      r"|not exceeding|not greater than|no greater than|≤|<=|=<|</="), "<="),
-    (r"greater than|more than|higher than|above|exceeding|over|>|＞", ">"),
-    (r"less than|lower than|below|under|<|＜", "<"),
+    (r"greater than|more than|higher than|above|exceeding|over|>|＞|˃", ">"),
+    (r"less than|lower than|below|under|<|＜|˂", "<"),
 ]
 _OP_RE = re.compile("|".join(f"(?P<op{i}>{p})" for i, (p, _) in enumerate(_OPS)), re.IGNORECASE)
 _POST_RE = re.compile(r"\b(?:or|and) (?:more|greater|higher|above|older)\b|\bor (?:less|lower|below|younger)\b", re.IGNORECASE)
@@ -111,8 +118,11 @@ class _Tok:
 
 
 def _clean(text: str) -> str:
-    t = text.replace("\\", "").replace("’", "'")
+    t = html.unescape(text.replace("\\", "")).replace("’", "'")
     t = re.sub(r"milliequivalents?/l", "mEq/L", t, flags=re.IGNORECASE)
+    t = re.sub(r"(?<=/)1,73(?=\s*m)", "1.73", t)  # decimal comma in the BSA term
+    # "500 mg/g creatinine": the ratio's denominator, not a creatinine threshold.
+    t = re.sub(r"((?:mg|mcg|ug|µg|μg)/(?:g|mg))\s+(?:of\s+)?creatinine\b", r"\1", t, flags=re.IGNORECASE)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -162,8 +172,45 @@ def _take_unit(words: list[str], i: int) -> tuple[str | None, int]:
     return best
 
 
-def _tokens(body: str) -> list[_Tok] | None:
-    """Tokenize a segment body; None when a content word is left over."""
+RESTATE_TOLERANCE = 0.02
+
+
+def _restatements(body: str, var: str | None) -> tuple[str, list[_Tok]] | None:
+    """Replace "(> 79 mg/mmol)" after a threshold by a marker; None when a restatement can't be checked."""
+    found: list[_Tok] = []
+
+    def sub(m: re.Match[str]) -> str:
+        inner = _tokens(m.group(1), None)
+        if inner and [x.kind for x in inner] in (["num"], ["op", "num"]) and inner[-1].unit:
+            found.append(_Tok("restate", m.group(0), value=inner[-1].value, unit=inner[-1].unit,
+                              op=inner[0].op if inner[0].kind == "op" else None))
+            return f" RESTATE{len(found) - 1} "
+        return m.group(0)
+
+    s = re.sub(r"\(([^()]*\d[^()]*)\)", sub, body)
+    if found and var is None:
+        return None
+    return s, found
+
+
+def _agrees(var: str, num: _Tok, alt: _Tok) -> bool:
+    a = to_canonical(var, num.value, num.unit) if num.unit else None
+    b = to_canonical(var, alt.value, alt.unit)
+    if a is None or b is None or a[1] != b[1]:
+        return False
+    return abs(a[0] - b[0]) <= RESTATE_TOLERANCE * max(abs(a[0]), abs(b[0]))
+
+
+def _tokens(body: str, var: str | None = None) -> list[_Tok] | None:
+    """Tokenize a segment body; None when a content word is left over.
+
+    A value restated in another unit in brackets ("UACR > 700 mg/g (> 79 mg/mmol)") is accepted only when both
+    convert to the same canonical value within ``RESTATE_TOLERANCE`` (and the same operator, if one is given).
+    """
+    restated = _restatements(body, var)
+    if restated is None:
+        return None
+    body, alts = restated
     s = _QUALIFIER_RE.sub(" ", body)
     s = _ALL_SEXES.sub(" ", s)
     s = _POST_RE.sub(lambda m: " POSTGE " if re.search(r"more|greater|higher|above|older", m.group(), re.IGNORECASE)
@@ -178,7 +225,13 @@ def _tokens(body: str) -> list[_Tok] | None:
     while i < len(words):
         w = words[i]
         low = w.lower()
-        if re.fullmatch(r"OP\d", w):
+        if re.fullmatch(r"RESTATE\d+", w):
+            alt = alts[int(w[7:])]
+            prev_op = out[-2].op if len(out) >= 2 and out[-2].kind == "op" else None
+            if (not out or out[-1].kind != "num" or var is None or not _agrees(var, out[-1], alt)
+                    or (alt.op is not None and alt.op != prev_op)):
+                return None
+        elif re.fullmatch(r"OP\d", w):
             out.append(_Tok("op", w, op=_OPS[int(w[2])][1]))
         elif w in ("POSTGE", "POSTLE"):
             out.append(_Tok("post", w, op=">=" if w == "POSTGE" else "<="))
@@ -270,7 +323,7 @@ def _parsed(kind: Kind, evidence: Evidence, variable: str, op: Operator, value, 
 
 
 _CKD_DESCRIPTOR = re.compile(
-    r"\b(?:(?:a )?diagnosis of |diagnosed with )?(?:chronic kidney disease|ckd)(?! epidemiology)(?: \(ckd\))?"
+    r"\b(?:(?:a )?diagnosis of |diagnosed with )?(?:chronic kidney disease|ckd)(?! epidemiology)(?![- ]?epi)(?: \(ckd\))?"
     r"(?: patients)?(?:,? (?:defined as|as defined by|with))?\b",
     re.IGNORECASE,
 )
@@ -359,13 +412,15 @@ def parse_rules(text: str, kind: Kind, evidence: Evidence) -> list[CriterionProp
             groups.append((var, s, e))
     category = load_concepts()[groups[0][0]].category if len({g[0] for g in groups}) == 1 else "other"
 
-    lead = _tokens(t[: groups[0][1]])
+    lead = _tokens(t[: groups[0][1]], groups[0][0])
+    if lead and kind == "inclusion" and all(x.kind == "conn" and x.text == "and" for x in lead):
+        lead = []  # "Participants with CKD and eGFR ...": the descriptor was dropped, its "and" goes too
     if lead is None:
         return _unparsed(kind, evidence, category)
     segments: list[tuple[str, list[_Tok]]] = []
     for i, (var, _s, e) in enumerate(groups):
         end = groups[i + 1][1] if i + 1 < len(groups) else len(t)
-        toks = _tokens(t[e:end])
+        toks = _tokens(t[e:end], var)
         if toks is None:
             return _unparsed(kind, evidence, category)
         segments.append((var, toks))

@@ -31,6 +31,7 @@ CANONICAL: dict[str, str] = {
     "dbp": "mmHg",
     "ecog": "score",
     "karnofsky": "%",
+    "crcl": "mL/min",
 }
 
 ULN = "xULN"
@@ -57,6 +58,10 @@ _CONVERSIONS: dict[tuple[str, str], Callable[[float], float]] = {
     ("anc", "/mm3"): lambda v: v / 1000,
     ("uacr", "mg/mmol"): lambda v: v * 8.84,
     ("upcr", "mg/mmol"): lambda v: v * 8.84,
+    ("uacr", "g/g"): lambda v: v * 1000,
+    ("upcr", "g/g"): lambda v: v * 1000,
+    ("uacr", "mg/mg"): lambda v: v * 1000,
+    ("upcr", "mg/mg"): lambda v: v * 1000,
     ("potassium", "mEq/L"): _identity,
     ("bicarbonate", "mEq/L"): _identity,
 }
@@ -78,9 +83,19 @@ def to_canonical(variable: str, value: float, unit: str) -> tuple[float, str] | 
 # Spelling -> unit token. Applied to a lowercased, space-free spelling with exponent marks removed.
 _SPELLINGS: dict[str, str] = {
     "ml/min/1.73m2": "mL/min/1.73m2",
+    "ml/minute/1.73m2": "mL/min/1.73m2",
+    "ml/minute1.73m2": "mL/min/1.73m2",
+    "ml/minx1.73m2": "mL/min/1.73m2",
+    "ml/min/1.73m2bsa": "mL/min/1.73m2",
     "ml/minper1.73m2": "mL/min/1.73m2",
     "ml/min": "mL/min",
     "umol/l": "umol/L",
+    "um": "umol/L",
+    "micromol/l": "umol/L",
+    "g/g": "g/g",
+    "mg/mg": "mg/mg",
+    "milligram/gram": "mg/g",
+    "milligram/gram(mg/g)": "mg/g",
     "mmol/l": "mmol/L",
     "mmol/mol": "mmol/mol",
     "meq/l": "mEq/L",
@@ -127,6 +142,7 @@ def _squash(raw: str) -> str:
     s = raw.lower().replace("\\", "").replace("µ", "u").replace("μ", "u").replace("×", "x").replace("*", "x")
     s = s.replace("²", "2").replace("³", "3").replace("⁹", "9")
     s = re.sub(r"\s+", "", s)
+    s = s.replace("1,73", "1.73")
     s = re.sub(r"\(uln\)", "", s)
     s = re.sub(r"normaluln$", "normal", s)
     s = s.replace("m^2", "m2").replace("mx2", "m2").replace("mm^3", "mm3")

@@ -85,3 +85,35 @@ def test_missing_unit_is_not_guessed():
 
 def test_no_rule_keyword_returns_none():
     assert parse_rules("Prior kidney transplant", "exclusion", _ev("Prior kidney transplant")) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "UACR > 700 mg/g (> 7.9 mg/mmol)",   # restated value disagrees tenfold
+        "UACR > 700 mg/g (< 79 mg/mmol)",    # restated operator disagrees
+        "UACR > 700 mg/g (79 furlongs)",     # restated unit unknown
+    ],
+)
+def test_inconsistent_restatement_is_unparsed(text):
+    assert parse_rules(text, "inclusion", _ev(text))[0].parse_status == "unparsed"
+
+
+def test_consistent_restatement_is_accepted():
+    text = "UACR > 700 mg/g (> 79 mg/mmol)"
+    assert [(p.variable, p.operator, p.value, p.unit) for p in parse_rules(text, "inclusion", _ev(text))] == [
+        ("uacr", ">", 700.0, "mg/g")]
+
+
+def test_creatinine_clearance_is_not_serum_creatinine():
+    [p] = parse_rules("Creatinine clearance ≥ 30 mL/min", "inclusion", _ev("Creatinine clearance ≥ 30 mL/min"))
+    assert (p.variable, p.unit) == ("crcl", "mL/min")
+    # BSA-normalized clearance has no conversion to plain mL/min: unparsed, not merged.
+    text = "Creatinine clearance less than 45 ml / min / 1.73m²"
+    assert parse_rules(text, "inclusion", _ev(text))[0].parse_status == "unparsed"
+
+
+def test_ratio_denominator_is_not_a_creatinine_threshold():
+    text = "UACR ≥ 500 mg/g creatinine"
+    assert [(p.variable, p.value, p.unit) for p in parse_rules(text, "inclusion", _ev(text))] == [
+        ("uacr", 500.0, "mg/g")]
