@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind
+.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay llm-cache
 
 setup:
 	uv venv -p 3.11 .venv
@@ -85,3 +85,21 @@ ui: up
 # to a directory outside the worktree so snapshots outlive it.
 snapshot:
 	$(PY) -m trialgraph.snapshots
+
+# Offline check of every published number: no API key, no Docker, no network. Re-grades the stored replies.
+verify:
+	$(PY) scripts/verify.py
+
+# Rebuild data/llm_cache/tier_a.json.gz from the published replies: runs the real pipeline against HydraDB,
+# answers each prompt with the published reply for that question, and stores it under the prompt's hash.
+llm-cache: up
+	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay-build $(PY) -m trialgraph.eval_runner --split $(SPLIT) --record-cache reports/eval_results.json \
+		--checkpoint reports/replay-build/checkpoint.jsonl
+	$(PY) scripts/replay_compare.py reports/replay-build/eval_results.json
+
+# Full pipeline against HydraDB with every LLM call served from the cache: no API key, $0.
+# A cache miss fails the question instead of calling the API. Compares the result with the published run.
+eval-replay: up
+	TRIALGRAPH_REPORTS_DIR=$(CURDIR)/reports/replay $(PY) -m trialgraph.eval_runner --split $(SPLIT) --llm-cache data/llm_cache/tier_a.json.gz \
+		--checkpoint reports/replay/checkpoint.jsonl
+	$(PY) scripts/replay_compare.py reports/replay/eval_results.json

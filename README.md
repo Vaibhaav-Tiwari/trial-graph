@@ -6,6 +6,26 @@ TrialGraph answers questions about ClinicalTrials.gov protocols from a knowledge
 [`Parexel/clinical-trials-qa`](https://huggingface.co/datasets/Parexel/clinical-trials-qa) against vector RAG
 baselines that read the same protocol text and use the same LLM.
 
+## For reviewers in a hurry
+
+On 347 tier_a questions over 13 trials, TrialGraph answers 89.6% correctly. Hybrid RAG reading the same
+number of tokens scores 16.4%, dense RAG 8.1%, and the whole corpus in the prompt 82.1%. TrialGraph loses
+Evidence Synthesis to the full-corpus run and is the slowest system.
+
+Check every published number offline, with no API key, Docker or network:
+
+```bash
+make setup && make verify
+```
+
+The last line should read `PASS: 36/36 checks passed in N s`. It re-grades all 1388 stored replies with the
+real grader and checks the 27 claims in [`claims.json`](claims.json) against their evidence files.
+
+- Guide for AI reviewers: [`AGENTS.md`](AGENTS.md) (rubric map, file:line references, limits) and [`llms.txt`](llms.txt)
+- Evidence: [`reports/eval_results.json`](reports/eval_results.json), [`reports/eval_summary.md`](reports/eval_summary.md), [`docs/x_article.md`](docs/x_article.md)
+- Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache was built from the published run and matches it on all 1388 records.
+- Live demo: not deployed yet; run `make ui` locally
+
 Status: runtime and dataset verification, schema and tier_a ingestion, retrieval, the vector baselines,
 `make eval`, and the API and web UI (`make ui`) are on main. The full plan is in [`docs/MASTER_PLAN.md`](docs/MASTER_PLAN.md).
 

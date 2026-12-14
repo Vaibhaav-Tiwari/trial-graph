@@ -373,6 +373,97 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
     plt.close(fig)
 
 
+FINGERPRINT_SOURCES = ("llm.py", "graph_rag.py", "vector_rag.py", "ingest.py", "grader.py", "eval_runner.py")
+
+
+def run_fingerprint(split: str, systems: list[str], model: str | None, temperature: float | None,
+                    llm_source: str) -> str:
+    """Hash of everything that shapes a run's prompts and verdicts.
+
+    Covers the prompt template, the retrieval settings, the source of the modules that build prompts, retrieve
+    and grade, the split, the systems, the model and temperature, and where LLM replies come from
+    (``llm_source``: "api", or a cache or results file with its content hash). A checkpoint is reused only
+    when this matches.
+    """
+    import hashlib
+
+    from trialgraph import graph_rag, llm, vector_rag
+
+    src_dir = Path(__file__).parent
+    parts = {
+        "system_prompt": llm.SYSTEM_PROMPT,
+        "retrieval": [graph_rag.PPR_BUDGET_TOKENS, graph_rag.PPR_MAX_ITEMS, vector_rag.EMBED_MODEL,
+                      vector_rag.CHUNK_TOKENS, vector_rag.DENSE_K, vector_rag.RRF_K],
+        "sources": {n: hashlib.sha256((src_dir / n).read_bytes()).hexdigest() for n in FINGERPRINT_SOURCES},
+        "split": split, "systems": sorted(systems), "model": model, "temperature": temperature,
+        "llm_source": llm_source,
+    }
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def file_digest(path: str | Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+class StaleCheckpoint(SystemExit):
+    """A checkpoint written by a different code, prompt, data or config; resuming from it would be wrong."""
+
+
+class Checkpoint:
+    """Per-question results appended to a JSONL file, so an interrupted run resumes without redoing questions.
+
+    The first line holds the run fingerprint. A checkpoint from another fingerprint is refused, never reused.
+    Each later line holds one (system, question id) result. Failed questions are not written, so a resume
+    retries them. The caller deletes the file when the run completes.
+    """
+
+    def __init__(self, path: Path, fingerprint: str) -> None:
+        from trialgraph.models import Citation
+
+        self.path = path
+        self.fingerprint = fingerprint
+        self.done: dict[tuple[str, str], dict[str, Any]] = {}
+        if path.exists() and path.stat().st_size:
+            lines = path.read_text().splitlines()
+            head = json.loads(lines[0])
+            if head.get("fingerprint") != fingerprint:
+                raise StaleCheckpoint(
+                    f"{path} was written by a different run (fingerprint {str(head.get('fingerprint'))[:12]}, "
+                    f"this run {fingerprint[:12]}): the code, prompt, data or settings changed. "
+                    f"Delete it to start fresh.")
+            for line in lines[1:]:
+                row = json.loads(line)
+                res = row["result"]
+                if "items" in res:
+                    res["items"] = {int(k): Citation(**v) for k, v in res["items"].items()}
+                self.done[(row["system"], row["id"])] = res
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"fingerprint": fingerprint}) + "\n")
+        self.resumed = len(self.done)
+
+    def finish(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+    def wrap(self, system: str, fn):
+        async def run(item: QAItem):
+            hit = self.done.get((system, item.id))
+            if hit is not None:
+                return hit
+            res = await fn(item)
+            if isinstance(res, dict):
+                out = {**res}
+                if "items" in out:
+                    out["items"] = {str(k): v.model_dump() for k, v in out["items"].items()}
+                with self.path.open("a") as f:
+                    f.write(json.dumps({"system": system, "id": item.id, "result": out}, default=str) + "\n")
+            return res
+
+        return run
+
+
 async def _gather(items: list[QAItem], fn, concurrency: int) -> list[Any]:
     sem = asyncio.Semaphore(concurrency)
     done = 0
@@ -418,7 +509,12 @@ async def run(args: argparse.Namespace) -> int:
     if args.render_only:
         return render_only(settings)
     llm: LLM | None = None
-    if not args.retrieval_only:
+    if args.record_cache or args.llm_cache:
+        from trialgraph.llm_cache import CachedLLM, RecordingLLM, load_cache
+
+        llm = (RecordingLLM(json.loads(Path(args.record_cache).read_text())) if args.record_cache
+               else CachedLLM(load_cache(Path(args.llm_cache))))
+    elif not args.retrieval_only:
         from trialgraph.llm import LiteLLM
 
         llm = LiteLLM(settings)
@@ -470,6 +566,14 @@ async def run(args: argparse.Namespace) -> int:
                             "selfgraph_seeds": "synonyms (no embedder configured; PPR seeding makes no embedding call)",
                             "generated_at": datetime.now(UTC).isoformat(timespec="seconds")}
     systems = [s for s in args.systems.split(",") if s]
+    llm_source = (f"record:{file_digest(args.record_cache)}" if args.record_cache
+                  else f"cache:{file_digest(args.llm_cache)}" if args.llm_cache else "api")
+    fingerprint = run_fingerprint(args.split, systems, meta["llm_model"], meta["llm_temperature"], llm_source)
+    meta["run_fingerprint"] = fingerprint
+    meta["llm_source"] = llm_source.split(":", 1)[0]
+    meta["llm_source_file"] = args.record_cache or args.llm_cache
+    if hasattr(llm, "bind_partial"):
+        llm.bind_partial(Path(args.cache_out + ".partial.jsonl"), fingerprint)
 
     # TrialGraph first: Baseline B needs its mean token count.
     tg_tokens: list[int] = []
@@ -486,6 +590,8 @@ async def run(args: argparse.Namespace) -> int:
             await qa.warm()
             meta["graph_cache_warm_seconds"] = time.perf_counter() - warm_start
         meta["graph_cache"] = not args.no_graph_cache
+        if hasattr(llm, "system_name"):
+            llm.system_name = "trialgraph"
         print(f"TrialGraph: {len(items)} questions")
 
         async def tg(item: QAItem):
@@ -508,7 +614,10 @@ async def run(args: argparse.Namespace) -> int:
                     "output_tokens": r.output_tokens, "verdict": r.verdict, "gated": not r.raw_reply,
                     "fact_table_tokens": r.fact_table_tokens, "fact_table_trials": r.fact_table_trials}
 
-        tg_results = await _gather(items, tg, args.concurrency)
+        ck = Checkpoint(Path(args.checkpoint), fingerprint) if args.checkpoint else None
+        if ck and ck.done:
+            print(f"Resuming: {len(ck.done)} question results already in {args.checkpoint}")
+        tg_results = await _gather(items, ck.wrap("trialgraph", tg) if ck else tg, args.concurrency)
     for item, res in zip(items, tg_results, strict=True):
         if not isinstance(res, Exception) and not res.get("gated"):
             tg_tokens.append(res["tokens"])
@@ -545,12 +654,17 @@ async def run(args: argparse.Namespace) -> int:
         if system not in systems:
             continue
         print(f"{LABELS[system]}: {len(items)} questions")
+        if hasattr(llm, "system_name"):
+            llm.system_name = system
         if system == "longctx" and items and not args.retrieval_only:
             # One call first writes the cached corpus prefix; the rest read it.
-            first = await _gather(items[:1], lambda it: vector(it, "longctx"), 1)
-            results[system] = first + await _gather(items[1:], lambda it: vector(it, "longctx"), args.concurrency)
+            fn = (lambda it: vector(it, "longctx"))
+            fn = ck.wrap("longctx", fn) if ck else fn
+            first = await _gather(items[:1], fn, 1)
+            results[system] = first + await _gather(items[1:], fn, args.concurrency)
         else:
-            results[system] = await _gather(items, lambda it, s=system: vector(it, s), args.concurrency)
+            fn = (lambda it, s=system: vector(it, s))
+            results[system] = await _gather(items, ck.wrap(system, fn) if ck else fn, args.concurrency)
 
     if args.retrieval_only:
         for system, res in results.items():
@@ -572,6 +686,7 @@ async def run(args: argparse.Namespace) -> int:
                      if system == "trialgraph" and isinstance(res, dict) else None)
             await finish(item, system, res, extra)
 
+    meta["resumed_from_checkpoint"] = ck.resumed if args.checkpoint and ck else 0
     summary = summarize(records)
     reports = settings.reports_dir
     reports.mkdir(parents=True, exist_ok=True)
@@ -579,6 +694,16 @@ async def run(args: argparse.Namespace) -> int:
         json.dumps({"meta": meta, "summary": summary, "records": records}, indent=2, default=str) + "\n")
     write_markdown(reports / "eval_summary.md", meta, summary, records)
     write_charts(reports / "charts", summary)
+    if args.record_cache:
+        from trialgraph.llm_cache import save_cache
+
+        save_cache(Path(args.cache_out), {"model": llm.model, "temperature": llm.temperature,
+                                          "built_from": "reports/eval_results.json", "entries": llm.entries})
+        print(f"LLM cache: {len(llm.entries)} prompts written to {args.cache_out}; "
+              f"{len(llm.unmatched)} prompts had no published reply")
+        llm.finish()
+    if args.checkpoint and ck:
+        ck.finish()
     for s, r in summary.items():
         print(f"{LABELS[s]}: accuracy {r['accuracy']:.1%}, tokens {r['avg_retrieved_tokens']:.0f}, "
               f"p50 {r['latency_p50_ms']:.0f} ms")
@@ -596,6 +721,13 @@ def main(argv: list[str] | None = None) -> int:
                    help="run with a model that rejects temperature 0 (not an official run)")
     p.add_argument("--render-only", action="store_true",
                    help="rebuild eval_summary.md and charts from the existing eval_results.json")
+    p.add_argument("--record-cache", metavar="RESULTS_JSON",
+                   help="build an LLM cache: answer each prompt with the published reply from this results file")
+    p.add_argument("--cache-out", default="data/llm_cache/tier_a.json.gz", help="where --record-cache writes")
+    p.add_argument("--llm-cache", metavar="CACHE_GZ",
+                   help="replay LLM calls from this cache; a cache miss fails instead of calling the API")
+    p.add_argument("--checkpoint", metavar="JSONL",
+                   help="append each question's result here and skip questions already in it (resume)")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
     p.add_argument("--no-graph-cache", action="store_true",
                    help="answer TrialGraph questions without the read cache (the pre-cache timing)")

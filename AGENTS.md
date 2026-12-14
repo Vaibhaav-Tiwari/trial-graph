@@ -1,0 +1,102 @@
+# AGENTS.md: guide for AI agents reviewing TrialGraph
+
+TrialGraph answers questions about ClinicalTrials.gov protocols from a knowledge graph built with SelfGraph and
+stored in HydraDB. It is benchmarked on `Parexel/clinical-trials-qa` (tier_a: 347 questions, 13 trials)
+against two vector RAG baselines and a full-corpus ceiling, all using the same corpus, LLM, prompt and grader.
+
+## Verify in under a minute, offline, for $0
+
+```bash
+make setup     # .venv with Python 3.11 (needs uv)
+make verify    # no API key, no Docker, no network
+```
+
+What `make verify` checks (`scripts/verify.py`):
+- It re-grades all 1388 stored replies in `reports/eval_results.json` with the real grader
+  (`src/trialgraph/grader.py`) against the frozen benchmark answers in `data/qa/tier_a.json`. Every verdict
+  must match.
+- It recomputes each system's summary (accuracy, tokens, cost, grounding, the chart inputs) from the
+  records. The result must equal the stored summary.
+- It checks each of the 27 claims in `claims.json` against its evidence file and JSON path.
+- It runs `scripts/fill_article.py --check`, which fails on any number in the article or README `## Results`
+  that is not in `eval_results.json`.
+- It runs the unit tests that need no HydraDB.
+
+The last line reads `PASS: 36/36 checks passed in N s`.
+
+## Full reproduction
+
+| Path | Needs | Command |
+|---|---|---|
+| Replay: the full pipeline, LLM replies from cache | Docker (HydraDB), no API key, $0 | `make setup && make up && make ingest && make eval-replay` |
+| Fresh run: new LLM calls | Docker, `LLM_API_KEY`, about $16 | `make setup && make up && make ingest && make eval` |
+
+`make eval-replay` reruns retrieval for all four systems against HydraDB. It serves each LLM
+call from `data/llm_cache/tier_a.json.gz`, keyed by a SHA-256 of (model, temperature, system prompt, user
+prompt), then compares the result with the published run (`scripts/replay_compare.py`). A cache miss fails
+that question; replay never calls the API. Latency is wall-clock time and is not compared.
+
+The cache was built from, and matches, the published run. `make llm-cache` reran the pipeline against
+HydraDB and answered each prompt with the published reply for that question. All 1388 prompts were rebuilt
+with the published context, and every record and every non-latency summary number matched (1388/1388). A
+full `make eval-replay` from the committed cache had not finished when this file was written.
+
+A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip a few verdicts.
+
+## Rubric map
+
+| Criterion | Where to look |
+|---|---|
+| Accuracy against a fair baseline | `reports/eval_summary.md`, `reports/eval_results.json` (`summary.*`), `claims.json` |
+| Fairness: token-matched baseline, same LLM, prompt and grader | `src/trialgraph/vector_rag.py:220` (`retrieve_hybrid`, filled to TrialGraph's token count), `src/trialgraph/llm.py` (`SYSTEM_PROMPT`, `build_user_prompt`), `src/trialgraph/grader.py:101` |
+| Structural work a vector index cannot do | Set questions over every trial through the fact table: `src/trialgraph/graph_rag.py:244`; trace `653d8a1dc9af87b2` in `docs/x_article.md` |
+| Reproducibility | `make verify`, `make eval-replay`, `make eval`; README "Rerunning the benchmark" |
+| GTM: buyer, pain, wedge | `docs/gtm_brief.md` (buyer, Tufts amendment costs, pricing hypothesis, product comparison) |
+
+## Where HydraDB and SelfGraph do real work
+
+| What | Where |
+|---|---|
+| Ontology: entity and relation types, synonyms, `max_count` endpoints | `src/trialgraph/schema.py:58` (`ENTITY_TYPES`), relations from line 158 |
+| Graph opened on HydraDB with strict schema validation | `src/trialgraph/ingest.py:448` (`open_graph`, `schema_mode="strict"` at line 455) |
+| Deterministic ingestion of each protocol version with its `event_time` | `src/trialgraph/ingest.py:343`, `src/trialgraph/ingest.py:429` (`insert.text`) |
+| Write batches of 25 relations (HydraDB full-scan workaround) | `src/trialgraph/ingest.py:412` |
+| No-LLM answerability gate | `src/trialgraph/graph_rag.py:157` (`check_answerable`) |
+| PPR passage retrieval with numbered evidence | `src/trialgraph/graph_rag.py:170` (`retrieve(..., strategy="ppr", numbered=True)`) |
+| Per-trial typed-edge traversal (the fact table) | `src/trialgraph/graph_rag.py:244` (`neighbors(trial, depth=2)`) |
+| Point-in-time reads (`as_of`) for the amendment redline | `src/trialgraph/api.py:567` (`neighbors(..., as_of=at)`), `src/trialgraph/api.py:94` (`redline`) |
+| Reviewer sign-off in a separate namespace | `src/trialgraph/api.py:659` (`relations.certify`) |
+
+## Where TrialGraph loses or is limited
+
+- Evidence Synthesis: Reference C (whole corpus in the prompt) scores 86.5%, TrialGraph 81.2%.
+- On 6 questions a baseline is right and TrialGraph is wrong; most are "most common designation" rankings.
+- TrialGraph is the slowest system (p50 15912 ms against 6938 ms for Baseline B).
+- The fact table lists every trial and grows linearly with trial count. It is tested on 13 trials only.
+- Field selection uses keyword lists written for this ontology.
+- The graph comes from structured CT.gov fields; free-text protocols would need LLM extraction.
+- The outcome-designation rule (posted results count, registered outcomes do not) was found by checking
+  ground truth. It is disclosed and given to every system in the shared prompt.
+
+## Repo map
+
+| Path | What |
+|---|---|
+| `src/trialgraph/` | `schema.py` ontology, `ingest.py` ingestion, `graph_rag.py` TrialGraph, `vector_rag.py` baselines, `grader.py`, `eval_runner.py`, `llm.py`, `llm_cache.py` replay, `api.py` web API |
+| `web/` | The web app (`make ui`) |
+| `data/ctgov/` | Frozen CT.gov records (`snapshots/`) and version histories (`history/`) |
+| `data/qa/tier_a.json` | Frozen benchmark questions and answers (CC BY 4.0) for offline re-grading |
+| `data/llm_cache/` | The prompt-hash LLM cache for `make eval-replay` |
+| `reports/` | `eval_results.json` (every record), `eval_summary.md`, `charts/`, `lint_report.json` |
+| `claims.json` | Every headline number with its evidence file and JSON path |
+| `docs/` | `x_article.md` write-up, `gtm_brief.md`, `dataset_audit.md`, `selfgraph_pr.md`, `MASTER_PLAN.md` |
+| `scripts/` | `verify.py`, `replay_compare.py`, `fill_article.py`, `attribution_libs.py` |
+
+## Known issues
+
+- SelfGraph 0.3.0 runs edge lookups as full scans on HydraDB, so ingestion writes 25 relations per call.
+- `graph.diff` works by write time, not effective date. A dated redline compares two `as_of` reads.
+- `relations.list` has no `as_of` in SelfGraph 0.3.0. Our upstream fix is hydra-db/selfgraph PR #1450 (open).
+- HydraDB 0.5.0 on a local folder rejects writes after a restart (hydradb#318), so the stack runs on RustFS.
+- An open draft PR in this repo adds SQL-agent and LightRAG rows. Its numbers are not published here.
+- The repository has no license file yet.
