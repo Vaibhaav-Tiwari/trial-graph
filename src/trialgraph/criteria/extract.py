@@ -6,6 +6,8 @@ batch of clauses. Its reply is checked before anything is kept. A clause becomes
 - any of its criteria is below ``CONFIDENCE_MIN``, or names a variable that is not a lowercase slug;
 - a numeric value does not appear verbatim in the clause, so the model cannot convert or compute values;
 - a present/absent criterion carries a value or unit;
+- the clause splits into several criteria but says "or" (inclusion) or "and" (exclusion), so the split would
+  change its logic;
 - a number in the clause is used by no criterion, so a qualifier such as "in the past 6 months" was dropped.
 A line ending in ":" introduces a list and is unparsed without a call.
 One bad criterion makes the whole clause unparsed, so a clause is never half represented.
@@ -37,7 +39,7 @@ from pydantic import ValidationError as PydanticValidationError
 from trialgraph.config import Settings
 from trialgraph.contracts import CONFIDENCE_MIN, Category, CriterionProps, Evidence, Kind, Operator
 
-EXTRACTOR_VERSION = 1
+EXTRACTOR_VERSION = 2
 MAX_OUTPUT_TOKENS = 4096
 BATCH_SIZE = 15
 CONCURRENCY = 4
@@ -50,34 +52,39 @@ Item = tuple[str, Kind, Evidence]
 Price = Callable[[str, str], float]
 
 
-class ExtractedCriterion(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+# The wire format uses one- or two-letter keys (aliases) to keep output tokens, which dominate the cost, low.
+# Code and the cache use the field names.
+_WIRE = ConfigDict(extra="forbid", populate_by_name=True)
 
-    variable: str = Field(description="snake_case key, e.g. egfr, type_2_diabetes, prior_sglt2_inhibitor")
-    operator: Operator
-    value: float | str | None = Field(default=None, description="the number exactly as written, else null")
-    unit: str | None = Field(default=None, description="the unit exactly as written, else null")
-    category: Category
-    confidence: float = Field(ge=0.0, le=1.0)
+
+class ExtractedCriterion(BaseModel):
+    model_config = _WIRE
+
+    variable: str = Field(alias="v", description="variable: snake_case key, e.g. egfr, type_2_diabetes")
+    operator: Operator = Field(alias="o")
+    value: float | str | None = Field(default=None, alias="x", description="value exactly as written, or null")
+    unit: str | None = Field(default=None, alias="u", description="unit exactly as written, or null")
+    category: Category = Field(alias="k")
+    confidence: float = Field(ge=0.0, le=1.0, alias="p", description="confidence 0-1")
 
 
 class ClauseOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = _WIRE
 
-    index: int
-    parseable: bool
-    criteria: list[ExtractedCriterion] = []
+    index: int = Field(alias="i")
+    criteria: list[ExtractedCriterion] = Field(default_factory=list, alias="c")
 
 
 class BatchOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = _WIRE
 
-    clauses: list[ClauseOut]
+    clauses: list[ClauseOut] = Field(alias="r", description="only the clauses that can be represented exactly")
 
 
 SYSTEM_PROMPT = """You normalize clinical trial eligibility clauses into typed criteria.
 
-For each numbered clause, return whether it can be represented exactly, and if so its criteria:
+Return only the numbered clauses you can represent exactly (key i), each with its criteria (key c). Leave
+out every other clause. For each criterion:
 - variable: a lowercase snake_case name for what is tested (egfr, uacr, type_2_diabetes, kidney_transplant,
   prior_sglt2_inhibitor, dialysis, nyha_class).
 - operator: one of < <= > >= == != present absent. Keep the direction written in the clause. The clause's
@@ -90,8 +97,9 @@ For each numbered clause, return whether it can be represented exactly, and if s
 
 Split a clause into several criteria only when the split keeps its meaning: "A and B" in an inclusion
 clause, "A or B" in an exclusion clause. Otherwise, and whenever the clause is vague, conditional ("unless",
-"if", "in the investigator's opinion"), or not fully captured, set parseable to false with no criteria.
-Do not guess."""
+"if", "in the investigator's opinion"), or not fully captured, leave the clause out. Every number in a
+clause must appear in its criteria; if one would be dropped (for example "in the past 6 months"), leave the
+clause out. Do not guess."""
 
 
 def clause_key(text: str, kind: Kind) -> str:
@@ -154,7 +162,7 @@ def worst_case_price(model: str = "claude-sonnet-4-6", *, output_tokens: int = M
     return lambda system, user: (count_tokens(system + user) * TOKEN_PAD * in_price + output_tokens * out_price)
 
 
-def expected_price(model: str = "claude-sonnet-4-6", *, output_tokens_per_clause: int = 90) -> Price:
+def expected_price(model: str = "claude-sonnet-4-6", *, output_tokens_per_clause: int = 50) -> Price:
     """Expected cost of one call, for the pre-run estimate: output sized by the number of clauses."""
     from trialgraph.llm import count_tokens
 
@@ -260,9 +268,17 @@ def _numbers_in(text: str) -> set[float]:
     return {float(m.group().replace(",", "")) for m in _NUM.finditer(text.replace("\\", ""))}
 
 
-def _check(clause: ClauseOut | None, text: str) -> list[dict[str, Any]] | None:
+def _split_keeps_logic(text: str, kind: Kind) -> bool:
+    """Several criteria from one clause are only valid as "A and B" (inclusion) or "A or B" (exclusion)."""
+    words = set(re.findall(r"[a-z]+", text.lower().replace("and/or", "or")))
+    return "or" not in words if kind == "inclusion" else "and" not in words
+
+
+def _check(clause: ClauseOut | None, text: str, kind: Kind) -> list[dict[str, Any]] | None:
     """The clause's criteria as plain dicts, or None when the clause must be unparsed."""
-    if clause is None or not clause.parseable or not clause.criteria:
+    if clause is None or not clause.criteria:
+        return None
+    if len(clause.criteria) > 1 and not _split_keeps_logic(text, kind):
         return None
     numbers = _numbers_in(text)
     out = []
@@ -411,7 +427,7 @@ async def extract_clauses(
                 return
             by_index = {c.index: c for c in reply.clauses}
             for i, (text, kind) in enumerate(batch):
-                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text)})
+                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text, kind)})
 
     try:
         # Every batch settles (return_exceptions) before the cache is saved, so no paid result is lost.

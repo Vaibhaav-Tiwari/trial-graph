@@ -39,7 +39,8 @@ class FakeLLM:
             idx = int(line[1:line.index("]")])
             text = line.split("| ", 1)[1]
             crit = self.answers.get(text)
-            clauses.append({"index": idx, "parseable": crit is not None, "criteria": crit or []})
+            if crit is not None:
+                clauses.append({"index": idx, "criteria": crit})
         return output.model_validate({"clauses": clauses}), self.cost
 
 
@@ -162,8 +163,17 @@ def test_cache_file_is_json_keyed_by_clause_hash(tmp_path):
 
 def test_output_model_is_strict():
     with pytest.raises(pydantic.ValidationError):
-        BatchOut.model_validate({"clauses": [{"index": 0, "parseable": True, "criteria": [
+        BatchOut.model_validate({"clauses": [{"index": 0, "criteria": [
             {**_crit("x", "present"), "extra": 1}]}]})
+
+
+def test_wire_format_uses_short_keys():
+    schema = json.dumps(BatchOut.model_json_schema(by_alias=True))
+    for long_key in ('"clauses"', '"criteria"', '"variable"', '"confidence"', '"parseable"'):
+        assert long_key not in schema
+    reply = BatchOut.model_validate({"r": [{"i": 0, "c": [
+        {"v": "egfr", "o": "<", "x": 30, "u": "mL/min/1.73m2", "k": "lab", "p": 0.9}]}]})
+    assert reply.clauses[0].criteria[0].variable == "egfr"
 
 
 def test_dropped_number_unparses_the_clause(tmp_path):
@@ -320,3 +330,20 @@ def test_classify_failure(exc, kind):
 
     assert classify_failure(exc) == kind
     assert classify_failure(_instructor_retry_error(cause=exc)) == kind
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "status"),
+    [
+        ("Diabetes Mellitus type 1 or 2", "inclusion", "unparsed"),          # either one qualifies
+        ("Type 1 and/or type 2 diabetes", "inclusion", "unparsed"),
+        ("Type 1 or type 2 diabetes", "exclusion", "parsed"),                 # either one excludes
+        ("Protein C and protein S deficiency", "exclusion", "unparsed"),      # both, or either? unclear
+        ("Type 1 and type 2 diabetes", "inclusion", "parsed"),
+    ],
+)
+def test_split_must_keep_the_clause_logic(tmp_path, text, kind, status):
+    llm = FakeLLM({text: [_crit("type_1_diabetes", "present"), _crit("type_2_diabetes", "present")]})
+    out = asyncio.run(extract_clauses([_item(text, kind)], llm=llm, cache=ExtractCache(tmp_path / "c.json"),
+                                      price=_price(0.0)))
+    assert out[0][0].parse_status == status
