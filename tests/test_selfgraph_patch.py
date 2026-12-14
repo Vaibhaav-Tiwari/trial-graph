@@ -83,3 +83,46 @@ def test_seek_probe_single_key_any_of_uses_keyed_seeks_not_an_in_scan():
     asyncio.run(store.match_nodes("ns", "Evidence", any_of={"target_id": ["a", "b", "a"]}))
     assert len(queries) == 2  # one seek per distinct value
     assert all(" IN " not in q for q in queries)
+
+
+def _stale_marker(monkeypatch, tmp_path):
+    """A stock hydradb.py beside a leftover marker, as after `uv pip install --reinstall selfgraph`."""
+    import json
+    from importlib import metadata
+
+    pkg = tmp_path / "selfgraph"
+    (pkg / "stores").mkdir(parents=True)
+    (pkg / ps.TARGET).write_bytes(_stock_bytes())
+    (pkg / ps.MARKER).write_text(json.dumps({"build": ps.BUILD, "file": ps.TARGET, "sha256_after": ps.PATCHED_SHA}))
+    real = metadata.distribution("selfgraph")
+
+    class Dist:
+        version = real.version
+
+        def read_text(self, name):
+            return real.read_text(name)
+
+        def locate_file(self, path):
+            return tmp_path / path
+
+    monkeypatch.setattr(metadata, "distribution", lambda name: Dist())
+
+
+def test_stale_marker_is_not_reported_as_the_patched_build(monkeypatch, tmp_path):
+    from trialgraph.ingest import selfgraph_install, selfgraph_patch_state
+
+    _stale_marker(monkeypatch, tmp_path)
+    build, note = selfgraph_patch_state()
+    assert build is None and "stale patch marker" in note
+    assert ps.BUILD not in selfgraph_install()
+
+
+def test_indication_writes_refuse_stock_selfgraph_unless_overridden(monkeypatch, tmp_path):
+    from trialgraph.ingest import require_seek_patched_selfgraph
+
+    require_seek_patched_selfgraph()  # the installed build is patched
+    _stale_marker(monkeypatch, tmp_path)
+    with pytest.raises(RuntimeError, match="patched SelfGraph build"):
+        require_seek_patched_selfgraph()
+    monkeypatch.setenv("TRIALGRAPH_ALLOW_STOCK_SELFGRAPH", "1")
+    require_seek_patched_selfgraph()
