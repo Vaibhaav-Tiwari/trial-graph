@@ -18,3 +18,4 @@ reports/replay-smoke/
 data/ctgov/history/
 data/llm_cache/*.partial.jsonl
 release/
+/dist/

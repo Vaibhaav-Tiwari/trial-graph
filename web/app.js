@@ -26,6 +26,7 @@ async function api(path, opts = {}) {
     err.status = res.status;
     err.indexWarming = res.headers.get("X-Compare-Index") === "warming";
     err.busy = res.headers.get("X-Busy") === "1";
+    err.recordedMiss = res.headers.get("X-Recorded-Miss") === "1";
     throw err;
   }
   return data;
@@ -70,7 +71,19 @@ const ANSWER_STEPS = [
 ];
 
 function errorHtml(err, what) {
+  if (err.recordedMiss) {  // hosted demo (web/recorded.js): this request was not recorded
+    return `<div class="error recorded-miss" role="alert"><strong>Not in the recorded set.</strong>${esc(err.message)
+      .replace(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+/, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)}</div>`;
+  }
   return `<div class="error" role="alert"><strong>${esc(what)}</strong>${esc(err.message)}</div>`;
+}
+
+/* Hosted demo only: responses served by web/recorded.js carry when and from which commit they were recorded. */
+function recordedHtml(r) {
+  const m = r && r.recorded;
+  if (!m) return "";
+  return `<p class="recorded-note small">Recorded from the live system on ${esc(readableDate(m.recorded_at))}, commit
+    <code>${esc(String(m.commit).slice(0, 7))}</code>. Replayed here, not computed now.</p>`;
 }
 
 /* ---------- header status ---------- */
@@ -92,7 +105,7 @@ async function loadHealth() {
   try {
     const h = await api("/health", { signal: AbortSignal.timeout(8000) });
     el.className = `health ${h.hydradb ? "ok" : "bad"}`;
-    el.textContent = h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key")
+    el.textContent = h.recorded ? "Recorded answers" : h.hydradb ? (h.llm_key_present ? "Graph online" : "Graph online, no model key")
       : "Graph not responding";
     setAnswersOff(!h.llm_key_present);
   } catch {
@@ -221,7 +234,7 @@ function renderAnswer(r) {
   const el = $("#answer");
   el.classList.remove("muted");
   el.classList.toggle("abstain", Boolean(r.abstained));
-  el.innerHTML = answerHtml(r) + computedHtml(r.computed);
+  el.innerHTML = recordedHtml(r) + answerHtml(r) + computedHtml(r.computed);
   askCitations = r.citations || [];
   const m = $("#metrics");
   m.innerHTML = [
@@ -740,6 +753,7 @@ async function runCompare({ id = null, question = null } = {}) {
     compareColumn($("#col-graph"), {
       correct: verdict.graph, trials: r.graph_trials_covered, color: COLORS.trialgraph, total,
     }, r.graph, r.gold, r.graph_error);
+    if (r.recorded) compareStatus(recordedHtml(r));
     compareCitations = (r.graph && r.graph.citations) || [];
     hybridCitations = (r.hybrid && r.hybrid.citations) || [];
     if (r.graph && r.graph.path && r.graph.path.length) {
@@ -872,7 +886,7 @@ async function runDiff() {
       const row = (cls, tag, inner) =>
         `<div class="rl-row ${cls}"><span class="tag">${esc(tag)}</span><span class="text">${inner}</span></div>`;
       const total = d.added.length + d.revised.length + d.retired.length;
-      rl.innerHTML = `<h2>Redline for ${esc(nct)}, ${esc(since)} to ${esc(until)}</h2>
+      rl.innerHTML = `<h2>Redline for ${esc(nct)}, ${esc(since)} to ${esc(until)}</h2>${recordedHtml(d)}
         <p class="small muted">${d.counts.before} relations on ${esc(since)}, ${d.counts.after} on ${esc(until)}:
           ${d.added.length} added, ${d.revised.length} revised, ${d.retired.length} retired.</p>
         ${total ? "" : `<p class="muted">No clause changed between these dates.</p>`}
@@ -1081,7 +1095,7 @@ async function runCheck(text) {
     const vars = [...new Set(r.criteria.map((c) => c.draft.variable))];
     const usage = r.criteria.filter((c, i) => c.share && r.criteria.findIndex((x) => x.draft.variable === c.draft.variable) === i)
       .map((c) => `${varLabel(c.draft.variable)} stated in ${c.share.value} of ${c.of_trials}`).join("; ");
-    out.innerHTML = `
+    out.innerHTML = `${recordedHtml(r)}
       <p class="coverage-line">${r.coverage.total} precedent trials in scope${r.before ? ` (first posted before ${esc(r.before)})` : ""}.
         ${usage ? `${esc(usage)}.` : ""} Amendment history: full for ${r.coverage.full_history}, snapshots for ${r.coverage.snapshots_since},
         current record only for ${r.coverage.current_only}.</p>

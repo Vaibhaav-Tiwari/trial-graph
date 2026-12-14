@@ -1,0 +1,72 @@
+"""Build the hosted demo: the web UI as static files, answering from deploy/recorded/ (scripts/record_demo.py).
+
+    .venv/bin/python scripts/build_recorded.py [--out dist]
+
+Output: web/ with web/recorded.js loaded before app.js, the recordings under /_recorded/, the repo's published
+reports under /reports/ (the files the pages link to, verbatim), and vercel.json. No server, database or model key is
+involved; `vercel deploy dist` publishes it. Fails if a recording contains an internal name.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from record_demo import LEAK, ROOT
+
+RECORDED = ROOT / "deploy" / "recorded"
+REPORTS = ("eval_summary.md", "eval_results.json", "eval_v2_results.json")
+# Pages that say Compare runs "live": in the hosted demo it replays a recording.
+WORDING = [
+    ("The last columns show the live app's system (v2) on the same question; Compare runs it live.",
+     "The last columns show the live app's system (v2) on the same question; Compare shows its recorded answer."),
+    (">Compare live</a>", ">Compare (recorded)</a>"),
+]
+
+
+def build(out: Path) -> None:
+    index = json.loads((RECORDED / "index.json").read_text())
+    if "meta" not in index:
+        sys.exit("deploy/recorded/index.json has no meta: run scripts/record_demo.py to the end first")
+    link = out / ".vercel" / "project.json"  # `vercel link` state survives a rebuild
+    saved = link.read_bytes() if link.exists() else None
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(ROOT / "web", out)
+    if saved:
+        link.parent.mkdir()
+        link.write_bytes(saved)
+    html = (out / "index.html").read_text()
+    tag = '<script src="graph.js"></script>'
+    assert html.count(tag) == 1
+    (out / "index.html").write_text(html.replace(tag, '<script src="recorded.js"></script>\n  ' + tag))
+    app = (out / "app.js").read_text()
+    for old, new in WORDING:
+        assert app.count(old) == 1, old
+        app = app.replace(old, new)
+    (out / "app.js").write_text(app)
+    shutil.copytree(RECORDED, out / "_recorded")
+    (out / "reports" / "charts").mkdir(parents=True)
+    for name in REPORTS:
+        shutil.copy(ROOT / "reports" / name, out / "reports" / name)
+    for chart in json.loads((RECORDED / "get" / "reports_charts.json").read_text()):
+        shutil.copy(ROOT / "reports" / "charts" / chart, out / "reports" / "charts" / chart)
+    shutil.copy(ROOT / "deploy" / "vercel.json", out / "vercel.json")
+    # The recordings only: the UI code is the repo's, and tests/e2e checks the text it renders.
+    leaks = [f"{p.relative_to(out)}: {m.group(0)!r}" for p in (out / "_recorded").rglob("*.json")
+             if (m := LEAK.search(p.read_text()))]
+    if leaks:
+        sys.exit("internal names in the build:\n" + "\n".join(leaks))
+    meta = index["meta"]
+    print(f"built {out}: {meta['questions']} questions, {meta['comparisons']} comparisons, "
+          f"recorded {meta['recorded_at']} at {meta['commit'][:7]}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", type=Path, default=ROOT / "dist")
+    build(ap.parse_args().out)
