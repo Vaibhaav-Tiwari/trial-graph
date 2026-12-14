@@ -170,6 +170,7 @@ textarea { resize: vertical; width: 100%; }
 .gold { margin-top: var(--s5); }
 .gold strong { font-weight: 600; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: var(--s5); border-top: 2px solid var(--ink); }
+.columns[hidden] { display: none; }
 .column { padding: var(--s5) var(--s5) var(--s5) 0; min-width: 0; }
 .column + .column { border-left: 1px solid var(--rule); padding-left: var(--s5); padding-right: 0; }
 .column h2 { font-size: 17px; }
