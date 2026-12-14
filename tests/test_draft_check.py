@@ -188,7 +188,7 @@ def test_check_request_wiring_matches_entry_point():
 
     import pytest
 
-    module, func = "trialgraph.draft_check:check_request".split(":")
+    module, func = ["trialgraph.draft_check", "check_request"]
     fn = getattr(importlib.import_module(module), func)
     with pytest.raises(ValueError):
         asyncio.run(fn(DraftCheckRequest(indication="ckd", text="  ")))
