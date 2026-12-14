@@ -8,6 +8,7 @@ byte-for-byte what `make ingest` wrote, and the review namespace holds only what
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import difflib
 import json
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from selfgraph.errors import NotFoundError, SelfGraphError, ValidationError
@@ -254,6 +255,32 @@ async def _graph_rag_answer(
     return await answer(question, as_of=as_of, options=options)
 
 
+async def _graph_rag_answer_stream(question: str, *, as_of: datetime | None = None,
+                                   options: list[str] | None = None):
+    from trialgraph.graph_rag import answer_stream
+
+    async for event in answer_stream(question, as_of=as_of, options=options):
+        yield event
+
+
+def _stream_from_answer_fn(answer_fn: AnswerFn):
+    """Stream adapter for an answer function that cannot stream (tests, other backends): one text chunk."""
+
+    async def stream(question: str, *, as_of: datetime | None = None, options: list[str] | None = None):
+        yield ("stage", "answer", "start")
+        result = await answer_fn(question, as_of=as_of, options=options)
+        if result.answer:
+            yield ("text", result.answer)
+        yield ("stage", "answer", "done")
+        yield ("answer", result)
+
+    return stream
+
+
+def _sse(event: str, data: Any) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+
 OptionsLookup = Callable[[str], "list[str] | None"]
 
 
@@ -371,14 +398,18 @@ def create_app(
     options_lookup: OptionsLookup | BenchmarkOptions | None = None,
     hybrid: HybridBaseline | None = None,
     guard: RequestGuard | None = None,
+    answer_stream_fn: Any | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     review_ns = review_namespace or os.environ.get("TRIALGRAPH_REVIEW_NAMESPACE", REVIEW_NAMESPACE_DEFAULT)
     graphs = graphs or Graphs(settings, review_ns)
     if answer_fn is None:
         answer_fn, backend = _graph_rag_answer, "graph_rag"
+        answer_stream_fn = answer_stream_fn or _graph_rag_answer_stream
     else:
         backend = getattr(answer_fn, "backend", "injected")
+        answer_stream_fn = answer_stream_fn or _stream_from_answer_fn(answer_fn)
+    warm_graph = answer_fn is _graph_rag_answer
     if isinstance(options_lookup, BenchmarkOptions):
         bench_options = options_lookup
     elif options_lookup is not None:
@@ -395,7 +426,18 @@ def create_app(
         bench_options.start()  # read the tier_a answer options in the background
         if os.environ.get("TRIALGRAPH_COMPARE_WARMUP", "1") != "0":
             hybrid.start()  # build the Baseline B index in the background; with 0, the first /compare starts it
+        warm_task = None
+        if warm_graph and os.environ.get("TRIALGRAPH_GRAPH_WARMUP", "1") != "0":
+            from trialgraph.graph_rag import warm
+
+            # Fill TrialGraph's read cache in the background; /health and /query do not wait for it.
+            warm_task = asyncio.ensure_future(warm())
+            warm_task.add_done_callback(
+                lambda t: t.cancelled() or t.exception() is None
+                or log.warning("graph cache warm-up failed: %s", t.exception()))
         yield
+        if warm_task is not None and not warm_task.done():
+            warm_task.cancel()
 
     app = FastAPI(title="TrialGraph", version="0.1.0", lifespan=lifespan)
 
@@ -453,6 +495,38 @@ def create_app(
         result = await answer_fn(body.question, as_of=as_of, options=options)
         guard.add(result.cost_usd)
         return _graph_payload(result, options, options_source, options_status)
+
+    @app.post("/query/stream")
+    async def query_stream(body: QueryIn) -> StreamingResponse:
+        """/query as server-sent events: ``stage`` ({name, status}) as each pipeline stage starts and ends,
+        ``text`` ({delta}) as the model writes, then ``done`` with the same payload /query returns, or
+        ``error`` ({detail})."""
+        if not body.question.strip():
+            raise HTTPException(422, "question is empty")
+        if body.options:
+            options, options_source, options_status = body.options, "request", "request"
+        else:
+            options, options_status = bench_options.get(body.question)
+            options_source = "benchmark:tier_a" if options else None
+        as_of = _parse_as_of(body.as_of)
+        guard.check()
+
+        async def events():
+            try:
+                async for event in answer_stream_fn(body.question, as_of=as_of, options=options):
+                    if event[0] == "stage":
+                        yield _sse("stage", {"name": event[1], "status": event[2]})
+                    elif event[0] == "text":
+                        yield _sse("text", {"delta": event[1]})
+                    elif event[0] == "answer":
+                        guard.add(event[1].cost_usd)
+                        yield _sse("done", _graph_payload(event[1], options, options_source, options_status))
+            except Exception as exc:
+                log.exception("streamed query failed")
+                yield _sse("error", {"detail": f"The answer failed: {exc}"})
+
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     def _graph_payload(result: GraphAnswer, options, options_source, options_status) -> dict[str, Any]:
         body_out = result.model_dump()
