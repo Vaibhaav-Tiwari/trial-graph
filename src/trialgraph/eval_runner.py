@@ -476,6 +476,16 @@ async def run(args: argparse.Namespace) -> int:
     async with open_graph(settings) as graph:
         await ensure_graph(graph, settings, args.split.split(",")[0])
         qa = TrialGraphQA(graph, llm)
+        if not args.no_graph_cache:
+            from trialgraph.graph_cache import VersionedCache
+
+            # The same read cache the API uses, warmed once before timing (like the vector index build).
+            qa.cache = VersionedCache(graph)
+            qa.cache.listeners.append(qa.forget_corpus)
+            warm_start = time.perf_counter()
+            await qa.warm()
+            meta["graph_cache_warm_seconds"] = time.perf_counter() - warm_start
+        meta["graph_cache"] = not args.no_graph_cache
         print(f"TrialGraph: {len(items)} questions")
 
         async def tg(item: QAItem):
@@ -587,6 +597,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--render-only", action="store_true",
                    help="rebuild eval_summary.md and charts from the existing eval_results.json")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
+    p.add_argument("--no-graph-cache", action="store_true",
+                   help="answer TrialGraph questions without the read cache (the pre-cache timing)")
     return asyncio.run(run(p.parse_args(argv)))
 
 
