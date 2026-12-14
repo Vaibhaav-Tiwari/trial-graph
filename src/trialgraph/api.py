@@ -35,7 +35,13 @@ from trialgraph.compare import register as register_compare
 from trialgraph.config import REPO_ROOT, Settings, make_store, serve_driver_options
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
-from trialgraph.public_errors import QuerySlots, answer_timeout_s, public_error, raise_public
+from trialgraph.public_errors import (
+    QuerySlots,
+    answer_timeout_s,
+    check_question_length,
+    public_error,
+    raise_public,
+)
 
 log = logging.getLogger(__name__)
 
@@ -533,7 +539,8 @@ def create_app(
     @app.post("/query")
     async def query(body: QueryIn, request: Request) -> dict[str, Any]:
         if not body.question.strip():
-            raise HTTPException(422, "question is empty")
+            raise HTTPException(422, "Type a question first.")
+        check_question_length(body.question)
         if body.options:
             options, options_source, options_status = body.options, "request", "request"
         else:
@@ -558,7 +565,8 @@ def create_app(
         ``text`` ({delta}) as the model writes, then ``done`` with the same payload /query returns, or
         ``error`` ({detail})."""
         if not body.question.strip():
-            raise HTTPException(422, "question is empty")
+            raise HTTPException(422, "Type a question first.")
+        check_question_length(body.question)
         if body.options:
             options, options_source, options_status = body.options, "request", "request"
         else:

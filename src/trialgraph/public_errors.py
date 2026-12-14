@@ -87,3 +87,12 @@ class QuerySlots:
 
 def answer_timeout_s() -> float:
     return float(os.environ.get("TRIALGRAPH_ANSWER_TIMEOUT_S", "150"))
+
+
+MAX_QUESTION_CHARS = 2000
+
+
+def check_question_length(question: str) -> None:
+    if len(question) > MAX_QUESTION_CHARS:
+        raise HTTPException(422, f"The question is {len(question):,} characters long; the limit is "
+                                 f"{MAX_QUESTION_CHARS:,}. Ask about one thing at a time.")

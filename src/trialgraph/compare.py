@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from trialgraph.config import Settings
 from trialgraph.llm import final_answer
 from trialgraph.models import GraphAnswer
-from trialgraph.public_errors import BUSY, answer_timeout_s, public_error
+from trialgraph.public_errors import BUSY, answer_timeout_s, check_question_length, public_error
 
 log = logging.getLogger(__name__)
 
@@ -176,7 +176,8 @@ def register(
         documents, as in `make eval`.
         """
         if not body.question.strip():
-            raise HTTPException(422, "question is empty")
+            raise HTTPException(422, "Type a question first.")
+        check_question_length(body.question)
         if hybrid.status != "ready":
             hybrid.start()
             if hybrid.status == "failed":

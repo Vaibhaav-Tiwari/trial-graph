@@ -245,3 +245,12 @@ def test_unavailable_facts_fall_back_with_a_label(monkeypatch):
 
     result = asyncio.run(collect())[-1][1]
     assert result.answer.routing_note == ROUTING_UNAVAILABLE  # the stream says so too
+
+
+def test_very_long_and_empty_questions_are_refused_plainly():
+    with TestClient(make_app()) as client:
+        for path in ("/query", "/compare", "/query/stream"):
+            r = client.post(path, json={"question": "x" * 20000})
+            assert r.status_code == 422 and "limit is 2,000" in r.json()["detail"], path
+            r = client.post(path, json={"question": "   "})
+            assert r.status_code == 422 and r.json()["detail"] == "Type a question first.", path
