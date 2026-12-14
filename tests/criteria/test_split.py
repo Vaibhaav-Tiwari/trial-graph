@@ -1,0 +1,123 @@
+from trialgraph.criteria import split_clauses
+
+# Layout of NCT07494409's eligibility text on CT.gov (abridged): "Key ..." section headers, "*" bullets, escapes.
+KEY_HEADERS = """Key Inclusion Criteria:
+
+* Receiving stable hemodialysis for a minimum of 16 weeks prior to randomization.
+* The mean of two hemoglobin values during screening must be 9.0-12.0 g/dL.
+* Aspartate aminotransferase (AST) and alanine aminotransferase (ALT)\\<3× upper limit of normal (ULN)
+
+Key Exclusion Criteria:
+
+* Concurrent retinal neovascular lesions requiring treatment
+* History of stroke, transient ischemic attack
+"""
+
+
+def test_key_headers_switch_the_section_and_are_not_clauses():
+    assert split_clauses(KEY_HEADERS) == [
+        ("inclusion", "Receiving stable hemodialysis for a minimum of 16 weeks prior to randomization."),
+        ("inclusion", "The mean of two hemoglobin values during screening must be 9.0-12.0 g/dL."),
+        ("inclusion", "Aspartate aminotransferase (AST) and alanine aminotransferase (ALT)<3× upper limit of normal (ULN)"),
+        ("exclusion", "Concurrent retinal neovascular lesions requiring treatment"),
+        ("exclusion", "History of stroke, transient ischemic attack"),
+    ]
+
+
+def test_plain_headers_numbering_and_escapes():
+    text = (
+        "Inclusion Criteria:\n\n1. Age ≥ 18 years\n2) eGFR \\>= 30 mL/min/1.73m2\n- Signed consent [ICF]\n\n"
+        "Exclusion criteria\n• Pregnancy\n\\[not a header\\] line"
+    )
+    assert split_clauses(text) == [
+        ("inclusion", "Age ≥ 18 years"),
+        ("inclusion", "eGFR >= 30 mL/min/1.73m2"),
+        ("inclusion", "Signed consent [ICF]"),
+        ("exclusion", "Pregnancy"),
+        ("exclusion", "[not a header] line"),
+    ]
+
+
+def test_text_before_any_header_is_inclusion_and_long_lines_mentioning_criteria_are_clauses():
+    text = ("Adults with CKD\nExclusion Criteria:\n"
+            "Patients who meet the exclusion criteria of the parent study must not be enrolled")
+    assert split_clauses(text) == [
+        ("inclusion", "Adults with CKD"),
+        ("exclusion", "Patients who meet the exclusion criteria of the parent study must not be enrolled"),
+    ]
+
+
+def test_empty_text():
+    assert split_clauses("") == []
+    assert split_clauses("\n\n  \n") == []
+
+
+def test_bulleted_item_mentioning_inclusion_criteria_is_a_clause_not_a_header():
+    # review P2: "* Not meeting all inclusion criteria" (34 characters) used to switch the section to inclusion
+    text = ("Inclusion Criteria:\n* Age ≥ 18 years\nExclusion Criteria:\n* Not meeting all inclusion criteria\n"
+            "* Pregnancy\n2. Not fulfilling the inclusion criteria\n* Prior kidney transplant")
+    assert split_clauses(text) == [
+        ("inclusion", "Age ≥ 18 years"),
+        ("exclusion", "Not meeting all inclusion criteria"),
+        ("exclusion", "Pregnancy"),
+        ("exclusion", "Not fulfilling the inclusion criteria"),
+        ("exclusion", "Prior kidney transplant"),
+    ]
+
+
+def test_bulleted_item_mentioning_exclusion_criteria_is_a_clause_not_a_header():
+    text = ("Inclusion Criteria:\n- Meets exclusion criteria of study X\n- Age ≥ 18 years\n"
+            "Exclusion Criteria:\n- Pregnancy")
+    assert split_clauses(text) == [
+        ("inclusion", "Meets exclusion criteria of study X"),
+        ("inclusion", "Age ≥ 18 years"),
+        ("exclusion", "Pregnancy"),
+    ]
+
+
+def test_unbulleted_line_that_does_not_start_like_a_header_is_a_clause():
+    text = "Exclusion Criteria:\nNo other inclusion criteria\nPregnancy"
+    assert split_clauses(text) == [("exclusion", "No other inclusion criteria"), ("exclusion", "Pregnancy")]
+
+
+def test_header_forms_still_recognized():
+    for header, kind in [("Inclusion Criteria:", "inclusion"), ("Key Exclusion Criteria:", "exclusion"),
+                         ("INCLUSION CRITERIA", "inclusion"), ("Main exclusion criteria:", "exclusion"),
+                         ("Exclusion criteria for Part B:", "exclusion"),
+                         # real CKD headers (NCT04500665, NCT04621331, NCT02522221, NCT06712654, NCT04741074,
+                         # NCT03428594)
+                         ("A. Inclusion Criteria:", "inclusion"), ("B. Exclusion Criteria:", "exclusion"),
+                         ("Important Exclusion Criteria:", "exclusion"),
+                         ("General Screening Inclusion Criteria", "inclusion"),
+                         ("Safety-Related Exclusion Criteria", "exclusion"),
+                         ("OLE Phase Exclusion Criteria (US Only):", "exclusion"),
+                         ("Additional exclusion criteria", "exclusion"), ("* Exclusion Criteria", "exclusion"),
+                         # list lead-ins and qualifiers (NCT01264679, NCT01377467, NCT02940860, NCT03633708,
+                         # NCT01155388, NCT05918029)
+                         ("Key Exclusion Criteria include:", "exclusion"), ("Exclusion Criteria includes:", "exclusion"),
+                         ("Key exclusion criteria are:", "exclusion"), ("The key inclusion criteria are:", "inclusion"),
+                         ("Exclusion Criteria Disease Related", "exclusion"),
+                         ("Key Exclusion Criteria for this study include:", "exclusion"),
+                         ("Inclusion Criteria (Pediatric Inclusion):", "inclusion"),
+                         ("Inclusion Criteria (all Parts):", "inclusion"),
+                         ("Inclusion criteria for ALL patients", "inclusion")]:
+        other = "exclusion" if kind == "inclusion" else "inclusion"
+        text = f"{other.title()} Criteria:\n* a\n{header}\n* b"
+        assert split_clauses(text) == [(other, "a"), (kind, "b")], header
+
+
+
+def test_blockquoted_header_is_still_a_header():
+    # NCT01173718 marks its sections as markdown blockquotes
+    text = ">> Inclusion Criteria:>\n* a\n>> Exclusion Criteria:>\n* b"
+    assert split_clauses(text) == [("inclusion", "a"), ("exclusion", "b")]
+
+
+
+def test_sentences_about_criteria_are_clauses():
+    # real CKD lines that are not headers
+    for line in ["Other Inclusion Criteria may apply", "Further exclusion criteria apply.",
+                 "Continues to meet inclusion criteria.",
+                 "Other In-/Exclusion criteria may apply", "* Not meeting all inclusion criteria",
+                 "Meets exclusion criteria of study X", "No Inclusion Criteria:"]:
+        assert split_clauses(f"Exclusion Criteria:\n{line}") == [("exclusion", line.lstrip("* ").strip())], line
