@@ -2,8 +2,11 @@
 
 For every parsed draft criterion the result gives:
 - `share`: precedents with a criterion of the same kind on the same variable (members listed);
-- `distribution`: precedent thresholds with the same kind, operator family and canonical unit;
-- `position`: where the draft threshold sits among them;
+- `distribution` (THRESHOLDS): one row per precedent threshold value with the same kind, operator family and
+  canonical unit; a row's `value` is the number of trials stating that threshold, so a trial with two thresholds
+  appears in two rows;
+- `position` (TRIALS): where the draft sits among the distinct precedent trials, each counted once at its
+  binding threshold; `comparable` is a trial count and never exceeds `share.value`;
 - `amendments`: precedents that later changed it (W5.2).
 
 All numbers come from `trialgraph.aggregate` (Cypher `count(*)` with member trials and query ids). This module
@@ -140,6 +143,10 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
                                                                  p.unit or "")
             if distribution:
                 pos = position(float(p.value), family, distribution, p.kind)
+                if pos is not None and pos.comparable > int(uses.value):
+                    # Every trial with a threshold on the variable also uses it; anything else is an encoding fault.
+                    raise RuntimeError(f"{p.variable}/{p.kind}: {pos.comparable} comparable trials exceed "
+                                       f"{uses.value} trials using the variable")
             else:
                 other_units = {parse_constraint_name(r.key)[4] for r in thresholds[p.variable].rows
                                if parse_constraint_name(r.key)[1] == p.kind

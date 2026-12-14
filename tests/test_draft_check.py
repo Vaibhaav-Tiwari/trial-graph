@@ -206,3 +206,21 @@ def test_a_trial_with_two_thresholds_counts_once_at_its_binding_one():
     assert (p.stricter_than, p.looser_than) == (round(1 / 3, 4), round(2 / 3, 4))
     q = position(20.0, "lower", rows, "inclusion")  # ties with A's binding bound
     assert (q.stricter_than, q.looser_than, q.comparable) == (round(1 / 3, 4), round(1 / 3, 4), 3)
+
+
+def test_exclusion_with_two_greater_than_bounds_binds_at_the_lower_one():
+    # Trial A excludes potassium > 5.5 and, in another clause, > 6.0: its binding bound is > 5.5 (it excludes more).
+    rows = [row("potassium|exclusion|>|5.5|mmol/L", ["A", "B"]), row("potassium|exclusion|>|6|mmol/L", ["A", "C"])]
+    p = position(5.8, "lower", rows, "exclusion")
+    assert p.comparable == 3
+    # Draft "> 5.8" is looser than A and B (both > 5.5) and stricter than C (> 6).
+    assert (p.stricter_than, p.looser_than) == (round(1 / 3, 4), round(2 / 3, 4))
+
+
+def test_comparable_never_exceeds_the_trials_using_the_variable():
+    agg = FakeAgg(uses={("age", "inclusion"): SCOPE[:3]},
+                  thresholds={"age": [row("age|inclusion|>=|18|years", SCOPE[:3]),
+                                      row("age|inclusion|>=|20|years", SCOPE[:2])]})
+    c = check("Inclusion Criteria:\n* Age >= 19 years", agg).criteria[0]
+    assert c.position.comparable == 3 <= c.share.value
+    assert sum(int(r.value) for r in c.distribution) == 5  # threshold rows still count each statement
