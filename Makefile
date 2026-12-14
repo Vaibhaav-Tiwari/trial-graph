@@ -128,7 +128,8 @@ eval-replay-smoke: up
 # Download a data release (GitHub release data-<DATA_VERSION>), verify its checksums and unpack it into data/, so
 # `make ingest-indication IND=ckd` rebuilds the indication graph with no CT.gov requests and no extraction spend.
 DATA_VERSION ?=
-DATA_FROM ?=  # a local directory holding the release files, instead of downloading them
+# DATA_FROM: a local directory holding the release files, read instead of downloading them
+DATA_FROM ?=
 fetch-data:
 	@test -n "$(DATA_VERSION)" || { echo "set DATA_VERSION, e.g. make fetch-data DATA_VERSION=2026-12-14.1" >&2; exit 2; }
 	$(PY) scripts/fetch_data.py --version $(DATA_VERSION) $(if $(DATA_FROM),--from-dir $(DATA_FROM))
