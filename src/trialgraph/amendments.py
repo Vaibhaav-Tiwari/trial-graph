@@ -91,6 +91,9 @@ def normalize_state(nct_id: str, version: int, day: date, text: str, *, normaliz
     state = NormalizedState(nct_id, version, day, text_key=text_key(text))
     for kind, clause, scope in split_clauses_scoped(text):
         state.scoped |= scope is not None
+        if scope:  # a cohort's or an alternative's clause: never read as the whole trial's, whatever normalize does
+            state.unparsed.append((kind, clause))
+            continue
         section = f"eligibility (scope: {scope})" if scope else "eligibility"
         props = normalize(clause, kind, Evidence(nct_id=nct_id, quote=clause, section=section, version_date=day))
         if not props or props[0].parse_status != "parsed":

@@ -154,3 +154,17 @@ def test_real_changes_still_count():
     assert ("egfr", "inclusion", "threshold_changed") in got and ("hba1c", "exclusion", "added") in got
     moved = "Exclusion Criteria:\n* eGFR < 15 mL/min/1.73m2\n* Pregnancy"
     assert ("egfr", "exclusion", "added") in _changes(_state(old), _state(moved, 1))
+
+
+def test_scoped_clauses_never_reach_the_bounds_even_if_normalize_ignores_the_section():
+    def blind(clause, kind, ev):  # like build_amendments' lookup: answers from a cache keyed by text only
+        return normalize_sync(clause, kind, ev.model_copy(update={"section": "eligibility"}))
+
+    def state(text, v):
+        return normalize_state("NCT00000001", v, date(2020, 1, 1 + v), text, normalize=blind)
+
+    old = ("Inclusion Criteria for Part A:\n* eGFR >= 30 mL/min/1.73m2\nInclusion Criteria for Part B:\n"
+           "* eGFR >= 20 mL/min/1.73m2")
+    new = old.replace(">= 20", ">= 15")
+    assert state(old, 0).bounds == {}
+    assert [a for a in diff_states(state(old, 0), state(new, 1), coverage="x") if a.change in COUNTED] == []
