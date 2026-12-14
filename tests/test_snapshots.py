@@ -33,7 +33,7 @@ class FakeAPI:
             return httpx.Response(200, json={"dataTimestamp": "2026-12-13T09:00:00"})
         q = request.url.params
         assert request.url.path.endswith("/api/v2/studies"), request.url.path
-        assert "INTERVENTIONAL" in q["filter.advanced"] and q["filter.overallStatus"]
+        assert "INTERVENTIONAL" in q["filter.advanced"] and "StudyFirstPostDate" in q["filter.advanced"]
         studies = self.by_cond[q["query.cond"]]
         start = int(q.get("pageToken") or 0)
         page = studies[start: start + self.page_size]
@@ -116,3 +116,14 @@ def test_gives_up_on_a_client_error(tmp_path):
     c = Client(httpx.Client(transport=httpx.MockTransport(forbidden)), min_interval=0.0, sleep=lambda s: None)
     with pytest.raises(httpx.HTTPStatusError):
         c.get("https://clinicaltrials.gov/api/v2/studies")
+
+
+def test_default_watch_includes_every_status_and_first_post_cutoff():
+    from trialgraph.snapshots import WATCH_SET
+
+    t2d = WATCH_SET["t2d"]
+    assert t2d.statuses == () and "RANGE[2015-01-01,MAX]" in t2d.advanced
+    assert "RANGE[2010-01-01,MAX]" in WATCH_SET["ckd"].advanced and "PHASE3" in t2d.advanced
+    api = FakeAPI({"Cond A": [study("NCT1")], "Cond B": []})
+    list(client(api).studies(Watch("a", "Cond A")))
+    assert "filter.overallStatus" not in api.calls[0].url.params
