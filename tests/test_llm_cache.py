@@ -58,20 +58,36 @@ def test_recorder_refuses_an_unknown_question():
 
 def test_recorder_appends_each_entry_and_reloads_it(tmp_path):
     partial = tmp_path / "c.json.gz.partial.jsonl"
-    rec = RecordingLLM(RESULTS, partial=partial)
+    rec = RecordingLLM(RESULTS)
+    rec.bind_partial(partial, "fp1")
     rec.system_name = "hybrid"
     asyncio.run(rec.complete(SYSTEM_PROMPT, build_user_prompt("Which?", "context")))
-    assert len(partial.read_text().splitlines()) == 1
-    assert RecordingLLM(RESULTS, partial=partial).entries == rec.entries
+    assert len(partial.read_text().splitlines()) == 2  # fingerprint line + one entry
+    again = RecordingLLM(RESULTS)
+    again.bind_partial(partial, "fp1")
+    assert again.entries == rec.entries
+    again.finish()
+    assert not partial.exists()
 
 
-def test_checkpoint_skips_finished_questions_on_resume(tmp_path):
+def test_recorder_refuses_a_partial_file_from_another_run(tmp_path):
+    partial = tmp_path / "p.jsonl"
+    RecordingLLM(RESULTS).bind_partial(partial, "old")
+    with pytest.raises(SystemExit, match="different run"):
+        RecordingLLM(RESULTS).bind_partial(partial, "new")
+
+
+def _item():
     from trialgraph.data_loader import QAItem
+
+    return QAItem(id="q1", question="Which?", answer="Drug", question_type="t", qa_template="x", corpus_size=13,
+                  possible_answers=None, sql_query="", sql_response=[], evidence_size=1)
+
+
+def test_checkpoint_skips_finished_questions_on_resume_and_is_deleted_on_finish(tmp_path):
     from trialgraph.eval_runner import Checkpoint
     from trialgraph.models import Citation
 
-    item = QAItem(id="q1", question="Which?", answer="Drug", question_type="t", qa_template="x", corpus_size=13,
-                  possible_answers=None, sql_query="", sql_response=[], evidence_size=1)
     calls = []
 
     async def fn(it):
@@ -79,7 +95,53 @@ def test_checkpoint_skips_finished_questions_on_resume(tmp_path):
         return {"reply": "r", "items": {1: Citation(n=1, nct_id="NCT0", section="s", text="t")}, "tokens": 5}
 
     path = tmp_path / "ck.jsonl"
-    first = asyncio.run(Checkpoint(path).wrap("hybrid", fn)(item))
-    again = asyncio.run(Checkpoint(path).wrap("hybrid", fn)(item))
-    assert calls == ["q1"]
+    first = asyncio.run(Checkpoint(path, "fp").wrap("hybrid", fn)(_item()))
+    ck = Checkpoint(path, "fp")
+    again = asyncio.run(ck.wrap("hybrid", fn)(_item()))
+    assert calls == ["q1"] and ck.resumed == 1
     assert again["items"][1].nct_id == "NCT0" and again["tokens"] == first["tokens"]
+    ck.finish()
+    assert not path.exists()
+
+
+def test_changing_the_prompt_changes_the_fingerprint_and_the_old_checkpoint_is_refused(tmp_path, monkeypatch):
+    from trialgraph import llm
+    from trialgraph.eval_runner import Checkpoint, StaleCheckpoint, run_fingerprint
+
+    args = ("tier_a", ["hybrid"], "anthropic/m", 0.0, "api")
+    before = run_fingerprint(*args)
+    path = tmp_path / "ck.jsonl"
+
+    async def fn(it):
+        return {"reply": "old prompt reply", "tokens": 1}
+
+    asyncio.run(Checkpoint(path, before).wrap("hybrid", fn)(_item()))
+    monkeypatch.setattr(llm, "SYSTEM_PROMPT", llm.SYSTEM_PROMPT + " changed")
+    after = run_fingerprint(*args)
+    assert after != before
+    with pytest.raises(StaleCheckpoint, match="different run"):
+        Checkpoint(path, after)
+
+
+def test_fingerprint_covers_split_systems_model_and_llm_source():
+    from trialgraph.eval_runner import run_fingerprint
+
+    base = ("tier_a", ["hybrid"], "m", 0.0, "api")
+    variants = [("tier_b", ["hybrid"], "m", 0.0, "api"), ("tier_a", ["dense"], "m", 0.0, "api"),
+                ("tier_a", ["hybrid"], "m2", 0.0, "api"), ("tier_a", ["hybrid"], "m", 0.0, "cache:abc")]
+    assert len({run_fingerprint(*base), *(run_fingerprint(*v) for v in variants)}) == 5
+
+
+def test_replay_compare_rejects_results_from_another_checkout():
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("rc", root / "scripts/replay_compare.py")
+    rc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rc)
+    new = {"meta": {"run_fingerprint": "0" * 64, "llm_source": "cache", "llm_source_file": "data/llm_cache/tier_a.json.gz",
+                    "split": "tier_a", "llm_model": "anthropic/claude-sonnet-4-6", "llm_temperature": 0.0},
+           "summary": {"dense": {}, "hybrid": {}, "trialgraph": {}, "longctx": {}}}
+    assert rc.fresh_run(new) is False
+    assert rc.fresh_run({"meta": {}, "summary": {}}) is False
