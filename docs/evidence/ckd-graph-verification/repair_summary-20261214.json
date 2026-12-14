@@ -1,0 +1,1321 @@
+{
+ "trials": {
+  "NCT01130597": {
+   "expected": 205,
+   "stale_before": 84,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 38,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 38,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 4
+   },
+   "stale_after": 0
+  },
+  "NCT01147666": {
+   "expected": 231,
+   "stale_before": 91,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 38,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 38,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 10
+   },
+   "stale_after": 0
+  },
+  "NCT01219959": {
+   "expected": 157,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 4
+   },
+   "stale_after": 0
+  },
+  "NCT01235936": {
+   "expected": 180,
+   "stale_before": 97,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 40,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 40,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 12
+   },
+   "stale_after": 0
+  },
+  "NCT01244763": {
+   "expected": 221,
+   "stale_before": 86,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 40,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 40,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT01305200": {
+   "expected": 131,
+   "stale_before": 85,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 24,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 24,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 4,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 24
+   },
+   "stale_after": 0
+  },
+  "NCT01320202": {
+   "expected": 182,
+   "stale_before": 84,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 30,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 30,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 20
+   },
+   "stale_after": 0
+  },
+  "NCT01219855": {
+   "expected": 106,
+   "stale_before": 6,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "USES_INTERVENTION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT01322347": {
+   "expected": 182,
+   "stale_before": 84,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 30,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 30,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 20
+   },
+   "stale_after": 0
+  },
+  "NCT01377467": {
+   "expected": 157,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 42,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 42,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 8
+   },
+   "stale_after": 0
+  },
+  "NCT01381094": {
+   "expected": 223,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 58,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 37
+   },
+   "stale_after": 0
+  },
+  "NCT01382212": {
+   "expected": 137,
+   "stale_before": 91,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 42,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 42,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT01414075": {
+   "expected": 201,
+   "stale_before": 97,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 52,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 42
+   },
+   "stale_after": 0
+  },
+  "NCT01473407": {
+   "expected": 275,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 48,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 47
+   },
+   "stale_after": 0
+  },
+  "NCT01473420": {
+   "expected": 276,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 54,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 41
+   },
+   "stale_after": 0
+  },
+  "NCT01493024": {
+   "expected": 151,
+   "stale_before": 79,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 34,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 34,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT01503021": {
+   "expected": 183,
+   "stale_before": 89,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 12
+   },
+   "stale_after": 0
+  },
+  "NCT01587898": {
+   "expected": 318,
+   "stale_before": 180,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 86,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 86,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT01587924": {
+   "expected": 247,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 46,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 46,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT01621178": {
+   "expected": 220,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 58,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 37
+   },
+   "stale_after": 0
+  },
+  "NCT01628107": {
+   "expected": 189,
+   "stale_before": 95,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT01628120": {
+   "expected": 189,
+   "stale_before": 95,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT01887600": {
+   "expected": 347,
+   "stale_before": 198,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 106,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 90
+   },
+   "stale_after": 0
+  },
+  "NCT01906489": {
+   "expected": 264,
+   "stale_before": 195,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 94,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 94,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT01946841": {
+   "expected": 101,
+   "stale_before": 2,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "USES_INTERVENTION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT01977482": {
+   "expected": 206,
+   "stale_before": 80,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT01977573": {
+   "expected": 225,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 60,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 35
+   },
+   "stale_after": 0
+  },
+  "NCT02019719": {
+   "expected": 191,
+   "stale_before": 81,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 5
+   },
+   "stale_after": 0
+  },
+  "NCT02021318": {
+   "expected": 385,
+   "stale_before": 198,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 122,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 74
+   },
+   "stale_after": 0
+  },
+  "NCT02052310": {
+   "expected": 205,
+   "stale_before": 64,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 28,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 28,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 4
+   },
+   "stale_after": 0
+  },
+  "NCT02075463": {
+   "expected": 193,
+   "stale_before": 95,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT02260193": {
+   "expected": 158,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 48,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 48
+   },
+   "stale_after": 0
+  },
+  "NCT02278341": {
+   "expected": 222,
+   "stale_before": 185,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 90,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 90,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT02341417": {
+   "expected": 154,
+   "stale_before": 67,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 28,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_OUTCOME": 28,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 7
+   },
+   "stale_after": 0
+  },
+  "NCT02506868": {
+   "expected": 222,
+   "stale_before": 71,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 32,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 32,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT02552888": {
+   "expected": 222,
+   "stale_before": 93,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 42,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 42,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT02620306": {
+   "expected": 78,
+   "stale_before": 4,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "USES_INTERVENTION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT02644941": {
+   "expected": 256,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 72,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 24
+   },
+   "stale_after": 0
+  },
+  "NCT02688764": {
+   "expected": 149,
+   "stale_before": 100,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 46,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_OUTCOME": 46,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT02689206": {
+   "expected": 273,
+   "stale_before": 177,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 80,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 80,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 12
+   },
+   "stale_after": 0
+  },
+  "NCT02780726": {
+   "expected": 158,
+   "stale_before": 63,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 28,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 28,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT02791763": {
+   "expected": 454,
+   "stale_before": 278,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 132,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 132,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 7
+   },
+   "stale_after": 0
+  },
+  "NCT02829320": {
+   "expected": 234,
+   "stale_before": 95,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT02876835": {
+   "expected": 285,
+   "stale_before": 181,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 82,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 82,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 12
+   },
+   "stale_after": 0
+  },
+  "NCT02879305": {
+   "expected": 281,
+   "stale_before": 96,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 72,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 21
+   },
+   "stale_after": 0
+  },
+  "NCT02940860": {
+   "expected": 146,
+   "stale_before": 86,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 40,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 40,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT02952092": {
+   "expected": 160,
+   "stale_before": 67,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 29,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 29,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT02964273": {
+   "expected": 174,
+   "stale_before": 100,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 5
+   },
+   "stale_after": 0
+  },
+  "NCT02969655": {
+   "expected": 232,
+   "stale_before": 86,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 5,
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 5
+   },
+   "stale_after": 0
+  },
+  "NCT02988973": {
+   "expected": 189,
+   "stale_before": 78,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT03029208": {
+   "expected": 229,
+   "stale_before": 97,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 46,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 46,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1
+   },
+   "stale_after": 0
+  },
+  "NCT03029247": {
+   "expected": 370,
+   "stale_before": 198,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 114,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 82
+   },
+   "stale_after": 0
+  },
+  "NCT03039205": {
+   "expected": 167,
+   "stale_before": 81,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 37,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 37,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT03054337": {
+   "expected": 184,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 52,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44
+   },
+   "stale_after": 0
+  },
+  "NCT03054350": {
+   "expected": 173,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 48,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 48
+   },
+   "stale_after": 0
+  },
+  "NCT03141983": {
+   "expected": 153,
+   "stale_before": 80,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT03180619": {
+   "expected": 415,
+   "stale_before": 199,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 102,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 95
+   },
+   "stale_after": 0
+  },
+  "NCT03262363": {
+   "expected": 45,
+   "stale_before": 4,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "USES_INTERVENTION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT03373461": {
+   "expected": 260,
+   "stale_before": 91,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 42,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 42,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT03386539": {
+   "expected": 208,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 66,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_OUTCOME": 29
+   },
+   "stale_after": 0
+  },
+  "NCT03408639": {
+   "expected": 181,
+   "stale_before": 70,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 24,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 24,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 12,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT03409107": {
+   "expected": 199,
+   "stale_before": 95,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT03446612": {
+   "expected": 355,
+   "stale_before": 198,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 106,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 87
+   },
+   "stale_after": 0
+  },
+  "NCT03457701": {
+   "expected": 180,
+   "stale_before": 73,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 28,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 28,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 11
+   },
+   "stale_after": 0
+  },
+  "NCT03534284": {
+   "expected": 173,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 48,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 47
+   },
+   "stale_after": 0
+  },
+  "NCT03612856": {
+   "expected": 353,
+   "stale_before": 199,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 104,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 90
+   },
+   "stale_after": 0
+  },
+  "NCT03799627": {
+   "expected": 264,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 56,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 38
+   },
+   "stale_after": 0
+  },
+  "NCT03819153": {
+   "expected": 148,
+   "stale_before": 93,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT03926117": {
+   "expected": 164,
+   "stale_before": 81,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 4
+   },
+   "stale_after": 0
+  },
+  "NCT03963895": {
+   "expected": 341,
+   "stale_before": 197,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 94,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 94,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT04123613": {
+   "expected": 191,
+   "stale_before": 72,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 32,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 32,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT04515849": {
+   "expected": 173,
+   "stale_before": 72,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 24,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 24,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 10,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 2,
+    "USES_INTERVENTION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT04571619": {
+   "expected": 182,
+   "stale_before": 100,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 52,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44
+   },
+   "stale_after": 0
+  },
+  "NCT04622709": {
+   "expected": 922,
+   "stale_before": 800,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 428,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 369
+   },
+   "stale_after": 0
+  },
+  "NCT04626323": {
+   "expected": 231,
+   "stale_before": 84,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 38,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 38,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT04626505": {
+   "expected": 256,
+   "stale_before": 100,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 54,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 42
+   },
+   "stale_after": 0
+  },
+  "NCT04707573": {
+   "expected": 269,
+   "stale_before": 95,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 2
+   },
+   "stale_after": 0
+  },
+  "NCT04724837": {
+   "expected": 220,
+   "stale_before": 47,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 16,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 16,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 10
+   },
+   "stale_after": 0
+  },
+  "NCT04741074": {
+   "expected": 274,
+   "stale_before": 100,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 52,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44
+   },
+   "stale_after": 0
+  },
+  "NCT04769687": {
+   "expected": 102,
+   "stale_before": 2,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "USES_INTERVENTION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT04968184": {
+   "expected": 149,
+   "stale_before": 94,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT05182840": {
+   "expected": 211,
+   "stale_before": 98,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 60,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 34
+   },
+   "stale_after": 0
+  },
+  "NCT05254002": {
+   "expected": 150,
+   "stale_before": 97,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 4,
+    "HAS_DESIGNATION": 44,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 44,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT05485961": {
+   "expected": 123,
+   "stale_before": 88,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 40,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 40,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT05682326": {
+   "expected": 206,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 62,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 34
+   },
+   "stale_after": 0
+  },
+  "NCT05746559": {
+   "expected": 143,
+   "stale_before": 81,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 36,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 36,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 3,
+    "SPONSORED_BY": 1
+   },
+   "stale_after": 0
+  },
+  "NCT05797506": {
+   "expected": 157,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 46,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 46,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT05936151": {
+   "expected": 139,
+   "stale_before": 89,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 38,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 38,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 5,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 3
+   },
+   "stale_after": 0
+  },
+  "NCT06058585": {
+   "expected": 212,
+   "stale_before": 61,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 25,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 25,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 6
+   },
+   "stale_after": 0
+  },
+  "NCT06337838": {
+   "expected": 200,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 50,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 45
+   },
+   "stale_after": 0
+  },
+  "NCT06552169": {
+   "expected": 201,
+   "stale_before": 90,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 3,
+    "HAS_DESIGNATION": 20,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 20,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 40,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 1
+   },
+   "stale_after": 0
+  },
+  "NCT06578078": {
+   "expected": 174,
+   "stale_before": 72,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 1,
+    "HAS_DESIGNATION": 31,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 31,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 5
+   },
+   "stale_after": 0
+  },
+  "NCT07029503": {
+   "expected": 189,
+   "stale_before": 99,
+   "stale_by_type": {
+    "HAS_DESIGNATION": 49,
+    "FIRST_POSTED": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 48
+   },
+   "stale_after": 0
+  },
+  "NCT07119372": {
+   "expected": 232,
+   "stale_before": 66,
+   "stale_by_type": {
+    "HAS_INTERVENTION_TYPE": 2,
+    "HAS_DESIGNATION": 23,
+    "FIRST_POSTED": 1,
+    "HAS_MAX_AGE": 1,
+    "HAS_MIN_AGE": 1,
+    "HAS_OUTCOME": 23,
+    "HAS_PHASE": 1,
+    "HAS_STUDY_DESIGN": 1,
+    "REQUIRES_CRITERION": 8,
+    "SPONSORED_BY": 1,
+    "TARGETS_CONDITION": 4
+   },
+   "stale_after": 0
+  }
+ },
+ "by_type": {
+  "HAS_DESIGNATION": 4870,
+  "FIRST_POSTED": 89,
+  "HAS_MIN_AGE": 86,
+  "HAS_OUTCOME": 4333,
+  "HAS_PHASE": 61,
+  "HAS_STUDY_DESIGN": 61,
+  "REQUIRES_CRITERION": 331,
+  "HAS_MAX_AGE": 41,
+  "HAS_INTERVENTION_TYPE": 86,
+  "SPONSORED_BY": 9,
+  "TARGETS_CONDITION": 38,
+  "USES_INTERVENTION": 12
+ }
+}

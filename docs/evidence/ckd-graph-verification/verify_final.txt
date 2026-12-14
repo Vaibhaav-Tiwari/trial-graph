@@ -1,0 +1,37 @@
+{
+ "counts": {},
+ "lint": [],
+ "critical": 0,
+ "entity_types": {
+  "EligibilityCriterion": 19801,
+  "OutcomeMeasure": 11835,
+  "Constraint": 2213,
+  "Variable": 1516,
+  "Intervention": 1017,
+  "Trial": 876,
+  "FirstPosted": 761,
+  "Condition": 566,
+  "Sponsor": 415,
+  "StudyDesign": 73,
+  "InterventionType": 10,
+  "OutcomeDesignation": 4,
+  "Phase": 3,
+  "ParseStatus": 2
+ },
+ "edges": {
+  "FIRST_POSTED": 876,
+  "HAS_CONSTRAINT": 5667,
+  "INCLUDES_VARIABLE": 1560,
+  "EXCLUDES_VARIABLE": 3630,
+  "CONSTRAINS": 5698,
+  "OF_VARIABLE": 2213,
+  "HAS_PARSE_STATUS": 16477,
+  "REQUIRES_CRITERION": 22321
+ },
+ "consistency_groups": 1598,
+ "mismatches": {},
+ "egfr_trials": {
+  "inclusion": 179,
+  "exclusion": 30
+ }
+}

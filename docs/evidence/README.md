@@ -1,0 +1,31 @@
+# Evidence copied into the repository
+
+These files were produced outside the repository by the worker sessions that ran each check. They are copied
+here unchanged so a reader can open them. Paths inside them (for example `/tmp/...`, `~/trialgraph-data/...`,
+screenshot folders) refer to the machine they ran on; screenshots are not included.
+
+| File | What it is | Produced by, when |
+|---|---|---|
+| [`ckd_v4_extraction_audit.md`](ckd_v4_extraction_audit.md) | Independent precision audit of the CKD criteria extraction (`ckd_criteria_v4.json`): 147/150 = 98.0% [94.3, 99.3], every error listed, unparsed-recall gap (24/50) | trial-graph-7, 2026-12-15 |
+| [`ckd_v4_audit_sample.json`](ckd_v4_audit_sample.json) | The seeded audit sample with every field judged | same |
+| [`serve-v2-verification-report.md`](serve-v2-verification-report.md) | Live app against the benchmark (347/347 agree), the 11-state failure matrix (70/70), property-based fuzz runs | trial-graph-4, PR #50, 2026-12-15 |
+| [`draft-check-evidence-ckd-v3.md`](draft-check-evidence-ckd-v3.md) | Protocol check worked examples on 203 CKD trials with the **v3** criteria (before the PR #52 fixes) | trial-graph-3, 2026-12-14 |
+| [`ckd-graph-verification/`](ckd-graph-verification/) | CKD graph repair and verification, summarized below | trial-graph-2, 2026-12-14 to 15 |
+
+## CKD graph repair and verification (`ckd-graph-verification/`)
+
+- `repair_summary-20261214.json`: 94 trials had relations that were no longer current, 10,017 in total; after
+  the repair (delete each affected trial's relations, then rewrite them) 0 were stale. 89 of the 94 lost them
+  to SelfGraph's chunked-write retirement on an upstream-main build (see `AGENTS.md`, Known issues); in the
+  other 5, only intervention edges were affected, from the ID canonicalization difference below.
+- `dedupe_interventions-20261215.json`: upstream SelfGraph main builds entity ids differently from 0.3.0
+  (micro sign µ U+00B5 becomes Greek μ U+03BC; `>`, `~`, `-` are kept). Writing one namespace with both
+  builds made 9 duplicate Intervention entities in those 5 trials. Each was checked to be referenced only by
+  its own trial and to have a 0.3.0 counterpart, then deleted (`deleted: 9`).
+- `final_verify.txt`: 39,092 entities; completeness over 876 trials: 94,596 expected relations, 0 missing,
+  0 failing trials, 0 extra current relations.
+- `verify_final.txt`: entity and edge counts by type, 0 critical lint issues, 0 consistency mismatches, eGFR
+  criteria in 179 inclusion and 30 exclusion trials.
+
+These verify the graph written with the **v3** criteria. PR #52's fixed `ckd_criteria_v4.json` changes 76
+trials; the graph is to be rewritten from it and re-verified.

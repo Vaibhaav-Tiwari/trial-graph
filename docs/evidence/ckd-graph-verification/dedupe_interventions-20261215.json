@@ -1,0 +1,177 @@
+{
+ "check1_only_own_trial": {
+  "intervention:cohort-1-ctap101-capsules-60μg": {
+   "incoming_from": [
+    "trial:nct01219855"
+   ],
+   "pass": true
+  },
+  "intervention:cohort-1-ctap101-capsules-90μg": {
+   "incoming_from": [
+    "trial:nct01219855"
+   ],
+   "pass": true
+  },
+  "intervention:cohort-2-ctap101-capsules-30μg": {
+   "incoming_from": [
+    "trial:nct01219855"
+   ],
+   "pass": true
+  },
+  "intervention:realdietrenal": {
+   "incoming_from": [
+    "trial:nct01946841"
+   ],
+   "pass": true
+  },
+  "intervention:fimsartan-60mg-~-120mg": {
+   "incoming_from": [
+    "trial:nct02620306"
+   ],
+   "pass": true
+  },
+  "intervention:losartan-50mg-~-100mg": {
+   "incoming_from": [
+    "trial:nct02620306"
+   ],
+   "pass": true
+  },
+  "intervention:curcumin-nfe2l2-a->-g": {
+   "incoming_from": [
+    "trial:nct03262363"
+   ],
+   "pass": true
+  },
+  "intervention:placebo-nfe2l2-a->-g": {
+   "incoming_from": [
+    "trial:nct03262363"
+   ],
+   "pass": true
+  },
+  "intervention:prebiotic-oraftisynergy1": {
+   "incoming_from": [
+    "trial:nct04769687"
+   ],
+   "pass": true
+  }
+ },
+ "check2_counterparts": {
+  "NCT01219855": {
+   "intervention:cohort-1-ctap101-capsules-60µg": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   },
+   "intervention:cohort-1-ctap101-capsules-90µg": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   },
+   "intervention:cohort-1-matching-sugar-capsule": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   },
+   "intervention:cohort-2-ctap101-capsules-30µg": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   },
+   "intervention:cohort-2-matching-sugar-capsule": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   }
+  },
+  "NCT01946841": {
+   "intervention:realdiet-renal": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:dietary-supplement"
+    ]
+   }
+  },
+  "NCT02620306": {
+   "intervention:fimsartan-60mg-120mg": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   },
+   "intervention:losartan-50mg-100mg": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:drug"
+    ]
+   }
+  },
+  "NCT03262363": {
+   "intervention:curcumin-nfe2l2-a-g": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:combination-product"
+    ]
+   },
+   "intervention:placebo-nfe2l2-a-g": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:combination-product"
+    ]
+   }
+  },
+  "NCT04769687": {
+   "intervention:placebo": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:dietary-supplement",
+     "interventiontype:other",
+     "interventiontype:radiation",
+     "interventiontype:drug",
+     "interventiontype:combination-product",
+     "interventiontype:biological"
+    ]
+   },
+   "intervention:prebiotic-orafti-synergy1": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:biological"
+    ]
+   },
+   "intervention:probiotic-vivomixx": {
+    "exists": true,
+    "trial_edge_current": true,
+    "intervention_type": [
+     "interventiontype:biological"
+    ]
+   }
+  }
+ },
+ "deleted": [
+  "intervention:cohort-1-ctap101-capsules-60μg",
+  "intervention:cohort-1-ctap101-capsules-90μg",
+  "intervention:cohort-2-ctap101-capsules-30μg",
+  "intervention:curcumin-nfe2l2-a->-g",
+  "intervention:fimsartan-60mg-~-120mg",
+  "intervention:losartan-50mg-~-100mg",
+  "intervention:placebo-nfe2l2-a->-g",
+  "intervention:prebiotic-oraftisynergy1",
+  "intervention:realdietrenal"
+ ]
+}
