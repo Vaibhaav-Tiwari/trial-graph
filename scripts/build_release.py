@@ -80,7 +80,8 @@ def _dates(corpus_dir: Path, criteria_file: Path) -> dict[str, str]:
     criteria_meta = json.loads(criteria_file.read_text())
     return {"corpus_frozen": corpus_dir.name,
             "criteria_generated_at": str(criteria_meta.get("generated_at", "unknown")),
-            "criteria_version": str(criteria_meta.get("version", criteria_file.stem))}
+            "criteria_version": str(criteria_meta.get("version", criteria_file.stem)),
+            "criteria_file": criteria_file.name}
 
 
 def release_notes(version: str, indication: str, manifest: dict, tar_name: str, tar_sha: str,
@@ -92,7 +93,11 @@ def release_notes(version: str, indication: str, manifest: dict, tar_name: str, 
         "",
         f"The frozen `{indication}` indication corpus, so a fresh clone can rebuild `trialgraph_{indication}` with "
         "no CT.gov requests and no extraction spend: `make fetch-data DATA_VERSION=" + version + "`, then "
-        f"`make ingest-indication IND={indication}`.",
+        f"`make up-ind && make ingest-indication IND={indication}` (trial records), then "
+        f"`make ingest-criteria IND={indication} CRITERIA=data/cache/criteria/{manifest['dates']['criteria_file']}` "
+        "(normalized criteria). No ingest reads the version histories yet. `make setup` patches SelfGraph to the "
+        "build listed below. To restore the verified graph instead of rebuilding it, use `make fetch-graph` "
+        "with the graph snapshot asset of the same release.",
         "",
         "## Source and attribution",
         "",
@@ -114,6 +119,7 @@ def release_notes(version: str, indication: str, manifest: dict, tar_name: str, 
         f"- extraction cache: {c['extract_entries']} entries (`data/cache/criteria/`)",
         f"- {c['files']} files in total; `MANIFEST.json` in the tarball lists each with its SHA-256",
         "",
+        *_build_section(manifest.get("build")),
         ("The benchmark data for `make eval-replay` (tier_a records, QA set, LLM replay cache) is in the repository "
         "itself and is not part of this asset."),
         "",
@@ -126,8 +132,17 @@ def release_notes(version: str, indication: str, manifest: dict, tar_name: str, 
     ])
 
 
+def _build_section(build: dict | None) -> list[str]:
+    """Release-notes lines for the optional build record (the graph build these inputs were verified with)."""
+    if not build:
+        return []
+    lines = ["## Graph build these inputs were verified with", ""]
+    lines += [f"- {k}: {json.dumps(v) if isinstance(v, (dict, list)) else v}" for k, v in build.items()]
+    return lines + [""]
+
+
 def build_release(version: str, *, indication: str, corpus_dir: Path, history_dir: Path, criteria_file: Path,
-                  extract_cache: Path, out_dir: Path) -> Path:
+                  extract_cache: Path, out_dir: Path, build: dict | None = None) -> Path:
     """Write the tarball, SHA256SUMS and RELEASE_NOTES.md into ``out_dir``; return the tarball path."""
     if not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z._-]*", version):
         raise ValueError(f"bad version {version!r}")
@@ -147,6 +162,8 @@ def build_release(version: str, *, indication: str, corpus_dir: Path, history_di
               "extract_entries": len(ext.get("entries", {}))}
     manifest = {"version": version, "indication": indication, "counts": counts,
                 "dates": _dates(corpus_dir, criteria_file), "files": files}
+    if build:
+        manifest["build"] = build
     out_dir.mkdir(parents=True, exist_ok=True)
     tar_name = f"{ASSET_PREFIX}-{version}.tar.gz"
     tar_path = out_dir / tar_name
@@ -168,10 +185,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--indication", required=True)
     for flag in ("--corpus-dir", "--history-dir", "--criteria-file", "--extract-cache", "--out-dir"):
         ap.add_argument(flag, type=Path, required=True)
+    ap.add_argument("--build-info", type=Path, help="JSON recorded as the manifest's 'build' (graph build, verification)")
     a = ap.parse_args(argv)
     tar = build_release(a.version, indication=a.indication, corpus_dir=a.corpus_dir.expanduser(),
                         history_dir=a.history_dir.expanduser(), criteria_file=a.criteria_file.expanduser(),
-                        extract_cache=a.extract_cache.expanduser(), out_dir=a.out_dir.expanduser())
+                        extract_cache=a.extract_cache.expanduser(), out_dir=a.out_dir.expanduser(),
+                        build=json.loads(a.build_info.read_text()) if a.build_info else None)
     print(f"wrote {tar} ({tar.stat().st_size} bytes), {a.out_dir / 'SHA256SUMS'}, {a.out_dir / 'RELEASE_NOTES.md'}")
     return 0
 

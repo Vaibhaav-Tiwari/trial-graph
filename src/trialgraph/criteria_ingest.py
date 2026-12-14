@@ -124,10 +124,16 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
                           version: str, batch: int = 100, progress_every: int = 25) -> dict[str, int]:
     """Write the criteria structure for ``ncts`` into the indication namespace on the indication node."""
     from trialgraph.contracts import BENCHMARK_NAMESPACE
-    from trialgraph.ingest import open_graph, require_chunk_safe_selfgraph, selfgraph_install
+    from trialgraph.ingest import (
+        open_graph,
+        require_chunk_safe_selfgraph,
+        require_seek_patched_selfgraph,
+        selfgraph_install,
+    )
 
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"criteria ingest never writes to {BENCHMARK_NAMESPACE}")
+    require_seek_patched_selfgraph()
     out = {"trials": 0, "entities": 0, "relations": 0, "retired": 0}
     start = time.perf_counter()
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:

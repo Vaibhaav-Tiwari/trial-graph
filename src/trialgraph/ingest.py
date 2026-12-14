@@ -435,6 +435,7 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
 
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"indication ingest never writes to {BENCHMARK_NAMESPACE}")
+    require_seek_patched_selfgraph()
     out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0}
     start = time.perf_counter()
     # Indication data lives on its own node (docker-compose.ind.yml), never the benchmark node.
@@ -540,15 +541,57 @@ async def require_chunk_safe_selfgraph(chunks: int) -> None:
         )
 
 
+def selfgraph_patch_state() -> tuple[str | None, str | None]:
+    """(patched build, note): the build only when the installed hydradb.py has the marker's patched SHA-256.
+
+    The marker (selfgraph/_trialgraph_build.json, from scripts/patch_selfgraph.py) is not in selfgraph's RECORD,
+    so a reinstall can bring the stock file back and leave the marker behind. The file's hash decides.
+    """
+    import hashlib
+    import json
+    from importlib import metadata
+    from pathlib import Path
+
+    dist = metadata.distribution("selfgraph")
+    marker = Path(dist.locate_file("selfgraph/_trialgraph_build.json"))
+    if not marker.exists():
+        return None, None
+    info = json.loads(marker.read_text())
+    target = Path(dist.locate_file(f"selfgraph/{info['file']}"))
+    if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == info["sha256_after"]:
+        return info["build"], None
+    return None, f"stale patch marker: {info['file']} is not the patched file; run make setup"
+
+
+def require_seek_patched_selfgraph() -> None:
+    """Refuse an indication write without the keyed-seek build that wrote the indication graph.
+
+    Stock 0.3.0 timed out at the CKD namespace's size, and every source records the build that wrote it, so a
+    mixed graph would carry wrong provenance. TRIALGRAPH_ALLOW_STOCK_SELFGRAPH=1 overrides on purpose.
+    """
+    import os
+
+    if os.environ.get("TRIALGRAPH_ALLOW_STOCK_SELFGRAPH") == "1":
+        return
+    build, note = selfgraph_patch_state()
+    if build is None:
+        raise RuntimeError("indication ingest needs the patched SelfGraph build (0.3.0+seek-11a2417122); "
+                           f"{note or 'it is not installed'}. Run make setup, or set "
+                           "TRIALGRAPH_ALLOW_STOCK_SELFGRAPH=1 to write with stock SelfGraph on purpose.")
+
+
 def selfgraph_install() -> str:
     """How selfgraph was installed, for source metadata: 'index <version>' or the direct URL (and commit) it came from."""
     import json
-    from importlib.metadata import distribution
+    from importlib import metadata
 
-    dist = distribution("selfgraph")
+    dist = metadata.distribution("selfgraph")
     raw = dist.read_text("direct_url.json")
     if not raw:
-        return f"index {dist.version}"
+        build, note = selfgraph_patch_state()
+        if build:
+            return f"index {dist.version} patched: {build}"
+        return f"index {dist.version}" + (f" ({note})" if note else "")
     info = json.loads(raw)
     commit = (info.get("vcs_info") or {}).get("commit_id")
     return f"{dist.version} from {info.get('url')}" + (f" @ {commit}" if commit else "")
