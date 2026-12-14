@@ -1,0 +1,362 @@
+"""SelfGraph LLM extraction for clauses the rules don't handle, with a clause-hash cache and a hard budget.
+
+The model fills a strict output schema (variable, operator, value, unit, category, confidence) for a numbered
+batch of clauses. Its reply is checked before anything is kept. A clause becomes unparsed when:
+- the reply fails the schema, or leaves the clause out;
+- any of its criteria is below ``CONFIDENCE_MIN``, or names a variable that is not a lowercase slug;
+- a numeric value does not appear verbatim in the clause, so the model cannot convert or compute values;
+- a present/absent criterion carries a value or unit;
+- a number in the clause is used by no criterion, so a qualifier such as "in the past 6 months" was dropped.
+A line ending in ":" introduces a list and is unparsed without a call.
+One bad criterion makes the whole clause unparsed, so a clause is never half represented.
+
+Cost control:
+- every clause is cached by ``sha256(EXTRACTOR_VERSION, kind, text)``, so it is extracted once;
+- ``estimate_cost`` prices the cache misses before a run;
+- before each call the guard reserves the call's worst case (input tokens plus ``MAX_OUTPUT_TOKENS``) and
+  raises if spend so far plus that reservation would pass ``budget_usd``. After the call the reservation is
+  replaced by the call's actual cost when the client reports one.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import math
+import os
+import re
+import tempfile
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ValidationError as PydanticValidationError
+
+from trialgraph.config import Settings
+from trialgraph.contracts import CONFIDENCE_MIN, Category, CriterionProps, Evidence, Kind, Operator
+
+EXTRACTOR_VERSION = 1
+MAX_OUTPUT_TOKENS = 4096
+BATCH_SIZE = 15
+CONCURRENCY = 4
+# Claude tokenizes English a little less compactly than cl100k; the reservation pads the input count.
+TOKEN_PAD = 1.25
+UNPARSED_CONFIDENCE = 0.0
+
+Item = tuple[str, Kind, Evidence]
+Price = Callable[[str, str], float]
+
+
+class ExtractedCriterion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    variable: str = Field(description="snake_case key, e.g. egfr, type_2_diabetes, prior_sglt2_inhibitor")
+    operator: Operator
+    value: float | str | None = Field(default=None, description="the number exactly as written, else null")
+    unit: str | None = Field(default=None, description="the unit exactly as written, else null")
+    category: Category
+    confidence: float = Field(ge=0.0, le=1.0)
+
+
+class ClauseOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    index: int
+    parseable: bool
+    criteria: list[ExtractedCriterion] = []
+
+
+class BatchOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    clauses: list[ClauseOut]
+
+
+SYSTEM_PROMPT = """You normalize clinical trial eligibility clauses into typed criteria.
+
+For each numbered clause, return whether it can be represented exactly, and if so its criteria:
+- variable: a lowercase snake_case name for what is tested (egfr, uacr, type_2_diabetes, kidney_transplant,
+  prior_sglt2_inhibitor, dialysis, nyha_class).
+- operator: one of < <= > >= == != present absent. Keep the direction written in the clause. The clause's
+  kind (inclusion or exclusion) is given; do not invert it. "History of X" in an exclusion clause is
+  variable x, operator present.
+- value and unit: copy the number and unit exactly as written. Never convert units, never compute a value,
+  never supply a unit that is not written. present/absent criteria have no value and no unit.
+- category: demographic, lab, disease, prior_therapy, comorbidity, procedure or other.
+- confidence: your probability, 0 to 1, that the criteria represent the clause exactly.
+
+Split a clause into several criteria only when the split keeps its meaning: "A and B" in an inclusion
+clause, "A or B" in an exclusion clause. Otherwise, and whenever the clause is vague, conditional ("unless",
+"if", "in the investigator's opinion"), or not fully captured, set parseable to false with no criteria.
+Do not guess."""
+
+
+def clause_key(text: str, kind: Kind) -> str:
+    return hashlib.sha256(f"{EXTRACTOR_VERSION}\n{kind}\n{text}".encode()).hexdigest()
+
+
+class ExtractCache:
+    """Extraction results keyed by ``clause_key``, in one JSON file written atomically."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = path or Settings.from_env().cache_dir / "criteria" / f"extract_v{EXTRACTOR_VERSION}.json"
+        self.entries: dict[str, dict[str, Any]] = {}
+        if self.path.exists():
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if data.get("version") == EXTRACTOR_VERSION:
+                self.entries = data["entries"]
+
+    def __len__(self) -> int:
+        return len(self.entries)
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.entries
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        return self.entries.get(key)
+
+    def put(self, key: str, entry: dict[str, Any]) -> None:
+        self.entries[key] = entry
+
+    def save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".extract-", suffix=".json")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"version": EXTRACTOR_VERSION, "entries": self.entries}, f, sort_keys=True)
+        os.replace(tmp, self.path)
+
+
+def build_user_prompt(batch: Sequence[tuple[str, Kind]]) -> str:
+    lines = [f"[{i}] ({kind}) | {' '.join(text.split())}" for i, (text, kind) in enumerate(batch)]
+    return "Clauses:\n" + "\n".join(lines)
+
+
+# --- pricing ----------------------------------------------------------------------------------------------
+
+
+def _prices(model: str) -> tuple[float, float]:
+    import litellm
+
+    entry = litellm.model_cost.get(model.split("/", 1)[-1])
+    if not entry or entry.get("input_cost_per_token") is None:
+        raise RuntimeError(f"no price for {model} in litellm's table; set a price before extracting")
+    return float(entry["input_cost_per_token"]), float(entry["output_cost_per_token"])
+
+
+def worst_case_price(model: str = "claude-sonnet-4-6", *, output_tokens: int = MAX_OUTPUT_TOKENS) -> Price:
+    """Upper bound of one call: padded input tokens plus ``output_tokens`` of output."""
+    from trialgraph.llm import count_tokens
+
+    in_price, out_price = _prices(model)
+    return lambda system, user: (count_tokens(system + user) * TOKEN_PAD * in_price + output_tokens * out_price)
+
+
+def expected_price(model: str = "claude-sonnet-4-6", *, output_tokens_per_clause: int = 90) -> Price:
+    """Expected cost of one call, for the pre-run estimate: output sized by the number of clauses."""
+    from trialgraph.llm import count_tokens
+
+    in_price, out_price = _prices(model)
+
+    def price(system: str, user: str) -> float:
+        n = sum(1 for line in user.splitlines() if line.startswith("["))
+        return count_tokens(system + user) * TOKEN_PAD * in_price + (40 + n * output_tokens_per_clause) * out_price
+
+    return price
+
+
+# --- LLM client -------------------------------------------------------------------------------------------
+
+
+class ExtractionLLM:
+    """A SelfGraph ``LLMClient`` (``generate(system=, user=, output=)``) with an output cap and per-call cost.
+
+    It uses the same instructor-over-litellm path as SelfGraph's own client, built from the project's LLM
+    settings (``LLM_PROVIDER``, ``LLM_MODEL``, ``LLM_API_KEY``). SelfGraph's client cannot cap output tokens
+    or report cost, which the budget guard needs.
+    """
+
+    def __init__(self, settings: Settings | None = None, *, max_tokens: int = MAX_OUTPUT_TOKENS) -> None:
+        import instructor
+        import litellm
+
+        settings = settings or Settings.from_env()
+        self.api_key = settings.require_llm_key()
+        model = settings.llm_model
+        self.model = model if "/" in model else f"{settings.llm_provider}/{model}"
+        self.max_tokens = max_tokens
+        litellm.suppress_debug_info = True
+        self._client = instructor.from_litellm(litellm.acompletion, mode=instructor.Mode.TOOLS)
+
+    async def generate_with_cost(self, *, system: str, user: str, output: type[BaseModel]):
+        import litellm
+
+        from trialgraph.llm import supports_temperature_zero
+
+        result, completion = await self._client.chat.completions.create_with_completion(
+            model=self.model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            response_model=output,
+            max_tokens=self.max_tokens,
+            max_retries=1,
+            api_key=self.api_key,
+            **({"temperature": 0.0} if supports_temperature_zero(self.model) else {}),
+        )
+        try:
+            cost = float(litellm.completion_cost(completion_response=completion))
+        except Exception:  # noqa: BLE001 - model missing from litellm's price table
+            cost = None
+        return result, cost
+
+    async def generate(self, *, system: str, user: str, output: type[BaseModel]):
+        result, _ = await self.generate_with_cost(system=system, user=user, output=output)
+        return result
+
+
+# --- validation -------------------------------------------------------------------------------------------
+
+_SLUG = re.compile(r"^[a-z][a-z0-9_]*$")
+_NUM = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?")
+
+
+def _numbers_in(text: str) -> set[float]:
+    return {float(m.group().replace(",", "")) for m in _NUM.finditer(text.replace("\\", ""))}
+
+
+def _check(clause: ClauseOut | None, text: str) -> list[dict[str, Any]] | None:
+    """The clause's criteria as plain dicts, or None when the clause must be unparsed."""
+    if clause is None or not clause.parseable or not clause.criteria:
+        return None
+    numbers = _numbers_in(text)
+    out = []
+    for c in clause.criteria:
+        if c.confidence < CONFIDENCE_MIN or not _SLUG.match(c.variable):
+            return None
+        if c.operator in ("present", "absent"):
+            if c.value is not None or c.unit is not None:
+                return None
+        elif isinstance(c.value, (int, float)):
+            if float(c.value) not in numbers:
+                return None
+        elif c.value is None:
+            return None
+        out.append(c.model_dump())
+    # Every number in the clause must be accounted for, or a qualifier was dropped ("in the past 6 months").
+    used = {float(c.value) for c in clause.criteria if isinstance(c.value, (int, float))}
+    used |= {float(n) for c in clause.criteria for n in re.findall(r"\d+(?:\.\d+)?", f"{c.variable} {c.value} {c.unit}")}
+    if numbers - used:
+        return None
+    return out
+
+
+def _props(entry: dict[str, Any] | None, kind: Kind, evidence: Evidence) -> list[CriterionProps]:
+    criteria = (entry or {}).get("criteria")
+    if not criteria:
+        return [CriterionProps(kind=kind, category="other", parse_status="unparsed",
+                               confidence=(entry or {}).get("confidence", UNPARSED_CONFIDENCE),
+                               parser="selfgraph", evidence=evidence)]
+    out = []
+    for c in criteria:
+        value = c["value"]
+        out.append(CriterionProps(kind=kind, category=c["category"], parse_status="parsed",
+                                  confidence=c["confidence"], variable=c["variable"], operator=c["operator"],
+                                  value=float(value) if isinstance(value, int) else value, unit=c["unit"],
+                                  parser="selfgraph", evidence=evidence))
+    return out
+
+
+# --- runs -------------------------------------------------------------------------------------------------
+
+
+def is_lead_in(text: str) -> bool:
+    """A line that introduces a list ("Patients must either:") is incomplete by itself; it is never sent."""
+    return text.rstrip().endswith(":")
+
+
+def _batches(items: Sequence[Item], cache: ExtractCache, batch_size: int) -> list[list[tuple[str, Kind]]]:
+    """Distinct cache misses, in input order, cut into batches."""
+    seen: set[str] = set()
+    misses: list[tuple[str, Kind]] = []
+    for text, kind, _ev in items:
+        key = clause_key(text, kind)
+        if is_lead_in(text):
+            continue
+        if key not in cache and key not in seen:
+            seen.add(key)
+            misses.append((text, kind))
+    return [misses[i:i + batch_size] for i in range(0, len(misses), batch_size)]
+
+
+def estimate_cost(items: Sequence[Item], *, cache: ExtractCache, price: Price | None = None,
+                  batch_size: int = BATCH_SIZE) -> float:
+    """Cost of extracting the clauses not in the cache, priced per call by ``price``."""
+    price = price or expected_price()
+    return sum(price(SYSTEM_PROMPT, build_user_prompt(b)) for b in _batches(items, cache, batch_size))
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+async def extract_clauses(
+    items: list[Item],
+    *,
+    llm: Any,
+    cache: ExtractCache,
+    budget_usd: float = 25.0,
+    price: Price | None = None,
+    batch_size: int = BATCH_SIZE,
+    concurrency: int = CONCURRENCY,
+    stats: dict[str, float] | None = None,
+) -> list[list[CriterionProps]]:
+    """Criteria for each item, from the cache or the LLM. Raises ``BudgetExceeded`` before passing the cap.
+
+    ``llm`` is a SelfGraph ``LLMClient``. When it also has ``generate_with_cost`` (``ExtractionLLM``), each
+    call's actual cost replaces its reservation; otherwise the worst-case reservation stays as the spend.
+    Batches finished before a stop are cached. ``stats``, when given, receives ``calls`` and ``spent_usd``.
+    """
+    price = price or worst_case_price()
+    batches = _batches(items, cache, batch_size)
+    state: dict[str, Any] = {"spent": 0.0, "calls": 0, "stopped": None}
+    gate = asyncio.Semaphore(concurrency)
+
+    async def run(batch: list[tuple[str, Kind]]) -> None:
+        async with gate:
+            if state["stopped"]:
+                return
+            user = build_user_prompt(batch)
+            reserve = price(SYSTEM_PROMPT, user)
+            if state["spent"] + reserve > budget_usd:
+                state["stopped"] = (
+                    f"extraction budget ${budget_usd:g} would be passed: spent ${state['spent']:.4f}, next call "
+                    f"may cost up to ${reserve:.4f}. Raise budget_usd only with the human's approval."
+                )
+                return
+            state["spent"] += reserve
+            state["calls"] += 1
+            cost = None
+            try:
+                if hasattr(llm, "generate_with_cost"):
+                    reply, cost = await llm.generate_with_cost(system=SYSTEM_PROMPT, user=user, output=BatchOut)
+                else:
+                    reply = await llm.generate(system=SYSTEM_PROMPT, user=user, output=BatchOut)
+                reply = BatchOut.model_validate(reply, from_attributes=True)
+            except PydanticValidationError:
+                reply = BatchOut(clauses=[])
+            if cost is not None and not math.isnan(cost):
+                state["spent"] += cost - reserve
+            by_index = {c.index: c for c in reply.clauses}
+            for i, (text, kind) in enumerate(batch):
+                cache.put(clause_key(text, kind), {"criteria": _check(by_index.get(i), text)})
+
+    try:
+        await asyncio.gather(*(run(b) for b in batches))
+    finally:
+        cache.save()
+        if stats is not None:
+            stats.update(calls=state["calls"], spent_usd=state["spent"])
+    if state["stopped"]:
+        raise BudgetExceeded(state["stopped"])
+
+    return [_props(cache.get(clause_key(text, kind)), kind, ev) for text, kind, ev in items]
