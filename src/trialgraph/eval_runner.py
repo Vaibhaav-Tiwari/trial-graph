@@ -418,7 +418,12 @@ async def run(args: argparse.Namespace) -> int:
     if args.render_only:
         return render_only(settings)
     llm: LLM | None = None
-    if not args.retrieval_only:
+    if args.record_cache or args.llm_cache:
+        from trialgraph.llm_cache import CachedLLM, RecordingLLM, load_cache
+
+        llm = (RecordingLLM(json.loads(Path(args.record_cache).read_text())) if args.record_cache
+               else CachedLLM(load_cache(Path(args.llm_cache))))
+    elif not args.retrieval_only:
         from trialgraph.llm import LiteLLM
 
         llm = LiteLLM(settings)
@@ -476,6 +481,8 @@ async def run(args: argparse.Namespace) -> int:
     async with open_graph(settings) as graph:
         await ensure_graph(graph, settings, args.split.split(",")[0])
         qa = TrialGraphQA(graph, llm)
+        if hasattr(llm, "system_name"):
+            llm.system_name = "trialgraph"
         print(f"TrialGraph: {len(items)} questions")
 
         async def tg(item: QAItem):
@@ -535,6 +542,8 @@ async def run(args: argparse.Namespace) -> int:
         if system not in systems:
             continue
         print(f"{LABELS[system]}: {len(items)} questions")
+        if hasattr(llm, "system_name"):
+            llm.system_name = system
         if system == "longctx" and items and not args.retrieval_only:
             # One call first writes the cached corpus prefix; the rest read it.
             first = await _gather(items[:1], lambda it: vector(it, "longctx"), 1)
@@ -569,6 +578,13 @@ async def run(args: argparse.Namespace) -> int:
         json.dumps({"meta": meta, "summary": summary, "records": records}, indent=2, default=str) + "\n")
     write_markdown(reports / "eval_summary.md", meta, summary, records)
     write_charts(reports / "charts", summary)
+    if args.record_cache:
+        from trialgraph.llm_cache import save_cache
+
+        save_cache(Path(args.cache_out), {"model": llm.model, "temperature": llm.temperature,
+                                          "built_from": "reports/eval_results.json", "entries": llm.entries})
+        print(f"LLM cache: {len(llm.entries)} prompts written to {args.cache_out}; "
+              f"{len(llm.unmatched)} prompts had no published reply")
     for s, r in summary.items():
         print(f"{LABELS[s]}: accuracy {r['accuracy']:.1%}, tokens {r['avg_retrieved_tokens']:.0f}, "
               f"p50 {r['latency_p50_ms']:.0f} ms")
@@ -586,6 +602,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="run with a model that rejects temperature 0 (not an official run)")
     p.add_argument("--render-only", action="store_true",
                    help="rebuild eval_summary.md and charts from the existing eval_results.json")
+    p.add_argument("--record-cache", metavar="RESULTS_JSON",
+                   help="build an LLM cache: answer each prompt with the published reply from this results file")
+    p.add_argument("--cache-out", default="data/llm_cache/tier_a.json.gz", help="where --record-cache writes")
+    p.add_argument("--llm-cache", metavar="CACHE_GZ",
+                   help="replay LLM calls from this cache; a cache miss fails instead of calling the API")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
     return asyncio.run(run(p.parse_args(argv)))
 
