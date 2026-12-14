@@ -377,3 +377,40 @@ def test_overview_numbers_and_chart_say_exactly_what_they_measure(browser):
     caption = page.inner_text("#bench-chart figcaption")
     assert "held-out half" in caption and "96.0%" in caption and "93.1%" in caption
     server.should_exit = True
+
+
+def test_accuracy_bars_are_drawn_to_scale(browser):
+    """Review on #61: flex shrink clamped the top bars to one length; each bar's width must be its value."""
+    url, _state, server = serve()
+    for w in (1280, 390):
+        page = browser.new_page(viewport={"width": w, "height": 844})
+        page.goto(f"{url}/#/benchmark")
+        page.wait_for_selector("#bench-chart .bar-row")
+        rows = page.evaluate("""[...document.querySelectorAll('#bench-chart .bar-row')].map(r => {
+            const t = r.querySelector('.bar-track'), cs = getComputedStyle(t);
+            const content = t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            return [parseFloat(r.querySelector('.bar-value').textContent) / 100,
+                    r.querySelector('.bar-mark').getBoundingClientRect().width / content]; })""")
+        for value, share in rows:
+            assert abs(value - share) < 0.01, (w, value, share)
+        widths = [s for _, s in rows]
+        assert len({round(x, 3) for x in widths}) == len(widths)  # no two bars clamped to one length
+        page.close()
+    server.should_exit = True
+
+
+def test_enter_in_the_picker_search_picks_a_question_not_the_form(browser):
+    """Review on #61: Enter in the search box submitted the question form and reran the previous question."""
+    url, state, server = serve()
+    page = page_at(browser, f"{url}/#/ask")
+    page.fill("#question", Q)
+    page.click("#view-ask .picker summary")
+    page.wait_for_selector("#view-ask .picker-item")
+    page.fill("#ask-picker-search", "Device")
+    page.wait_for_timeout(200)
+    expected = page.locator("#view-ask .picker-item").first.get_attribute("data-q")
+    page.press("#ask-picker-search", "Enter")
+    page.wait_for_selector("#metrics:not(.hidden)", timeout=20000)
+    assert page.input_value("#question") == expected  # the picked question ran, not the old one
+    assert state["calls"] == 1
+    server.should_exit = True

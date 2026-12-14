@@ -670,6 +670,14 @@ async function fillPicker(d) {
 document.querySelectorAll(".picker").forEach((d) => {
   d.addEventListener("toggle", () => { if (d.open) fillPicker(d); });
   d.querySelector("input").addEventListener("input", () => fillPicker(d));
+  // The picker sits inside the question form: Enter in its search box picks the first match instead of
+  // submitting the form (which would rerun, and bill, the question already in the box).
+  d.querySelector("input").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const first = d.querySelector(".picker-item");
+    if (first) first.click();
+  });
   d.addEventListener("click", (e) => {
     const b = e.target.closest(".picker-item");
     if (!b) return;
