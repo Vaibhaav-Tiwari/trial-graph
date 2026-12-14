@@ -30,6 +30,14 @@ const Strip = (() => {
   }
   function fmt(x) { return Number.isInteger(x) ? String(x) : String(+x.toFixed(2)); }
 
-  return { parseKey, mergeByValue, partsLabel, fmt };
+  /* Where a point's trial-count label goes: centred above the point. When the draft's red line passes through
+     this point (the draft equals the threshold), the label rises above the line's top end instead, so the line
+     does not cross it and it does not crowd the neighbouring labels. */
+  function countLabel(cx, cy, r, onDraft, lineTop) {
+    const above = cy - r - 4;
+    return { x: cx, y: onDraft ? Math.min(above, lineTop - 3) : above, anchor: "middle" };
+  }
+
+  return { parseKey, mergeByValue, partsLabel, fmt, countLabel };
 })();
 if (typeof module !== "undefined") module.exports = Strip;

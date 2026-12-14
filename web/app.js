@@ -751,7 +751,7 @@ function distributionStrip(c) {
   // Rank scale: thresholds evenly spaced in order (close values such as 59 and 60 stay readable); the draft
   // takes its own slot, or shares the slot of the threshold it equals.
   const slots = [...new Set(pts.map((p) => p.value).concat([draft]))].sort((a, b) => a - b);
-  const W = 560, H = 74, padX = 28, y = 30;
+  const W = 560, H = 80, padX = 28, y = 36, lineTop = y - 22;
   const x = (v) => (slots.length === 1 ? W / 2 : padX + (slots.indexOf(v) / (slots.length - 1)) * (W - 2 * padX));
   const maxN = Math.max(...pts.map((p) => p.n), 1);
   const circles = pts.map((p) => {
@@ -763,14 +763,15 @@ function distributionStrip(c) {
         <title>${esc(label)}</title>
         <circle cx="${x(p.value)}" cy="${y}" r="${r}"/>
         <text x="${x(p.value)}" y="${y + 30}" text-anchor="middle">${esc(Strip.fmt(p.value))}</text>
-        <text class="n" x="${x(p.value)}" y="${y - r - 4}" text-anchor="middle">${p.n}</text></g>`;
+        ${(() => { const L = Strip.countLabel(x(p.value), y, r, p.value === draft, lineTop);
+          return `<text class="n" x="${L.x}" y="${L.y}" text-anchor="${L.anchor}">${p.n}</text>`; })()}</g>`;
   }).join("");
   const dx = x(draft);
   return `<svg class="dist-strip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group"
       aria-label="Precedent thresholds for ${esc(varLabel(c.draft.variable))}, with the draft at ${esc(Strip.fmt(draft))}">
     <line class="axis" x1="${padX}" x2="${W - padX}" y1="${y}" y2="${y}"/>
     ${circles}
-    <line class="draft-mark" x1="${dx}" x2="${dx}" y1="${y - 22}" y2="${y + 16}"/>
+    <line class="draft-mark" x1="${dx}" x2="${dx}" y1="${lineTop}" y2="${y + 16}"/>
     <text class="draft-label" x="${dx}" y="${y + 40}" text-anchor="middle">draft ${esc(Strip.fmt(draft))}</text>
   </svg>`;
 }

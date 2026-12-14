@@ -43,3 +43,17 @@ def test_strip_js_is_loaded_and_used_by_the_page():
     assert '<script src="strip.js"></script>' in (web / "index.html").read_text()
     js = (web / "app.js").read_text()
     assert "Strip.mergeByValue(c.distribution)" in js and "Strip.partsLabel(p)" in js
+
+
+def test_count_label_moves_off_the_draft_line():
+    # point at cx=100, cy=36, r=14; the draft line runs from y=14 down through the point
+    away, on, small = run_node("[S.countLabel(100, 36, 14, false, 14), S.countLabel(100, 36, 14, true, 14), "
+                               "S.countLabel(100, 36, 4, true, 14)]")
+    assert away == {"x": 100, "y": 18, "anchor": "middle"}  # centred just above the point
+    assert on == {"x": 100, "y": 11, "anchor": "middle"}  # baseline above the line's top end (14), not crossed
+    assert small["y"] == 11  # a small point's label also rises above the line
+
+
+def test_strip_uses_count_label():
+    js = (STRIP.parent / "app.js").read_text()
+    assert "Strip.countLabel(x(p.value), y, r, p.value === draft, lineTop)" in js
