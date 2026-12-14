@@ -52,7 +52,7 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 
 | What | Where |
 |---|---|
-| Ontology: entity and relation types, synonyms, `max_count` endpoints | `src/trialgraph/schema.py:58` (`ENTITY_TYPES`), relations from line 125 |
+| Ontology: entity and relation types, synonyms, `max_count` endpoints | `src/trialgraph/schema.py:58` (`ENTITY_TYPES`), relations from line 153 |
 | Graph opened on HydraDB with strict schema validation | `src/trialgraph/ingest.py:448` (`open_graph`, `schema_mode="strict"` at line 455) |
 | Deterministic ingestion of each protocol version with its `event_time` | `src/trialgraph/ingest.py:343`, `src/trialgraph/ingest.py:429` (`insert.text`) |
 | Write batches of 25 relations (HydraDB full-scan workaround) | `src/trialgraph/ingest.py:412` |
