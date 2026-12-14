@@ -106,7 +106,7 @@ def test_query_and_compare_carry_the_computed_rows(routed_qa):
 
 
 INTERNAL = re.compile(r"Baseline [AB]\b|\btier_a\b|trialgraph_eval|\bW\d(\.\d)?\b|selfgraph\b|\bPPR\b|"
-                      r"graph_rag\b|_v2\b|neo4j://|bolt://|\bmake [a-z]|LLM_API_KEY|\.env\b")
+                      r"graph_rag\b|_v2\b|neo4j://|bolt://|\bmake [a-z]|LLM_API_KEY|TRIALGRAPH_[A-Z]|\.env\b")
 
 
 def _user_strings_in_js(text: str) -> list[str]:
