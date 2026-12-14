@@ -135,6 +135,26 @@ ENTITY_TYPES: list[dict] = [
         "description": "Whether a clause was normalized: parsestatus:parsed or parsestatus:unparsed.",
         "synonyms": ["parse status"],
     },
+    {
+        "name": "VariableAmendment",
+        "description": "That a trial amended one variable of one kind (W5.2); name '<variable>|<kind>'.",
+        "synonyms": ["variable amendment"],
+    },
+    {
+        "name": "AmendmentEvent",
+        "description": "One dated change to a trial's criterion (contracts.amendment_event_name).",
+        "synonyms": ["amendment", "protocol amendment"],
+    },
+    {
+        "name": "AmendmentDate",
+        "description": "The date a criterion change took effect, shared by changes on that day; its name is the ISO date.",
+        "synonyms": ["amendment date"],
+    },
+    {
+        "name": "HistoryCoverage",
+        "description": "How much of a trial's eligibility history is on disk (W5.1 coverage label).",
+        "synonyms": ["history coverage"],
+    },
     {"name": "Sponsor", "description": "The lead sponsor organization.", "synonyms": ["sponsor"]},
     {"name": "Phase", "description": "The trial phase, such as Phase 2.", "synonyms": ["trial phase"]},
     {
@@ -173,6 +193,13 @@ RELATION_TYPES: list[dict] = [
     _rel("OF_VARIABLE", "Constraint", "Variable", from_max=1),
     _rel("HAS_PARSE_STATUS", "EligibilityCriterion", "ParseStatus", from_max=1),
     _rel("FIRST_POSTED", "Trial", "FirstPosted", from_max=1),
+    # Shape A W5.2 amendments (see contracts.py).
+    _rel("HAS_VARIABLE_AMENDMENT", "Trial", "VariableAmendment"),
+    _rel("AMENDS_VARIABLE", "VariableAmendment", "Variable", from_max=1),
+    _rel("FIRST_AMENDED", "VariableAmendment", "AmendmentDate", from_max=1),
+    _rel("HAS_EVENT", "VariableAmendment", "AmendmentEvent"),
+    _rel("EFFECTIVE", "AmendmentEvent", "AmendmentDate", from_max=1),
+    _rel("HAS_COVERAGE", "Trial", "HistoryCoverage", from_max=1),
     _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
     _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),
 ]

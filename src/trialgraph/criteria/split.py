@@ -15,6 +15,7 @@ Differences from ``ingest._parse_criteria``:
 
 from __future__ import annotations
 
+import html
 import re
 
 from trialgraph.contracts import Kind
@@ -50,8 +51,24 @@ def _header_kind(line: str) -> str | None:
     return m.group(2).lower()
 
 
+_HTML_BLOCK = re.compile(r"</?(?:p|ul|ol|li|br|div)\b[^>]*>", re.IGNORECASE)
+
+
+def html_to_text(text: str) -> str:
+    """CT.gov history versions store eligibility as HTML; render it as the markdown-like text current records use
+    (list items become "* " lines). Text without HTML block tags is returned unchanged."""
+    if not _HTML_BLOCK.search(text):
+        return text
+    t = re.sub(r"<li\b[^>]*>", "\n* ", text, flags=re.IGNORECASE)
+    t = re.sub(r"<br\s*/?>|</?(?:p|ul|ol|li|div)\b[^>]*>", "\n", t, flags=re.IGNORECASE)
+    t = re.sub(r"<[^>]+>", "", t)
+    return html.unescape(t)
+
+
 def split_clauses(text: str) -> list[tuple[Kind, str]]:
-    """(kind, clause) for each clause, in order; text before any header is inclusion."""
+    """(kind, clause) for each clause, in order; text before any header is inclusion. HTML (history versions) is
+    rendered to text first."""
+    text = html_to_text(text)
     kind: Kind = "inclusion"
     out: list[tuple[Kind, str]] = []
     for raw in text.splitlines():

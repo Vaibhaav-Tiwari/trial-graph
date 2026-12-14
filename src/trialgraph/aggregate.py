@@ -33,9 +33,13 @@ from trialgraph.contracts import (
     KIND_VARIABLE_RELATION,
     AggResult,
     AggRow,
+    Amendment,
     Kind,
+    history_coverage_id,
+    parse_amendment_event_name,
     parse_constraint_name,
     parse_status_id,
+    variable_amendment_name,
     variable_id,
 )
 
@@ -55,7 +59,24 @@ _DIST = ("-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_
 _UNPARSED = ("-[r:RELATES]->(e:EligibilityCriterion)-[p:RELATES]->(s:ParseStatus {sid: $unparsed_id})",
              (" AND r.etype = 'REQUIRES_CRITERION' AND r.is_current = true AND p.etype = 'HAS_PARSE_STATUS' "
               "AND p.is_current = true"))
+# W5.2: amendments per variable. The amendment date must also sort before $before, so a held-out check never sees
+# a change made after its draft date.
+_AMENDED = ("-[h:RELATES]->(va:VariableAmendment)-[fa:RELATES]->(ad:AmendmentDate)",
+            (" AND h.etype = 'HAS_VARIABLE_AMENDMENT' AND h.is_current = true AND fa.etype = 'FIRST_AMENDED' "
+             "AND fa.is_current = true AND va.name IN $va_names AND ad.name < $before"))
+_EVENTS = ("-[h:RELATES]->(va:VariableAmendment)-[e:RELATES]->(ev:AmendmentEvent)-[ef:RELATES]->(ad:AmendmentDate)",
+           (" AND h.etype = 'HAS_VARIABLE_AMENDMENT' AND h.is_current = true AND e.etype = 'HAS_EVENT' "
+            "AND e.is_current = true AND ef.etype = 'EFFECTIVE' AND ef.is_current = true AND va.name IN $va_names "
+            "AND ad.name < $before"))
+_COVERED = ("-[c:RELATES]->(hc:HistoryCoverage {sid: $coverage_id})",
+            " AND c.etype = 'HAS_COVERAGE' AND c.is_current = true")
 _SCOPED: dict[str, tuple[tuple[str, str], str]] = {
+    "amended.count": (_AMENDED, " RETURN va.name AS k, count(*) AS n"),
+    "amended.members": (_AMENDED, " RETURN DISTINCT va.name AS k, t.sid AS t, h.sid AS rid"),
+    "amendment_events.members": (_EVENTS, (" RETURN DISTINCT va.name AS k, t.sid AS t, ev.sid AS ev, ev.name AS name, "
+                                          "e.sid AS rid")),
+    "covered.count": (_COVERED, " RETURN count(*) AS n"),
+    "covered.members": (_COVERED, " RETURN DISTINCT t.sid AS t"),
     "in_scope.count": (("", ""), " RETURN count(*) AS n"),
     "in_scope.members": (("", ""), " RETURN DISTINCT t.sid AS t"),
     "share.count": (_SHARE, " RETURN count(*) AS n"),
@@ -236,8 +257,63 @@ async def unparsed_clauses(graph, *, before: date | None) -> int:
     return int((await _run(graph, "unparsed.count", params))[0]["n"])
 
 
+async def history_covered(graph, *, before: date | None) -> AggRow:
+    """Trials in scope with full eligibility history (W5.1 label): the denominator of every amendment share."""
+    params = {"before": _before(before), "coverage_id": history_coverage_id("full history")}
+    n = int((await _run(graph, "covered.count", params))[0]["n"])
+    members = sorted({_nct(r["t"]) for r in await _run(graph, "covered.members", params)})
+    if len(members) != n:
+        raise RuntimeError(f"covered.count {n} != {len(members)} distinct members")
+    return AggRow(key="full history", value=n, members=members)
+
+
+async def amended_variables(graph, keys: list[tuple[str, Kind]], *, before: date | None,
+                            total: int) -> dict[tuple[str, Kind], AggResult]:
+    """For each (variable, kind): trials in scope that amended it before `before` (one row, key 'amended')."""
+    names = {variable_amendment_name(v, k): (v, k) for v, k in keys}
+    params = {"before": _before(before), "va_names": sorted(names)}
+    counts = {r["k"]: int(r["n"]) for r in await _run(graph, "amended.count", params)}
+    members: dict[str, set[str]] = {}
+    evidence: dict[str, set[str]] = {}
+    for r in await _run(graph, "amended.members", params):
+        members.setdefault(r["k"], set()).add(_nct(r["t"]))
+        evidence.setdefault(r["k"], set()).add(r["rid"])
+    out = {}
+    for name, key in names.items():
+        n, m = counts.get(name, 0), sorted(members.get(name, ()))
+        if len(m) != n:
+            raise RuntimeError(f"amended.count {n} != {len(m)} distinct members for {name}")
+        out[key] = AggResult(query_id="amended", params={"variable": key[0], "kind": key[1]}, before=before,
+                             total_trials=total, rows=[AggRow(key="amended", value=n, members=m,
+                                                              evidence=sorted(evidence.get(name, ())))])
+    return out
+
+
+async def amendment_events(graph, keys: list[tuple[str, Kind]], *,
+                           before: date | None) -> dict[tuple[str, Kind], list[Amendment]]:
+    """The dated changes behind amended_variables, newest first, each citing its HAS_EVENT relation."""
+    names = {variable_amendment_name(v, k): (v, k) for v, k in keys}
+    rows = await _run(graph, "amendment_events.members", {"before": _before(before), "va_names": sorted(names)})
+    out: dict[tuple[str, Kind], list[Amendment]] = {key: [] for key in names.values()}
+    for r in rows:
+        p = parse_amendment_event_name(r["name"])
+        vfrom, vto = (p["versions"].lstrip("v").split("-v") + [None])[:2]
+        out[names[r["k"]]].append(Amendment(
+            nct_id=_nct(r["t"]), date=date.fromisoformat(p["date"]), before_text=None, after_text=None,
+            coverage="full history", variable=p["variable"], kind=p["kind"], change=p["change"],
+            before_value=p["before_value"] or None, after_value=p["after_value"] or None,
+            version_from=int(vfrom) if vfrom else None, version_to=int(vto) if vto else None, evidence=[r["rid"]]))
+    for events in out.values():
+        events.sort(key=lambda a: (a.date, a.nct_id), reverse=True)
+    return out
+
+
 async def amended_variable(graph, variable: str, *, before: date | None) -> AggResult:
-    raise NotImplementedError("amended_variable is filled in by Shape A W5.2")
+    """Trials that amended `variable` before `before`, one row per kind (key 'amended|<kind>')."""
+    total = await _total(graph, before)
+    res = await amended_variables(graph, [(variable, "inclusion"), (variable, "exclusion")], before=before, total=total)
+    rows = [r.rows[0].model_copy(update={"key": f"amended|{kind}"}) for (_v, kind), r in sorted(res.items())]
+    return AggResult(query_id="amended", params={"variable": variable}, before=before, total_trials=total, rows=rows)
 
 
 # Benchmark (trialgraph_eval)

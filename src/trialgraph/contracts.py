@@ -193,12 +193,30 @@ class DraftPosition(BaseModel):
     comparable: int
 
 
+AmendmentChange = Literal["added", "removed", "threshold_changed", "uncertain"]
+
+
 class Amendment(BaseModel):
+    """One change to a trial's criteria on one variable between two consecutive eligibility versions (W5.2).
+
+    ``before_text``/``after_text`` are the clause quotes; ``before_value``/``after_value`` describe the bounds
+    ("egfr >= 30 mL/min/1.73m2"). "uncertain" marks an apparent add/remove where the other version has an unparsed
+    clause that mentions the variable: shown with that caveat, never counted.
+    """
+
     nct_id: str
     date: date
     before_text: str | None
     after_text: str | None
     coverage: str
+    variable: str | None = None
+    kind: Kind | None = None
+    change: AmendmentChange | None = None
+    before_value: str | None = None
+    after_value: str | None = None
+    version_from: int | None = None
+    version_to: int | None = None
+    evidence: list[str] = Field(default_factory=list)
 
 
 class CriterionResult(BaseModel):
@@ -210,6 +228,10 @@ class CriterionResult(BaseModel):
     amendments: list[Amendment]
     query_ids: list[str]
     note: str | None = None
+    # W5.2: precedent trials (with eligibility history, in scope) that amended this variable+kind, and how many
+    # precedents in scope have eligibility history at all (the denominator).
+    amended: AggRow | None = None
+    amended_of: int | None = None
 
 
 class Coverage(BaseModel):
@@ -226,3 +248,52 @@ class DraftCheckResponse(BaseModel):
     criteria: list[CriterionResult]
     unparsed: list[str]
     elapsed_ms: float
+
+
+# W5.2 amendment structure (dates are nodes because HydraDB Cypher can't filter properties; one VariableAmendment per
+# trial, variable and kind keeps count(*) exact without DISTINCT):
+#   Trial -[HAS_VARIABLE_AMENDMENT]-> VariableAmendment (name "<variable>|<kind>")
+#   VariableAmendment -[AMENDS_VARIABLE]-> Variable
+#   VariableAmendment -[FIRST_AMENDED]-> AmendmentDate (name YYYY-MM-DD: the trial's first counted change)
+#   VariableAmendment -[HAS_EVENT]-> AmendmentEvent (name: amendment_event_name) -[EFFECTIVE]-> AmendmentDate
+#   Trial -[HAS_COVERAGE]-> HistoryCoverage (history_coverage_id of the W5.1 label)
+# Only counted changes (added, removed, threshold_changed) are written, and only for trials with full history, so
+# "N of M precedents amended" has N within M.
+
+
+def variable_amendment_name(variable: str, kind: str) -> str:
+    return f"{variable}{_SEP}{kind}"
+
+
+def variable_amendment_id(nct_id: str, variable: str, kind: str) -> str:
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id(f"variableamendment:{nct_id.lower()}-{variable}-{kind[:3]}")
+
+
+def amendment_date_id(day: str) -> str:
+    return f"amendmentdate:{day}"
+
+
+def amendment_event_name(a: Amendment) -> str:
+    """``<variable>|<kind>|<change>|<before>|<after>|<YYYY-MM-DD>|v<from>-v<to>``."""
+    parts = (a.variable or "", a.kind or "", a.change or "", a.before_value or "", a.after_value or "",
+             a.date.isoformat(), f"v{a.version_from}-v{a.version_to}")
+    return _SEP.join(p.replace(_SEP, "/") for p in parts)
+
+
+def parse_amendment_event_name(name: str) -> dict[str, str]:
+    keys = ("variable", "kind", "change", "before_value", "after_value", "date", "versions")
+    return dict(zip(keys, name.split(_SEP), strict=True))
+
+
+def amendment_event_id(nct_id: str, a: Amendment) -> str:
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id(f"amendmentevent:{nct_id.lower()}-v{a.version_to}-{a.variable}-{(a.kind or '')[:3]}")
+
+
+def history_coverage_id(label: str) -> str:
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id("historycoverage:" + label.replace(" ", "-"))

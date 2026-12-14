@@ -7,7 +7,9 @@ For every parsed draft criterion the result gives:
   appears in two rows;
 - `position` (TRIALS): where the draft sits among the distinct precedent trials, each counted once at its
   binding threshold; `comparable` is a trial count and never exceeds `share.value`;
-- `amendments`: precedents that later changed it (W5.2).
+- `amended` / `amended_of` / `amendments` (W5.2): how many precedents with full eligibility history amended this
+  variable and kind before `before` (members and evidence listed), out of how many have full history, and up to
+  five of their dated changes, newest first, each citing its relation.
 
 All numbers come from `trialgraph.aggregate` (Cypher `count(*)` with member trials and query ids). This module
 only picks rows and computes the draft's position over them. It never counts trials itself.
@@ -47,6 +49,7 @@ from trialgraph.contracts import (
 from trialgraph.ingest import _parse_criteria
 
 Normalize = Callable[[str, Kind, Evidence], list[CriterionProps]]
+MAX_AMENDMENT_EXAMPLES = 5
 CoverageOf = Callable[[str], tuple[str, date | None]]
 AmendmentsFor = Callable[[str, date | None], Awaitable[list[Amendment]]]
 
@@ -124,6 +127,14 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
     shares = await aggregate.variable_shares(graph, share_keys, before=before, total=total) if share_keys else {}
     thresholds = (await aggregate.thresholds_for(graph, numeric_vars, before=before, total=total)
                   if numeric_vars else {})
+    # W5.2: precedents that amended each (variable, kind) before `before`, out of those with full eligibility history.
+    amended: dict = {}
+    events: dict = {}
+    covered = None
+    if share_keys and hasattr(aggregate, "amended_variables"):
+        covered = await aggregate.history_covered(graph, before=before)
+        amended = await aggregate.amended_variables(graph, share_keys, before=before, total=total)
+        events = await aggregate.amendment_events(graph, share_keys, before=before)
     criteria: list[CriterionResult] = []
     for p in props:
         share = shares[(p.variable, p.kind)]
@@ -150,10 +161,17 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
                                if parse_constraint_name(r.key)[1] == p.kind
                                and default_aggregate.FAMILY.get(parse_constraint_name(r.key)[2]) == family}
                 note = "no comparable unit" if other_units - {p.unit} else "not comparable"
-        amendments = await amendments_for(p.variable, before) if amendments_for else []
+        amended_row = amended[(p.variable, p.kind)].rows[0] if (p.variable, p.kind) in amended else None
+        if amended_row is not None:
+            query_ids.append("amended")
+        if amendments_for:
+            amendments = await amendments_for(p.variable, before)
+        else:
+            amendments = events.get((p.variable, p.kind), [])[:MAX_AMENDMENT_EXAMPLES]
         criteria.append(CriterionResult(draft=p, share=uses, of_trials=share.total_trials,
                                         distribution=distribution, position=pos, amendments=amendments,
-                                        query_ids=query_ids, note=note))
+                                        query_ids=query_ids, note=note, amended=amended_row,
+                                        amended_of=int(covered.value) if covered is not None else None))
     return DraftCheckResponse(indication=ind.key, before=before, coverage=coverage, criteria=criteria,
                               unparsed=unparsed, elapsed_ms=(time.perf_counter() - start) * 1000)
 
