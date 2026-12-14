@@ -8,6 +8,11 @@ The sample is stratified by kind (inclusion/exclusion) in proportion to the corp
 lines ending in ":" are left out (they are never criteria), and each clause appears once.
 
     .venv/bin/python scripts/sample_clauses.py <criteria.json> data/criteria/label_sample.jsonl [--n 200] [--seed 1214]
+        [--numeric-out data/criteria/label_sample_numeric.jsonl --numeric-n 100]
+
+A supplementary stratum (``--numeric-out``) draws clauses the normalizer parsed with a numeric criterion, stratified
+by variable, disjoint from the main sample, to tighten the numeric precision estimate. Its rows are blind too.
+Precision is reported per stratum and pooled for numeric, disclosed as such (scripts/score_normalizer.py).
 
 Labelling (Worker C) fills ``label`` per row: ``parse_status`` "parsed" or "unparsed"; for parsed, ``criteria`` as
 CriterionProps-shaped dicts without evidence (variable as a concepts.json key where one exists, operator, value,
@@ -67,12 +72,60 @@ def sample_clauses(corpus: dict[str, Any], n: int = 200, seed: int = SEED) -> li
             for i, c in enumerate(picked)]
 
 
+NUMERIC_MIN_PER_VARIABLE = 3
+
+
+def _numeric_variable(c: dict[str, Any]) -> str | None:
+    for p in c.get("criteria") or []:
+        if isinstance(p.get("value"), (int, float)) and not isinstance(p.get("value"), bool):
+            return p["variable"]
+    return None
+
+
+def sample_numeric_supplement(corpus: dict[str, Any], n: int = 100, seed: int = SEED,
+                              exclude: list[dict[str, Any]] = ()) -> list[dict[str, Any]]:
+    """``n`` blind rows from clauses the normalizer parsed with a numeric criterion, not in ``exclude``.
+
+    Stratified by the clause's (first) numeric variable: every variable gets at least
+    ``NUMERIC_MIN_PER_VARIABLE`` rows (or all it has), the rest in proportion. Rows carry no normalizer output; ids
+    n001... keep them apart from the main sheet.
+    """
+    rng = random.Random(seed)
+    skip = {(e["nct_id"], int(e["index"])) for e in exclude}
+    pool = [c for c in _eligible(corpus["clauses"])
+            if c.get("parse_status") == "parsed" and _numeric_variable(c) and (c["nct_id"], int(c["index"])) not in skip]
+    strata: dict[str, list[dict[str, Any]]] = {}
+    for c in sorted(pool, key=lambda c: (c["nct_id"], int(c["index"]))):
+        strata.setdefault(_numeric_variable(c), []).append(c)
+    n = min(n, len(pool))
+    alloc = {k: min(NUMERIC_MIN_PER_VARIABLE, len(v)) for k, v in strata.items()}
+    if sum(alloc.values()) > n:  # more variables than room: the largest strata keep their minimum
+        keep = sorted(strata, key=lambda k: (-len(strata[k]), k))
+        alloc, left = {}, n
+        for k in keep:
+            alloc[k] = min(NUMERIC_MIN_PER_VARIABLE, len(strata[k]), left)
+            left -= alloc[k]
+    else:
+        rest = _allocate({k: len(v) - alloc[k] for k, v in strata.items() if len(v) > alloc[k]},
+                         n - sum(alloc.values()))
+        for k, extra in rest.items():
+            alloc[k] += extra
+    picked = [c for k in sorted(strata) for c in rng.sample(strata[k], alloc.get(k, 0))]
+    rng.shuffle(picked)
+    width = max(3, len(str(len(picked))))
+    return [{"sample_id": f"n{i + 1:0{width}d}", "nct_id": c["nct_id"], "index": int(c["index"]), "kind": c["kind"],
+             "text": c["text"], "label": {"parse_status": None, "criteria": [], "notes": ""}}
+            for i, c in enumerate(picked)]
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("criteria", type=Path)
     ap.add_argument("out", type=Path)
     ap.add_argument("--n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--numeric-out", type=Path, help="also write the parsed-numeric supplement sheet here")
+    ap.add_argument("--numeric-n", type=int, default=100)
     args = ap.parse_args(argv)
     corpus = json.loads(args.criteria.read_text(encoding="utf-8"))
     rows = sample_clauses(corpus, n=args.n, seed=args.seed)
@@ -80,6 +133,10 @@ def main(argv: list[str] | None = None) -> None:
     args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     kinds = {k: sum(r["kind"] == k for r in rows) for k in ("inclusion", "exclusion")}
     print(f"wrote {len(rows)} rows to {args.out} ({kinds}; source {corpus.get('version')}, seed {args.seed})")
+    if args.numeric_out:
+        extra = sample_numeric_supplement(corpus, n=args.numeric_n, seed=args.seed, exclude=rows)
+        args.numeric_out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in extra), encoding="utf-8")
+        print(f"wrote {len(extra)} parsed-numeric supplement rows to {args.numeric_out}")
 
 
 if __name__ == "__main__":

@@ -51,3 +51,30 @@ def test_cli_writes_jsonl(tmp_path):
     sc.main([str(src), str(out), "--n", "20"])
     lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert len(lines) == 20 and lines[0]["sample_id"] == "s001"
+
+
+def _numeric_corpus():
+    clauses = []
+    for i, var in enumerate(["egfr"] * 40 + ["age"] * 40 + ["creatinine"] * 2 + ["hba1c"] * 10 + ["uacr"] * 8):
+        clauses.append({"nct_id": f"NCT{i:08d}", "index": 0, "kind": "inclusion", "text": f"{var} clause {i}",
+                        "parse_status": "parsed", "path": "rules", "reason": None,
+                        "criteria": [{"variable": var, "value": 30.0}]})
+    clauses.append({"nct_id": "NCT99999999", "index": 0, "kind": "exclusion", "text": "Pregnancy",
+                    "parse_status": "parsed", "path": "rules", "reason": None,
+                    "criteria": [{"variable": "pregnancy", "value": None}]})
+    return {"version": "ckd-criteria-v1", "clauses": clauses}
+
+
+def test_numeric_supplement_is_blind_stratified_by_variable_and_disjoint():
+    corpus = _numeric_corpus()
+    main = [{"nct_id": "NCT00000000", "index": 0}]
+    rows = sc.sample_numeric_supplement(corpus, n=30, seed=1214, exclude=main)
+    assert rows == sc.sample_numeric_supplement(corpus, n=30, seed=1214, exclude=main)
+    assert len(rows) == 30 and rows[0]["sample_id"] == "n001"
+    assert all(set(r) == {"sample_id", "nct_id", "index", "kind", "text", "label"} for r in rows)
+    assert ("NCT00000000", 0) not in {(r["nct_id"], r["index"]) for r in rows}
+    assert "NCT99999999" not in {r["nct_id"] for r in rows}             # non-numeric parses are not eligible
+    by = {}
+    for r in rows:
+        by[r["text"].split()[0]] = by.get(r["text"].split()[0], 0) + 1
+    assert by["creatinine"] == 2 and by["uacr"] >= 3 and by["hba1c"] >= 3   # every variable represented
