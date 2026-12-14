@@ -43,7 +43,10 @@ def test_ingest_indication_writes_to_the_indication_node(monkeypatch):
 
         yield G()
 
-    async def fake_trial(graph, docs):
+    batches = []
+
+    async def fake_trial(graph, docs, *, batch=None):
+        batches.append(batch)
         return {"skipped": False, "entities_written": 1, "relations_written": 1}
 
     monkeypatch.setattr(ing, "open_graph", fake_open)
@@ -52,6 +55,9 @@ def test_ingest_indication_writes_to_the_indication_node(monkeypatch):
     base = Settings()
     asyncio.run(ingest_indication(base, ind, _corpus()))
     assert [(s.hydradb_uri, s.namespace) for s in seen] == [(base.indication_hydradb_uri, "trialgraph_ckd")]
+    assert set(batches) == {None}  # ingest_trial falls back to WRITE_BATCH
+    asyncio.run(ingest_indication(base, ind, _corpus(), batch=100))
+    assert batches[-2:] == [100, 100]
 
 
 @pytest.mark.integration

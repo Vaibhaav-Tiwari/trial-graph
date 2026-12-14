@@ -382,7 +382,7 @@ async def _clear_trial(graph, nct_id: str) -> int:
     return len(doomed)
 
 
-async def ingest_trial(graph, docs: list[TrialDocument]) -> dict[str, Any]:
+async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None) -> dict[str, Any]:
     """Write one trial's document sequence unless the stored copy already matches it.
 
     Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
@@ -396,13 +396,13 @@ async def ingest_trial(graph, docs: list[TrialDocument]) -> dict[str, Any]:
                 "relations_retired": 0, "warnings": []}
     if stored is not None:
         await _clear_trial(graph, docs[0].nct_id)
-    totals = await ingest_documents(graph, docs)
+    totals = await ingest_documents(graph, docs, batch=batch or WRITE_BATCH)
     await graph.entities.update(trial_id, properties={"ingest_key": key})
     return {"skipped": False, **totals}
 
 
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
-                            normalize: Any = None, progress_every: int = 0) -> dict[str, int]:
+                            normalize: Any = None, progress_every: int = 0, batch: int | None = None) -> dict[str, int]:
     """Write an indication corpus into its own namespace, trial by trial; unchanged trials are skipped.
 
     ``ind`` is a contracts.Indication. ``normalize`` is reserved for W1.5 (criterion properties).
@@ -419,7 +419,7 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
     # Indication data lives on its own node (docker-compose.ind.yml), never the benchmark node.
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
         for i, nct in enumerate(sorted(corpus), 1):
-            result = await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True))
+            result = await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True), batch=batch)
             out["unchanged" if result["skipped"] else "trials_written"] += 1
             out["entities"] += result["entities_written"]
             out["relations"] += result["relations_written"]

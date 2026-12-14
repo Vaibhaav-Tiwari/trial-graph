@@ -101,7 +101,8 @@ async def _run(args: argparse.Namespace) -> int:
         async def ingest(start: int, stop: int) -> int:
             total = 0
             for nct in ncts[start:stop]:
-                total += (await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True)))["relations_written"]
+                total += (await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True),
+                                             batch=args.batch))["relations_written"]
             return total
 
         try:
@@ -109,7 +110,7 @@ async def _run(args: argparse.Namespace) -> int:
         finally:
             await clear_namespace(graph)
     ok, reasons = gate(records)
-    report = {"indication": args.indication, "namespace": namespace, "write_batch": 25,
+    report = {"indication": args.indication, "namespace": namespace, "write_batch": args.batch,
               "generated_at": datetime.now(UTC).isoformat(timespec="seconds"), "records": records,
               "gate": {"passed": ok, "reasons": reasons, "mem_cap_gib": MEM_CAP_GIB, "growth_cap": GROWTH_CAP}}
     out = Path(args.out)
@@ -127,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--indication", required=True)
     p.add_argument("--sizes", default="25,100,250")
+    p.add_argument("--batch", type=int, default=25, help="relations per insert call (ingest.WRITE_BATCH is 25)")
     p.add_argument("--out", default="reports/write_path.json")
     return asyncio.run(_run(p.parse_args(argv)))
 
