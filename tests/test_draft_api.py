@@ -117,3 +117,16 @@ def test_inconsistent_counts_are_503_with_the_guard_message():
     with TestClient(make(guard)) as c:
         r = c.post("/draft-check", json={"indication": "ckd", "text": "Age 18 or older"})
     assert r.status_code == 503 and "37 comparable trials exceed 36" in r.json()["detail"]
+
+
+def test_unreachable_indication_graph_is_503_never_a_stub():
+    from selfgraph.errors import StoreError
+
+    for exc in (ConnectionRefusedError("connection refused on 7688"), StoreError("HydraDB unavailable")):
+        async def down(req, exc=exc):
+            raise exc
+
+        with TestClient(make(down)) as c:
+            r = c.post("/draft-check", json={"indication": "ckd", "text": "Age 18 or older"})
+        assert r.status_code == 503 and "not reachable" in r.json()["detail"]
+        assert "criteria" not in r.json()
