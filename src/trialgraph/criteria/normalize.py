@@ -87,11 +87,44 @@ _BENIGN = re.compile(
 )
 
 
+def _bounds_contradict_kind(kind: Kind, props: list[CriterionProps]) -> bool:
+    """Bounds on one variable whose directions don't fit the clause kind.
+
+    Exclusion: a lower bound below an upper bound is a band ("excluded if 20 <= weight <= 120"); as separate
+    exclusions it would exclude everyone, and "weight < 20 or > 120" read that way excludes the normal range
+    (W2.6, NCT07020832). Inclusion: bounds pointing outward ("BMI < 18 or > 40") are alternatives, not required
+    conditions. Either way the clause is refused.
+    """
+    lows: dict[str, list[float]] = {}
+    highs: dict[str, list[float]] = {}
+    for p in props:
+        if p.parse_status != "parsed" or not isinstance(p.value, (int, float)) or p.variable is None:
+            continue
+        # Compare in canonical units ("24 months" vs "18 years"); a bound that can't be converted is skipped.
+        key = canonical_variable(p.variable) or canonical_variable(p.variable.replace("_", " ")) or p.variable
+        unit = normalize_unit(p.unit) if p.unit else IMPLICIT_UNITS.get(key)
+        conv = to_canonical(key, float(p.value), unit) if unit else None
+        if conv is None:
+            continue
+        group = f"{key}|{conv[1]}"
+        if p.operator in (">", ">="):
+            lows.setdefault(group, []).append(conv[0])
+        elif p.operator in ("<", "<="):
+            highs.setdefault(group, []).append(conv[0])
+    for var in lows.keys() & highs.keys():
+        band = min(lows[var]) < max(highs[var])
+        if (kind == "exclusion" and band) or (kind == "inclusion" and not band):
+            return True
+    return False
+
+
 def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> str | None:
     """Why a parsed clause must be refused ("exception", "list continuation", "negated exclusion",
     "unencoded negation"), or None when it may stand."""
     from trialgraph.criteria.rules import _NEGATED_RRT, _TRAILING_CONNECTOR
 
+    if _bounds_contradict_kind(kind, props):
+        return "bounds contradict clause kind"
     t = _NEGATED_RRT.sub(" ", _BENIGN.sub(" ", " ".join(text.replace("\\", "").split())))
     if _EXCEPTION.search(t):
         return "exception"

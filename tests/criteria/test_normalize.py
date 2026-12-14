@@ -268,3 +268,37 @@ def test_every_negation_and_exception_form_is_refused_on_the_extractor_path(form
     ex = RecordingExtractor({text: _x(text, kind, ("diabetes", "present"))})
     [[p]] = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
     assert p.parse_status == "unparsed", (text, kind)
+
+
+# --- bound direction vs clause kind (W2.6 finding, NCT07020832) ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "crits", "status"),
+    [
+        # W2.6 miss: "<20 or >120" excluded, stored as the band 20..120 -> excludes the normal range: refused
+        ("Weigh less than 20kg or more than 120kg at screening.", "exclusion",
+         [("weight", ">=", 20.0, "kg", "demographic"), ("weight", "<=", 120.0, "kg", "demographic")], "unparsed"),
+        # the correct reading of the same clause: two outward exclusions
+        ("Weigh less than 20kg or more than 120kg at screening.", "exclusion",
+         [("weight", "<", 20.0, "kg", "demographic"), ("weight", ">", 120.0, "kg", "demographic")], "parsed"),
+        # any variable: a band inside an exclusion clause is refused
+        ("Hemoglobin 9 to 11 g/dL", "exclusion",
+         [("hemoglobin", ">=", 9.0, "g/dL", "lab"), ("hemoglobin", "<=", 11.0, "g/dL", "lab")], "unparsed"),
+        # inclusion: a band is fine, outward bounds are an "or" and are refused
+        ("Age 18 to 75 years", "inclusion",
+         [("age", ">=", 18.0, "years", "demographic"), ("age", "<=", 75.0, "years", "demographic")], "parsed"),
+        ("BMI < 18 or > 40 kg/m2", "inclusion",
+         [("bmi", "<", 18.0, "kg/m2", "demographic"), ("bmi", ">", 40.0, "kg/m2", "demographic")], "unparsed"),
+        # compared in canonical units: 24 months is 2 years, so this is a band (real clause, extractor path)
+        ("Aged between ≥24 months and <18 years at screening", "inclusion",
+         [("age", ">=", 24.0, "months", "demographic"), ("age", "<", 18.0, "years", "demographic")], "parsed"),
+        # bounds on different variables are independent
+        ("SBP > 180 mmHg or DBP > 110 mmHg", "exclusion",
+         [("sbp", ">", 180.0, "mmHg", "other"), ("dbp", "<", 200.0, "mmHg", "other")], "parsed"),
+    ],
+)
+def test_bound_directions_must_fit_the_clause_kind(text, kind, crits, status):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *c) for c in crits]})
+    out = asyncio.run(normalize_clauses([_item(text, kind)], extract=ex))
+    assert out[0][0].parse_status == status
