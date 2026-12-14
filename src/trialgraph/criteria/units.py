@@ -127,6 +127,7 @@ def _squash(raw: str) -> str:
     s = s.replace("²", "2").replace("³", "3").replace("⁹", "9")
     s = re.sub(r"\s+", "", s)
     s = re.sub(r"\(uln\)", "", s)
+    s = re.sub(r"normaluln$", "normal", s)
     s = s.replace("m^2", "m2").replace("mx2", "m2").replace("mm^3", "mm3")
     # "10^9", "10⁹" and the lost-superscript "109"/"103" after a multiplication sign all mean a power of ten.
     s = re.sub(r"^(?:x10\^?|10\^)([39])/", r"x10^\1/", s)
