@@ -787,7 +787,8 @@ function criterionHtml(c) {
   }
   const pos = c.position
     ? `<p class="position"><strong>Stricter than ${pctWhole(c.position.stricter_than)}</strong> and looser than
-        ${pctWhole(c.position.looser_than)} of the ${c.position.comparable} comparable trials; the rest use the same threshold.</p>`
+        ${pctWhole(c.position.looser_than)} of the ${c.position.comparable} precedent trials with a comparable threshold
+        (each trial counted once, at its tightest threshold); the rest set the same threshold.</p>`
     : "";
   const note = c.note === "no comparable unit" ? "Precedents state this variable in other units, so no position is given."
     : c.note === "no precedents" ? "No precedent trial uses this variable."
@@ -801,14 +802,15 @@ function criterionHtml(c) {
       </div>
       <blockquote class="clause small-clause">${esc(d.evidence.quote)}</blockquote>
       ${share}
-      ${c.distribution.length ? distributionStrip(c) : ""}
+      ${c.distribution.length ? `${distributionStrip(c)}<p class="muted small">Each point is a threshold value; the number
+        above it counts trials stating it, so a trial with two thresholds appears twice.</p>` : ""}
       ${pos}
       ${note ? `<p class="muted small">${esc(note)}</p>` : ""}
     </article>`;
 }
 
 async function runCheck(text) {
-  const out = $("#check-results"), src = $("#check-source");
+  const out = $("#check-results");
   out.innerHTML = `<p class="loading" role="status"><span class="elapsed">0.0 s</span><span class="step">Comparing each criterion with the precedent trials</span></p>`;
   const t0 = performance.now(), el = out.querySelector(".elapsed");
   const timer = setInterval(() => { el.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`; }, 100);
@@ -817,9 +819,6 @@ async function runCheck(text) {
       indication: $("#check-indication").value, text, before: $("#check-before").value || null } });
     clearInterval(timer);
     checkRows = [];
-    src.hidden = r.source !== "stub";
-    src.textContent = r.source === "stub"
-      ? "Sample response: the live check over the indication graph is not connected yet. Trial ids and counts below are illustrative." : "";
     const vars = [...new Set(r.criteria.map((c) => c.draft.variable))];
     const usage = r.criteria.filter((c, i) => c.share && r.criteria.findIndex((x) => x.draft.variable === c.draft.variable) === i)
       .map((c) => `${varLabel(c.draft.variable)} stated in ${c.share.value} of ${c.of_trials}`).join("; ");
