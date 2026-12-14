@@ -140,3 +140,15 @@ def test_no_code_default_points_into_a_home_directory():
                     and re.match(r"^(/Users/|/home/|~/)", node.value)):
                 bad.append(f"{path.relative_to(root)}:{node.lineno}: {node.value}")
     assert bad == []
+
+
+def test_seed_ind_writes_the_criteria_protocol_check_needs():
+    """Review on #44: trial records alone leave Protocol check with "no precedents" for every criterion; the
+    seed job must also run criteria_ingest, and pick the criteria file before writing anything."""
+    from pathlib import Path
+
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.deploy.yml").read_text()
+    job = compose[compose.index("\n  seed-ind:"):]
+    ingest = job.index('python -m trialgraph.ingest --indication "$$IND"')
+    criteria = job.index('python -m trialgraph.criteria_ingest --indication "$$IND" --criteria "$$crit"')
+    assert job.index("_criteria_*.json") < ingest < criteria

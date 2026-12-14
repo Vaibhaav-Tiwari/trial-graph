@@ -83,6 +83,9 @@ The limits are per process. The image runs one uvicorn worker, so they are also 
       The `seed-ind` job mounts the host's `data/cache` and `data/ctgov/history` (or `$DATA_INPUTS_DIR`) into
       the app image and runs `python -m trialgraph.ingest --indication ckd`, the same entry point as
       `make ingest-indication IND=ckd`.
+   The job runs two steps: the trial records, then the normalized criteria from the one
+   `data/cache/criteria/<indication>_criteria_*.json` the release ships (set `CRITERIA_FILE` to pick another).
+   Protocol check needs both: without the criteria step every criterion reads "no precedents".
    The `app` service mounts the same `data/ctgov/history` read-only: Protocol check uses it to label each
    precedent's amendment-history coverage ("full" for trials with every version on disk). Run `make fetch-data`
    before `up`, or the coverage line reads "current record only" for every precedent. `TRIALGRAPH_SNAPSHOT_ROOT`
@@ -91,8 +94,10 @@ The limits are per process. The image runs one uvicorn worker, so they are also 
 
    **Status:** `make fetch-data` is in PR #42 (Worker C, not merged). The data release and its version `<v>`
    (date-based, e.g. `2026-12-14.1`) are published after the full CKD ingest is verified. Until then, build the
-   inputs locally with `make ingest-indication IND=ckd`. That fetches from CT.gov and runs the criteria
-   normaliser, so it is slower and needs network access and an LLM key.
+   inputs locally with `make ingest-indication IND=ckd`, then `make ingest-criteria IND=ckd
+   CRITERIA=data/cache/criteria/<criteria file>`. The first fetches from CT.gov and writes the trial records; it
+   does not normalise criteria. The second writes the normalized criteria (Constraint and Variable entities) from a
+   criteria file; producing that file locally needs the extraction step and an LLM key.
 3. **Backups:** the graphs live in `$DEPLOY_DATA_DIR/{bench,ind}/s3`. Stop the stack and copy those
    directories, or snapshot the disk or volume. The benchmark graph can always be rebuilt from git; the
    indication graph is the one worth backing up.

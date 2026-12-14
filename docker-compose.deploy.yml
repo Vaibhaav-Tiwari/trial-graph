@@ -136,13 +136,34 @@ services:
 
   # One-shot: build the indication graph (trialgraph_ckd) from the inputs `make fetch-data` unpacked on the host
   # (frozen CT.gov records, version histories, criteria and extraction cache). No CT.gov calls, no LLM spend.
+  # Two steps, like `make ingest-indication` + `make ingest-criteria`: the trial records, then the normalized
+  # criteria (the Constraint and Variable entities Protocol check aggregates over; without them every criterion
+  # reads "no precedents"). The criteria file is the one the release ships, or CRITERIA_FILE.
   seed-ind:
     profiles: [seed-ind]
     image: ${APP_IMAGE:-trialgraph-app:latest}
     depends_on: [ind-hydradb]
-    environment: *app-env
+    environment:
+      <<: *app-env
+      IND: ${INDICATION:-ckd}
+      CRITERIA_FILE: ${CRITERIA_FILE:-}
     volumes:
       - ${DATA_INPUTS_DIR:-./data}/cache:/app/data/cache
       - ${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history
-    entrypoint: ["python", "-m", "trialgraph.ingest", "--indication", "${INDICATION:-ckd}"]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        crit="$$CRITERIA_FILE"
+        if [ -z "$$crit" ]; then
+          set -- /app/data/cache/criteria/"$$IND"_criteria_*.json
+          if [ "$$#" -ne 1 ] || [ ! -f "$$1" ]; then
+            echo "seed-ind: expected exactly one data/cache/criteria/$${IND}_criteria_*.json (from make fetch-data); set CRITERIA_FILE" >&2
+            exit 2
+          fi
+          crit="$$1"
+        fi
+        # Checked before writing anything, so a missing criteria file never leaves a half-seeded graph.
+        python -m trialgraph.ingest --indication "$$IND"
+        python -m trialgraph.criteria_ingest --indication "$$IND" --criteria "$$crit"
     restart: "no"
