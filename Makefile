@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind
+.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay llm-cache
 
 setup:
 	uv venv -p 3.11 .venv
@@ -85,3 +85,7 @@ ui: up
 # to a directory outside the worktree so snapshots outlive it.
 snapshot:
 	$(PY) -m trialgraph.snapshots
+
+# Offline check of every published number: no API key, no Docker, no network. Re-grades the stored replies.
+verify:
+	$(PY) scripts/verify.py
