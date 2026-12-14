@@ -125,6 +125,13 @@ def split_passage(text: str) -> tuple[str, str, str]:
     return (nct.group(0) if nct else "", sec.strip(), text[m.end():].strip())
 
 
+def real_nct(trial_id: str) -> str:
+    """The trial's NCT id for display and counting. The v2 graph also holds per-trial source entities such as
+    ``criteria:NCT02683993``; they count as their trial and their internal id is never shown."""
+    m = _NCT_RE.search(trial_id or "")
+    return m.group(0) if m else ""
+
+
 log = logging.getLogger(__name__)
 FACTS_ATTEMPTS = 3
 FACTS_RETRY_AFTER_S = 60.0
@@ -446,12 +453,13 @@ class TrialGraphQA:
             answer=reply.text.strip(),
             abstained=abstained,
             abstain_reason="The retrieved graph facts and passages do not contain the answer." if abstained else None,
-            citations=[numbered[k].citation for k in cited],
+            citations=[numbered[k].citation.model_copy(update={"nct_id": real_nct(numbered[k].citation.nct_id)})
+                       for k in cited],
             path=path,
             retrieved_tokens=count_tokens(context),
             latency_ms=(time.perf_counter() - start) * 1000,
             cost_usd=reply.cost_usd,
-            trials_in_context=sorted({it.citation.nct_id for it in numbered.values() if it.citation.nct_id}),
+            trials_in_context=sorted({real_nct(it.citation.nct_id) for it in numbered.values()} - {""}),
         )
         facts = context.split("\nRetrieved protocol evidence")[0]
         return GraphRun(ans, context=context, items={k: v.citation for k, v in numbered.items()},
@@ -541,9 +549,10 @@ class TrialGraphQA:
 
     def _finish_aggregate(self, start: float, result, reply) -> GraphRun:
         context = result.context()
-        members = sorted({m for row in result.rows for m in row["members"]})
+        members = sorted({real_nct(m) for row in result.rows for m in row["members"]} - {""})
         computed = {"intent": result.intent, "template_ids": list(result.template_ids), "answer": result.answer,
-                    "rows": [{"label": r["label"], "value": r["value"], "members": list(r["members"])}
+                    "rows": [{"label": r["label"], "value": r["value"],
+                              "members": sorted({real_nct(m) for m in r["members"]} - {""})}
                              for r in result.rows]}
         ans = GraphAnswer(answer=reply.text.strip(), abstained=is_abstention(reply.text),
                           retrieved_tokens=count_tokens(context), latency_ms=(time.perf_counter() - start) * 1000,

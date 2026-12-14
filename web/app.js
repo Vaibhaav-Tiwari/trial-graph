@@ -172,7 +172,7 @@ function isTF(options) {
 }
 function tfWords(text, options) {
   if (!isTF(options)) return text;
-  return text.replace(/\b([tf])\b/gi, (m) => (m.toLowerCase() === "t" ? "Yes (t)" : "No (f)"));
+  return text.replace(/\b([tf])\b/gi, (m) => (m.toLowerCase() === "t" ? "Yes" : "No"));
 }
 function routingNote(r) {
   return r.routing_note ? `<p class="options-note small routing-note">${esc(r.routing_note)}</p>` : "";
@@ -385,7 +385,13 @@ async function runQuery(question) {
 $("#query-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = $("#question").value.trim();
-  if (q) runQuery(q);
+  if (!q) {
+    $("#answer").className = "answer";
+    $("#answer").innerHTML = errorHtml({ message: "Type a question first." }, "No answer.");
+    $("#metrics").classList.add("hidden");
+    return;
+  }
+  runQuery(q);
 });
 document.querySelectorAll(".preset").forEach((b) => b.addEventListener("click", () => runQuery(b.dataset.q)));
 
@@ -545,7 +551,9 @@ function compareColumn(el, side, data, gold, error = null) {
     : `<span class="verdict ${side.correct ? "correct" : "incorrect"}">${side.correct ? "Correct" : "Incorrect"}</span>`;
   const trials = side.trials || [];
   const strip = TG.coverageStrip({ trials, total: side.total, color: side.color,
-    label: `${trials.length} of ${side.total} trials reached the model` });
+    // A counted answer reads every trial; its dots mark the trials in the counted groups.
+    label: data.computed ? `Counted over all ${side.total} trials; ${trials.length} are in the counted groups`
+      : `${trials.length} of ${side.total} trials reached the model` });
   body.innerHTML = verdict + answerHtml(data) + computedHtml(data.computed) + strip + metricsHtml([
     ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)], ["Cost", usd(data.cost_usd)],
     data.computed ? ["Computed rows", data.computed.rows.length] : ["Citations", (data.citations || []).length],
@@ -731,7 +739,13 @@ $("#col-hybrid").addEventListener("click", (e) => {
 $("#compare-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = $("#compare-question").value.trim();
-  if (q) goCompare(`#/compare?q=${encodeURIComponent(q)}`);
+  if (!q) {  // whitespace only: say so, and clear any earlier result or error
+    $("#compare-columns").hidden = true;
+    $("#compare-gold").hidden = true;
+    compareStatus(errorHtml({ message: "Type a question first." }, "Nothing to compare."), "failed");
+    return;
+  }
+  goCompare(`#/compare?q=${encodeURIComponent(q)}`);
 });
 // Same question again (a retry): the hash does not change, so run it directly.
 function goCompare(hash) {

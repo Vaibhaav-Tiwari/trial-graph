@@ -333,3 +333,22 @@ def test_warm_up_survives_one_failing_read(monkeypatch):
     monkeypatch.setattr(qa, "gate", gate)
     asyncio.run(qa.warm())  # no exception
     assert sorted(calls) == ["T1", "T2", "T3"]
+
+
+# D15: source pseudo-ids (criteria:NCT...) count as their trial and never reach the payload.
+def test_trials_in_context_are_distinct_real_nct_ids():
+    from trialgraph.graph_rag import _Item, real_nct
+    from trialgraph.models import Citation
+
+    assert real_nct("criteria:NCT02683993") == "NCT02683993" and real_nct("trial:nct1") == ""
+    qa = TrialGraphQA(Graph(), StreamingLLM())
+    numbered = {1: _Item(Citation(n=1, nct_id="NCT02683993", section="Eligibility", text="a")),
+                2: _Item(Citation(n=2, nct_id="criteria:NCT02683993", section="Eligibility", text="b")),
+                3: _Item(Citation(n=3, nct_id="NCT01279954", section="Eligibility", text="c"))}
+    from trialgraph.llm import LLMReply
+
+    reply = LLMReply(text="x [2] [3]\\nANSWER: t", input_tokens=1, output_tokens=1, cost_usd=0.0, latency_ms=1.0)
+    run = qa._finish(time.perf_counter(), reply, "partial", "ctx", numbered)
+    assert run.answer.trials_in_context == ["NCT01279954", "NCT02683993"]
+    assert all(c.nct_id.startswith("NCT") for c in run.answer.citations)
+    assert "criteria:" not in run.answer.model_dump_json()

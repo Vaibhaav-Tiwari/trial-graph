@@ -147,7 +147,7 @@ class RequestGuard:
                 self._hits.popleft()
             if len(self._hits) >= self.rate_per_min:
                 wait = max(1, math.ceil(60 - (now - self._hits[0])))
-                raise HTTPException(429, f"This server's rate limit of {self.rate_per_min} questions per minute "
+                raise HTTPException(429, f"This server's rate limit of {self.rate_per_min} question{'s' if self.rate_per_min != 1 else ''} per minute "
                                          f"was reached. Try again in {wait} s.",
                                     headers={"X-Error-Kind": "rate_limit", "Retry-After": str(wait)})
             self._hits.append(now)

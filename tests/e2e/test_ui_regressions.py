@@ -72,7 +72,11 @@ def serve(*, build_s=0.0, warm=True, key="test-key", **state):
             raise OSError("Couldn't connect to neo4j://127.0.0.1:7699")
         await asyncio.sleep(state.get("answer_s", 0.3))
         text = "ANSWER: t, t" if question == TF_Q else "ANSWER: SECONDARY"
-        return GraphAnswer(answer=text, retrieved_tokens=10, latency_ms=300)
+        computed = None if question == TF_Q else {
+            "intent": "rank", "template_ids": ["outcome_designations"], "answer": "Secondary",
+            "rows": [{"label": "Secondary", "value": 61, "members": ["NCT00000001", "NCT00000002"]}]}
+        return GraphAnswer(answer=text, retrieved_tokens=10, latency_ms=300, computed=computed,
+                           trials_in_context=["NCT00000001", "NCT00000002"] if computed else [])
 
     opts = BenchmarkOptions.from_items([
         {"question": Q, "id": "fc6f7c80b45826f5", "gold": "Secondary", "options": ["PRIMARY", "SECONDARY"]},
@@ -80,7 +84,10 @@ def serve(*, build_s=0.0, warm=True, key="test-key", **state):
     hybrid = Hybrid(state, build_s)
     if warm:
         hybrid.start()
-    app = create_app(settings=Settings(llm_api_key=key), graphs=Graphs(state), answer_fn=answer_fn, options_lookup=opts,
+    async def no_draft_check(req):  # never reach the indication node from a test server
+        raise OSError("indication graph disabled in this test")
+
+    app = create_app(draft_check_fn=no_draft_check, settings=Settings(llm_api_key=key), graphs=Graphs(state), answer_fn=answer_fn, options_lookup=opts,
                      hybrid=hybrid, guard=RequestGuard(0, 0), slots=QuerySlots(2, 1))
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
@@ -198,7 +205,8 @@ def test_d6_true_false_answers_read_as_words(browser):
     page.click("#query-form button[type=submit]")
     page.wait_for_selector("#metrics:not(.hidden)", timeout=20000)
     final = page.inner_text("#answer .final-text")
-    assert final == "Yes (t), Yes (t)", final
+    assert final == "Yes, Yes", final
+    assert "(t)" not in page.inner_text("#answer")
     server.should_exit = True
 
 
@@ -223,7 +231,7 @@ def test_d14_new_question_supersedes_a_waiting_one(browser):
     submit_compare(page, TF_Q)
     wait_compare_done(page)
     assert page.input_value("#compare-question") == TF_Q
-    assert "Yes (t)" in page.inner_text("#col-graph")  # the newer question's answer is the one shown
+    assert "Yes, Yes" in page.inner_text("#col-graph")  # the newer question's answer is the one shown
     server.should_exit = True
 
 
@@ -250,4 +258,30 @@ def test_d9_all_nav_links_visible_on_a_phone(browser):
     for name, left, right in boxes:
         assert left >= 0 and right <= 390, (name, left, right)
     assert page.evaluate("document.documentElement.scrollWidth") <= 391
+    server.should_exit = True
+
+
+# D15: a counted answer says it counted every trial; it never reads "N of 13 reached the model".
+def test_d15_counted_answer_coverage_label(browser):
+    url, _state, server = serve()
+    page = page_at(browser, f"{url}/#/compare")
+    submit_compare(page)
+    wait_compare_done(page)
+    text = page.inner_text("#col-graph")
+    assert "Computed from the graph" in text and "Counted over all 13 trials; 2 are in the counted groups" in text
+    assert "reached the model" not in text
+    server.should_exit = True
+
+
+# Nit: a whitespace-only submit says so and clears the previous result or error.
+def test_whitespace_submit_clears_old_output(browser):
+    url, _state, server = serve(graph_down=True)
+    page = page_at(browser, f"{url}/#/ask")
+    page.fill("#question", Q)
+    page.click("#query-form button[type=submit]")
+    page.wait_for_selector("#answer .error")
+    page.fill("#question", "   ")
+    page.click("#query-form button[type=submit]")
+    assert "Type a question first." in page.inner_text("#answer")
+    assert "not responding" not in page.inner_text("#answer")
     server.should_exit = True
