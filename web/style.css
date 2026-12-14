@@ -453,7 +453,9 @@ tr.is-graph td:first-child { color: var(--graph); font-weight: 600; }
 .bar-row:hover, .bar-row:focus-visible { background: #eef3f9; outline: none; }
 .bar-label { font-size: 14px; text-align: right; }
 .bar-track { position: relative; display: flex; align-items: center; height: 20px; padding-right: 64px;
-  background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 50% 100% repeat-x; }
+  /* gridlines at 0 and 50% of the bar scale (content box, not the value label padding) */
+  background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 50% 100% repeat-x;
+  background-origin: content-box; background-clip: content-box; }
 .bar-mark { display: block; height: 16px; border-radius: 0 4px 4px 0; background: #7d8896; }
 .is-graph .bar-mark { background: #0b5cad; }
 .is-v2 .bar-mark { outline: 1.5px dashed var(--ink); outline-offset: 1px; }
