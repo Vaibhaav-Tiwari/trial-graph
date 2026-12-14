@@ -14,4 +14,6 @@ data/ctgov/snapshots/latest.json
 reports/replay/
 reports/replay-build/
 reports/replay-smoke/
+# Version histories from `make fetch-data`; the tier_a histories already in git stay tracked (git add -f to add one)
+data/ctgov/history/
 data/llm_cache/*.partial.jsonl

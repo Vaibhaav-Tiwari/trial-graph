@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache
+.PHONY: setup up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache fetch-data
 
 setup:
 	uv venv -p 3.11 .venv
@@ -117,3 +117,10 @@ eval-replay-smoke: up
 		--llm-cache data/llm_cache/tier_a.json.gz \
 		--hybrid-target $$($(PY) -c "import json; print(json.load(open('reports/eval_results.json'))['meta']['hybrid_target_tokens'])")
 	$(PY) scripts/replay_compare.py reports/replay-smoke/eval_results.json --subset
+
+# Download a data release (GitHub release data-<DATA_VERSION>), verify its checksums and unpack it into data/, so
+# `make ingest-indication IND=ckd` rebuilds the indication graph with no CT.gov requests and no extraction spend.
+DATA_VERSION ?=
+fetch-data:
+	@test -n "$(DATA_VERSION)" || { echo "set DATA_VERSION, e.g. make fetch-data DATA_VERSION=2026-12-14.1" >&2; exit 2; }
+	$(PY) scripts/fetch_data.py --version $(DATA_VERSION)

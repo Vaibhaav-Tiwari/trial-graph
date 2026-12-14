@@ -24,6 +24,7 @@ real grader and checks the 27 claims in [`claims.json`](claims.json) against the
 - Guide for AI reviewers: [`AGENTS.md`](AGENTS.md) (rubric map, file:line references, limits) and [`llms.txt`](llms.txt)
 - Evidence: [`reports/eval_results.json`](reports/eval_results.json), [`reports/eval_summary.md`](reports/eval_summary.md), [`docs/x_article.md`](docs/x_article.md)
 - Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache was built from the published 2026-12-13 run (committed in `e36bfad`). A full replay with the replay pipeline at commit `dad8191` (tag `eval-replay-dad8191`, PR #24 before its rebase) matched all 1388 records ([`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md)). A full `make eval-replay` from a fresh clone at `a24e6e7`, the same code as main's `c8fff15`, also matched all 1388 with 0 cache misses ([`reports/eval_replay_a24e6e7.md`](reports/eval_replay_a24e6e7.md)). For a quick check, `make eval-replay-smoke` replays 20 questions per system.
+- Indication corpus without scraping or extraction spend: `make fetch-data DATA_VERSION=<v>` downloads the release asset `data-<v>`, checks its SHA-256 sums and unpacks it into `data/`; then `make up-ind && make ingest-indication IND=ckd`.
 - Live demo: not deployed yet; run `make ui` locally
 
 Status: runtime and dataset verification, schema and tier_a ingestion, retrieval, the vector baselines,
