@@ -185,5 +185,5 @@ def test_deploy_md_local_test_exports_its_variables_once():
     block = doc[doc.index("## Local test of the full stack"):]
     block = block[block.index("```bash"):block.index("```", block.index("```bash") + 7)]
     assert "export DEPLOY_PROJECT=tg-deploy-test DEPLOY_DATA_DIR=/tmp/tg-deploy APP_PORT=18000" in block
-    assert not re.search(r"^\s*(DEPLOY_PROJECT|DEPLOY_DATA_DIR|APP_PORT)=\S+ .*docker compose", block, re.M)
+    assert not re.search(r"^\s*(DEPLOY_PROJECT|DEPLOY_DATA_DIR|APP_PORT)=\S+ .*docker compose", block, re.MULTILINE)
     assert " -p " not in block

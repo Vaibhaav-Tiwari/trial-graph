@@ -137,4 +137,29 @@ docker compose -f docker-compose.deploy.yml --env-file deploy.env down          
 
 The project name comes from `DEPLOY_PROJECT` (the compose file's `name:`), so no command needs `-p`.
 
+### Low-memory test (a shared Docker VM)
+
+A full CKD seed needs 3 to 4 GiB on the indication node alone. On a VM that already runs the dev nodes, test a
+scaled stack instead: the benchmark seed (13 trials), a 20-trial CKD sample, and a memory cap on every service.
+`scripts/deploy_mem_check.py preflight` refuses to start unless the sum of the caps plus a 512 MiB margin fits in
+what the VM has free; `watch` stops the test as soon as a container passes 95% of its cap, the VM runs short, or a
+container is OOM-killed, and prints the peak per container.
+
+```bash
+export DEPLOY_PROJECT=tg-deploy-lowmem DEPLOY_DATA_DIR=/tmp/tg-deploy-lowmem APP_PORT=18000
+export BENCH_HYDRADB_MEM_LIMIT=1200m IND_HYDRADB_MEM_LIMIT=1200m APP_MEM_LIMIT=800m S3_MEM_LIMIT=256m
+export CKD_SAMPLE=20     # the first 20 CKD trials by NCT id; the criteria step loads the same 20
+python scripts/deploy_mem_check.py preflight || exit 1      # caps 3.6 GiB + 0.5 GiB margin must fit in free memory
+python scripts/deploy_mem_check.py watch 1800 & WATCH=$!    # keep it running for the whole test
+docker compose -f docker-compose.deploy.yml --env-file deploy.env up -d --build
+docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed run --rm seed
+docker compose -f docker-compose.deploy.yml --env-file deploy.env --profile seed-ind run --rm seed-ind
+curl -fsS http://127.0.0.1:18000/health
+docker compose -f docker-compose.deploy.yml --env-file deploy.env down
+kill $WATCH
+```
+
+With a 20-trial sample, Protocol check counts precedents among those 20, not 876. The test checks the stack works
+end to end, not the numbers.
+
 It shares nothing with the dev nodes on 7687 and 7688.

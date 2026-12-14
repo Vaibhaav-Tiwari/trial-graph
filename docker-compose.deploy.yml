@@ -65,6 +65,7 @@ services:
     command: ["aws --endpoint-url http://bench-s3:9000 s3api head-bucket --bucket hydradb || aws --endpoint-url http://bench-s3:9000 s3api create-bucket --bucket hydradb"]
   bench-hydradb:
     image: ${HYDRADB_IMAGE:-ghcr.io/hydra-db/hydradb:latest}
+    mem_limit: ${S3_MEM_LIMIT:-1g}
     restart: unless-stopped
     mem_limit: ${BENCH_HYDRADB_MEM_LIMIT:-3g}
     depends_on: {bench-s3-init: {condition: service_completed_successfully}}
@@ -86,6 +87,7 @@ services:
     command: ["aws --endpoint-url http://ind-s3:9000 s3api head-bucket --bucket hydradb || aws --endpoint-url http://ind-s3:9000 s3api create-bucket --bucket hydradb"]
   ind-hydradb:
     image: ${HYDRADB_IMAGE:-ghcr.io/hydra-db/hydradb:latest}
+    mem_limit: ${S3_MEM_LIMIT:-1g}
     restart: unless-stopped
     mem_limit: ${IND_HYDRADB_MEM_LIMIT:-4g}
     depends_on: {ind-s3-init: {condition: service_completed_successfully}}
@@ -99,6 +101,7 @@ services:
   app:
     build: .
     image: ${APP_IMAGE:-trialgraph-app:latest}
+    mem_limit: ${APP_MEM_LIMIT:-1500m}  # the embedding model for hybrid RAG plus the request handlers
     restart: unless-stopped
     depends_on: [bench-hydradb, ind-hydradb]
     ports: ["${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"]
@@ -147,6 +150,8 @@ services:
       <<: *app-env
       IND: ${INDICATION:-ckd}
       CRITERIA_FILE: ${CRITERIA_FILE:-}
+      # Low-memory test (DEPLOY.md): ingest only the first N trials by NCT id; empty = the whole corpus.
+      CKD_SAMPLE: ${CKD_SAMPLE:-}
     volumes:
       - ${DATA_INPUTS_DIR:-./data}/cache:/app/data/cache
       - ${DATA_INPUTS_DIR:-./data}/ctgov/history:/app/data/ctgov/history
@@ -164,6 +169,11 @@ services:
           crit="$$1"
         fi
         # Checked before writing anything, so a missing criteria file never leaves a half-seeded graph.
-        python -m trialgraph.ingest --indication "$$IND"
-        python -m trialgraph.criteria_ingest --indication "$$IND" --criteria "$$crit"
+        if [ -n "$$CKD_SAMPLE" ]; then
+          python -m trialgraph.ingest --indication "$$IND" --sample "$$CKD_SAMPLE" --sample-file /tmp/sample_ncts.txt
+          python -m trialgraph.criteria_ingest --indication "$$IND" --criteria "$$crit" --ncts /tmp/sample_ncts.txt
+        else
+          python -m trialgraph.ingest --indication "$$IND"
+          python -m trialgraph.criteria_ingest --indication "$$IND" --criteria "$$crit"
+        fi
     restart: "no"
