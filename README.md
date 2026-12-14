@@ -23,7 +23,7 @@ real grader and checks the 27 claims in [`claims.json`](claims.json) against the
 
 - Guide for AI reviewers: [`AGENTS.md`](AGENTS.md) (rubric map, file:line references, limits) and [`llms.txt`](llms.txt)
 - Evidence: [`reports/eval_results.json`](reports/eval_results.json), [`reports/eval_summary.md`](reports/eval_summary.md), [`docs/x_article.md`](docs/x_article.md)
-- Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache was built from the published run and matches it on all 1388 records.
+- Full pipeline offline for $0 with cached LLM replies: `make up && make ingest && make eval-replay`. The cache was built from the published run, and a full replay from it on commit `dad8191` matched all 1388 records ([`reports/eval_replay_dad8191.md`](reports/eval_replay_dad8191.md)).
 - Live demo: not deployed yet; run `make ui` locally
 
 Status: runtime and dataset verification, schema and tier_a ingestion, retrieval, the vector baselines,
