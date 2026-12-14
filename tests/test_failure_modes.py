@@ -280,7 +280,8 @@ def test_public_health_hides_internals(monkeypatch):
         monkeypatch.setenv("TRIALGRAPH_READ_ONLY", "1")
         public = client.get("/health").json()
     assert "namespace" in local  # local dev keeps them
-    assert set(public) == {"status", "hydradb", "hydradb_error", "llm_key_present", "compare_index"}
+    assert set(public) == {"status", "hydradb", "hydradb_error", "llm_key_present", "compare_index", "read_only"}
+    assert public["read_only"] is True  # the UI hides Certify from this flag
     assert "trialgraph_" not in json.dumps(public)
 
 

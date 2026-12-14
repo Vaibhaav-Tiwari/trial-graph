@@ -1,0 +1,17 @@
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.hydradb
+.hydradb-ind
+.env
+.env.*
+!.env.example
+data/cache
+reports/replay
+reports/replay-build
+*.log
+
+# release tarballs (make release); not needed in the image
+release/

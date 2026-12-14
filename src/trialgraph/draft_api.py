@@ -50,7 +50,8 @@ async def live_draft_check(req: DraftCheckRequest) -> DraftCheckResponse:
     return await check_request(req)
 
 
-def make_router(draft_check_fn: DraftCheckFn | None = None) -> APIRouter:
+def make_router(draft_check_fn: DraftCheckFn | None = None, *, guard: Any | None = None) -> APIRouter:
+    """``guard``: the app's RequestGuard; a draft check makes no LLM call, so only its rate limit applies."""
     draft_check_fn = draft_check_fn or live_draft_check
     router = APIRouter()
 
@@ -68,6 +69,8 @@ def make_router(draft_check_fn: DraftCheckFn | None = None) -> APIRouter:
             raise HTTPException(413, f"The draft is over {MAX_BYTES // 1000} kB. Paste only the eligibility section.")
         if sum(1 for line in body.text.splitlines() if line.strip()) > MAX_LINES:
             raise HTTPException(413, f"The draft has over {MAX_LINES} lines. Paste only the eligibility section.")
+        if guard is not None:
+            guard.check()
         try:
             result = await draft_check_fn(body)
         except LookupError as exc:  # unknown indication (KeyError included)
