@@ -248,10 +248,16 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     rec = Recorder(a.url, a.out, commit)
     # Resuming only fills gaps, so every answer must come from the same commit: the label names one commit.
-    old = rec.index.get("meta")
-    if old and old["commit"] != commit:
-        sys.exit(f"{a.out} holds answers recorded at {old['commit'][:7]}, not {commit[:7]}; "
-                 "rerun with --fresh to record everything again at this commit")
+    # The commit is written before the first request, so an interrupted run (no meta yet) is guarded too.
+    seen = {m["commit"] for m in (rec.index.get("recording"), rec.index.get("meta")) if m} | \
+        {st["commit"] for st in rec.index.get("stamps", {}).values()}
+    if seen - {commit}:
+        sys.exit(f"{a.out} holds answers recorded at {', '.join(sorted(c[:7] for c in seen - {commit}))}, "
+                 f"not {commit[:7]}; rerun with --fresh to record everything again at this commit")
+    started = (rec.index.get("recording") or rec.index.get("meta") or {}).get("started_at") or \
+        (rec.index.get("meta") or {}).get("recorded_at") or datetime.now(UTC).isoformat(timespec="seconds")
+    rec.index["recording"] = {"commit": commit, "started_at": started}
+    rec.dump()
     trials = rec.record_gets(a.with_check)
     items = json.loads((ROOT / "data" / "qa" / "tier_a.json").read_text())["items"]
     tier_a = [i["question"] for i in items][: a.limit]
@@ -282,7 +288,7 @@ def main() -> None:
 
     now = datetime.now(UTC).isoformat(timespec="seconds")
     rec.index["meta"] = {
-        "recorded_at": old["recorded_at"] if old else now,  # when the recording started; the label shows it
+        "recorded_at": started,  # when the recording started; the banner shows it
         "updated_at": now,
         "commit": commit,
         "questions": len(rec.index.get("query", {})),
