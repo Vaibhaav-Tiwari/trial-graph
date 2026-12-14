@@ -11,7 +11,7 @@ evidence, and tells you what changed in each amendment.**
 [![HydraDB](https://img.shields.io/badge/graph-HydraDB-566272)](https://github.com/hydra-db/hydradb)
 [![SelfGraph](https://img.shields.io/badge/SDK-SelfGraph-566272)](https://github.com/hydra-db/selfgraph)
 [![Benchmark](https://img.shields.io/badge/benchmark-Parexel%2Fclinical--trials--qa-ff9d00)](https://huggingface.co/datasets/Parexel/clinical-trials-qa)
-[![Hackathon](https://img.shields.io/badge/built_for-HydraDB_hackathon-7a4f86)](https://luma.com/hlswhrnt)
+[![Hackathon](https://img.shields.io/badge/built_for-HydraDB_Prove_It_hackathon-7a4f86)](https://luma.com/hlswhrnt)
 
 [Live demo](https://trialgraph-demo.vercel.app) · [Benchmark](docs/benchmark.md) · [Architecture](docs/architecture.md) · [Article](docs/x_article.md)
 
