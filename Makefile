@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest rebuild lint test eval ui snapshot
+.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind
 
 setup:
 	uv venv -p 3.11 .venv
@@ -28,6 +28,25 @@ up:
 
 down:
 	docker compose down
+
+# Indication (product) node: docker-compose.ind.yml, Bolt 127.0.0.1:7688. Shape A data such as the CKD corpus
+# goes here, never on the benchmark node. Like `up`, this reuses a running container.
+INDICATION_HYDRADB_DATA_DIR ?= $(CURDIR)/.hydradb-ind
+export INDICATION_HYDRADB_DATA_DIR
+IND_CONTAINER := trialgraph-hydradb-ind
+
+up-ind:
+	@if [ "$$(docker inspect -f '{{.State.Running}}' $(IND_CONTAINER) 2>/dev/null)" = "true" ]; then \
+		echo "$(IND_CONTAINER) already running"; \
+	else \
+		mkdir -p "$(INDICATION_HYDRADB_DATA_DIR)/s3"; \
+		[ -f "$(INDICATION_HYDRADB_DATA_DIR)/auth-token" ] || { printf '%s\n' '$(HYDRADB_TOKEN)' > "$(INDICATION_HYDRADB_DATA_DIR)/auth-token"; chmod 600 "$(INDICATION_HYDRADB_DATA_DIR)/auth-token"; }; \
+		docker compose -f docker-compose.ind.yml up -d; \
+	fi
+	@for i in $$(seq 1 60); do curl -fsS http://127.0.0.1:9091/readyz >/dev/null 2>&1 && echo "indication HydraDB ready" && exit 0; sleep 2; done; echo "indication HydraDB not ready after 120s" >&2; exit 1
+
+down-ind:
+	docker compose -f docker-compose.ind.yml down
 
 status:
 	$(PY) -m trialgraph.ingest --status

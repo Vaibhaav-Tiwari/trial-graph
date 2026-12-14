@@ -1,0 +1,82 @@
+# Second HydraDB node for indication (product) data, e.g. the CKD corpus for Shape A.
+#
+# HydraDB's full edge scans read every namespace on a node, so indication data on the benchmark node
+# (docker-compose.yml, port 7687) would slow every trialgraph_eval query. This stack is the same image and
+# storage setup with its own project, containers, ports (Bolt 7688, HTTP 8444, admin 9091) and data directory.
+# `make up-ind` starts it; Settings.for_indication() (INDICATION_HYDRADB_URI) points SelfGraph at it.
+# The HydraDB container is capped at INDICATION_HYDRADB_MEM_LIMIT (default 4g), so a large ingest is killed on
+# its own instead of exhausting the Docker VM the benchmark node shares.
+name: trialgraph-ind
+
+x-s3-credentials: &s3-credentials
+  AWS_ACCESS_KEY_ID: ${HYDRADB_S3_ACCESS_KEY:-trialgraph-dev}
+  AWS_SECRET_ACCESS_KEY: ${HYDRADB_S3_SECRET_KEY:-trialgraph-dev-secret}
+  AWS_DEFAULT_REGION: us-east-1
+
+services:
+  s3:
+    image: ${HYDRADB_S3_IMAGE:-rustfs/rustfs:latest}
+    container_name: trialgraph-s3-ind
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${HYDRADB_S3_ACCESS_KEY:-trialgraph-dev}
+      RUSTFS_SECRET_KEY: ${HYDRADB_S3_SECRET_KEY:-trialgraph-dev-secret}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - ${INDICATION_HYDRADB_DATA_DIR:-./.hydradb-ind}/s3:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health || curl -s -o /dev/null http://127.0.0.1:9000/"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  s3-init:
+    image: amazon/aws-cli:latest
+    container_name: trialgraph-s3-init-ind
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment: *s3-credentials
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket hydradb ||
+        aws --endpoint-url http://s3:9000 s3api create-bucket --bucket hydradb
+    restart: "no"
+
+  hydradb:
+    image: ${HYDRADB_IMAGE:-ghcr.io/hydra-db/hydradb:latest}
+    container_name: trialgraph-hydradb-ind
+    mem_limit: ${INDICATION_HYDRADB_MEM_LIMIT:-4g}
+    restart: unless-stopped
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:7688:7687"   # Bolt (SelfGraph HydraDBStore)
+      - "127.0.0.1:8444:8443"   # HTTP query API
+      - "127.0.0.1:9091:9090"   # admin: /readyz
+    volumes:
+      - ${INDICATION_HYDRADB_DATA_DIR:-./.hydradb-ind}/auth-token:/run/secrets/auth-token:ro
+    environment:
+      <<: *s3-credentials
+      CLOUD_PROVIDER: aws
+      AWS_BUCKET: hydradb
+      AWS_BUCKET_NAME: hydradb
+      AWS_ENDPOINT: http://s3:9000
+      AWS_ALLOW_HTTP: "true"
+      AWS_VIRTUAL_HOSTED_STYLE_REQUEST: "false"
+      GRAPH_NAMESPACE: default
+      GRAPH_ID: default
+      GRAPH_CELL_ID: cell-0
+      GRAPH_CELLS: cell-0
+      GRAPH_NODE_ID: node-0
+      GRAPH_ADVERTISED_BOLT_ADDR: 127.0.0.1:7688
+      GRAPH_BOLT_NODE_ADDRESSES: node-0=127.0.0.1:7688
+      GRAPH_AUTH_TOKEN_FILE: /run/secrets/auth-token
+      GRAPH_ALLOW_PLAINTEXT: "true"
+      GRAPH_USAGE_REPORT_ENABLED: "false"
+      RUST_MIN_STACK: "33554432"
+    # No healthcheck: the image ships neither curl nor wget. `make up-ind` polls /readyz on 9091.

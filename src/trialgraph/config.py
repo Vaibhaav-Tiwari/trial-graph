@@ -36,6 +36,10 @@ def _env_file() -> Path:
 class Settings:
     hydradb_uri: str = "neo4j://127.0.0.1:7687"
     hydradb_token: str = "local-development-token-32-bytes"
+    # The indication (product) corpus has its own node (docker-compose.ind.yml): HydraDB's full edge scans read
+    # every namespace on a node, so indication data on the benchmark node would slow every benchmark query.
+    indication_hydradb_uri: str = "neo4j://127.0.0.1:7688"
+    indication_hydradb_token: str = "local-development-token-32-bytes"
     namespace: str = "trialgraph_eval"
     llm_provider: str = "anthropic"
     llm_model: str = "claude-sonnet-4-6"
@@ -65,6 +69,8 @@ class Settings:
         return cls(
             hydradb_uri=get("HYDRADB_URI", cls.hydradb_uri),
             hydradb_token=get("HYDRADB_TOKEN", cls.hydradb_token),
+            indication_hydradb_uri=get("INDICATION_HYDRADB_URI", cls.indication_hydradb_uri),
+            indication_hydradb_token=get("INDICATION_HYDRADB_TOKEN", cls.indication_hydradb_token),
             namespace=get("TRIALGRAPH_NAMESPACE", cls.namespace),
             llm_provider=get("LLM_PROVIDER", cls.llm_provider),
             llm_model=get("LLM_MODEL", cls.llm_model),
@@ -73,6 +79,13 @@ class Settings:
             data_dir=data_dir,
             reports_dir=Path(get("TRIALGRAPH_REPORTS_DIR", str(REPO_ROOT / "reports"))),
         )
+
+    def for_indication(self) -> Settings:
+        """These settings pointed at the indication node, so make_store and open_graph write there."""
+        import dataclasses
+
+        return dataclasses.replace(self, hydradb_uri=self.indication_hydradb_uri,
+                                   hydradb_token=self.indication_hydradb_token)
 
     def require_llm_key(self) -> str:
         if not self.llm_api_key:
