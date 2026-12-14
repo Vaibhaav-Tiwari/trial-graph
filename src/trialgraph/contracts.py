@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -63,64 +64,74 @@ class CriterionProps(BaseModel):
         return self
 
 
-# Graph structure for normalized criteria (orchestrator decision, option B). HydraDB 0.5.0 Cypher filters and groups
-# on node ids, names and types and on relation types, endpoints, is_current and event_time, but not on entity or
-# relation `properties` (SelfGraph keeps those in a JSON string). So a parsed criterion is written as structure:
-#   EligibilityCriterion -[CONSTRAINS]-> Constraint -[OF_VARIABLE]-> Variable
-#   Trial -[REGISTERED]-> RegistrationEvent, whose relation event_time is the first-posted date (the `before` filter)
-# A Constraint is shared by every clause with the same variable, kind, operator, value and canonical unit, so shares
-# and threshold distributions are Cypher groupings. Unparsed clauses get no Constraint; a separate query counts
-# them. CriterionProps stays the Python-side type: the Constraint name is derived from it, and it is also stored
-# as the clause node's properties for display.
-OP_TOKENS: dict[str, str] = {"<": "lt", "<=": "le", ">": "gt", ">=": "ge", "==": "eq", "!=": "ne",
-                             "present": "present", "absent": "absent"}
-_OPS_BY_TOKEN = {v: k for k, v in OP_TOKENS.items()}
+# Graph structure for normalized criteria (orchestrator decision, W3's final shape). HydraDB 0.5.0 Cypher filters and
+# groups on node ids, names and types and on relation types, endpoints and is_current, but not on entity or
+# relation `properties` (SelfGraph keeps those in a JSON string inside the record's doc). It also has no
+# count(DISTINCT ...), so the shape keeps one current path per (trial, group key), and plain count(*) is exact.
+# SelfGraph derives relation ids from (from, type, to), so each direct edge below exists at most once per pair.
+#   Trial -[HAS_CONSTRAINT]-> Constraint                          distributions: count(*) grouped by c.name
+#   Trial -[INCLUDES_VARIABLE | EXCLUDES_VARIABLE]-> Variable     shares: count(*)
+#   EligibilityCriterion -[CONSTRAINS]-> Constraint              the clause that produced it; its quote is the evidence
+#   Constraint -[OF_VARIABLE]-> Variable
+#   EligibilityCriterion -[HAS_PARSE_STATUS]-> ParseStatus       unparsed clauses get no Constraint; counted by this edge
+#   Trial -[FIRST_POSTED]-> FirstPosted                          `before` filter: fp.name < $before (ISO date text)
+# A current relation's event_time is the latest version that asserted it, so first-posted dates are nodes, not
+# event times. CriterionProps stays the Python-side type: names come from it, and it is also stored as the clause
+# node's properties for display.
+KIND_VARIABLE_RELATION: dict[str, str] = {"inclusion": "INCLUDES_VARIABLE", "exclusion": "EXCLUDES_VARIABLE"}
 _SEP = "|"
-VALUE_DECIMALS = 4
 
 
-def variable_node_id(variable: str) -> str:
-    return f"variable:{variable.lower()}"
-
-
-def registration_event_id(nct_id: str) -> str:
-    return f"registrationevent:{nct_id.lower()}"
-
-
-def _value_text(value: float | str | None) -> str:
-    """Numbers as fixed 4-decimal text (30 -> '30.0000'), so equal thresholds share one Constraint."""
+def canonical_value(value: float | str | None) -> str:
+    """Numbers in plain decimal without trailing zeros (30 -> "30", 1.50 -> "1.5", 0.0005 -> "0.0005"); text
+    lowercased with whitespace collapsed; None -> ""."""
     if value is None:
         return ""
     if isinstance(value, int | float) and not isinstance(value, bool):
-        return f"{float(value):.{VALUE_DECIMALS}f}"
-    return str(value).strip().lower()
+        text = format(Decimal(str(value)).normalize(), "f")
+        return text.removesuffix(".0")
+    return " ".join(str(value).split()).lower()
 
 
 def constraint_name(props: CriterionProps) -> str:
-    """``<variable>|<kind>|<op>|<value>|<unit>`` with op tokens and the canonical unit (case kept)."""
+    """``<variable>|<kind>|<operator>|<value>|<unit>``, e.g. ``egfr|exclusion|<|30|mL/min/1.73m2``."""
     if props.parse_status == "unparsed":
         raise ValueError("an unparsed criterion has no Constraint")
-    parts = (props.variable or "", props.kind, OP_TOKENS[props.operator or ""], _value_text(props.value),
-             props.unit or "")
+    parts = (props.variable or "", props.kind, props.operator or "", canonical_value(props.value), props.unit or "")
     if any(_SEP in part for part in parts):
         raise ValueError(f"constraint parts cannot contain {_SEP!r}: {parts}")
     return _SEP.join(parts)
 
 
-def constraint_node_id(props: CriterionProps) -> str:
-    """The Constraint's entity id; SelfGraph lowercases explicit ids and keeps '|' and '/'."""
-    return "constraint:" + constraint_name(props).lower()
+def constraint_id(props: CriterionProps) -> str:
+    """The Constraint's entity id exactly as SelfGraph stores it (lowercased; spaces become hyphens)."""
+    from selfgraph.ids import canonical_entity_id
+
+    return canonical_entity_id("constraint:" + constraint_name(props))
 
 
 def parse_constraint_name(name: str) -> tuple[str, str, str, float | str | None, str | None]:
     """(variable, kind, operator, value, unit) from a Constraint name; numbers come back as float."""
-    variable, kind, token, value, unit = name.split(_SEP)
+    variable, kind, operator, value, unit = name.split(_SEP)
     parsed: float | str | None
     try:
         parsed = float(value) if value else None
     except ValueError:
         parsed = value
-    return variable, kind, _OPS_BY_TOKEN[token], parsed, unit or None
+    return variable, kind, operator, parsed, unit or None
+
+
+def variable_id(variable: str) -> str:
+    return f"variable:{variable.lower()}"
+
+
+def first_posted_id(day: str) -> str:
+    """``firstposted:<YYYY-MM-DD>``; the node's name is the date, shared by every trial posted that day."""
+    return f"firstposted:{day}"
+
+
+def parse_status_id(status: ParseStatus) -> str:
+    return f"parsestatus:{status}"
 
 
 class Indication(BaseModel):
