@@ -69,6 +69,11 @@ SECTION_BY_REL = {
 HEALTH_TIMEOUT_S = 3.0
 
 
+def read_only_mode() -> bool:
+    """Public deployment (TRIALGRAPH_READ_ONLY=1, as in the deploy compose file): hide internals from /health."""
+    return os.environ.get("TRIALGRAPH_READ_ONLY", "0") == "1"
+
+
 async def _until_disconnect(request: Request, aw):
     """Await ``aw``; cancel it if the client goes away first, so abandoned requests stop holding the graph."""
     task = asyncio.ensure_future(aw)
@@ -500,6 +505,15 @@ def create_app(
         except Exception as exc:  # noqa: BLE001 - report any failure, do not crash the health check
             log.warning("health probe failed: %r", exc)
             graph_ok, detail = False, public_error(exc)[1]
+        public = {
+            "status": "ok" if graph_ok else "degraded",
+            "hydradb": graph_ok,
+            "hydradb_error": detail,
+            "llm_key_present": bool(settings.llm_api_key),
+            "compare_index": hybrid.status,
+        }
+        if read_only_mode():  # public deployment: no namespaces, backends or limits
+            return public
         return {
             "status": "ok" if graph_ok else "degraded",
             "hydradb": graph_ok,

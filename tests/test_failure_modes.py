@@ -254,3 +254,82 @@ def test_very_long_and_empty_questions_are_refused_plainly():
             assert r.status_code == 422 and "limit is 2,000" in r.json()["detail"], path
             r = client.post(path, json={"question": "   "})
             assert r.status_code == 422 and r.json()["detail"] == "Type a question first.", path
+
+
+# D13: a failed index build never shows its raw error (paths, make targets); public mode hides internals.
+def test_index_failure_is_never_shown_verbatim(monkeypatch):
+    from trialgraph.compare import INDEX_FAILED, HybridBaseline
+
+    def broken():
+        raise RuntimeError("/srv/app/reports/eval_results.json is missing; run make eval")
+
+    hybrid = HybridBaseline(broken, lambda: None)
+    hybrid.start()
+    assert hybrid.ready.wait(5)
+    with TestClient(make_app(hybrid=hybrid)) as client:
+        r = client.post("/compare", json={"question": QUESTION})
+        h = client.get("/health").json()
+    assert r.json()["detail"] == INDEX_FAILED and h["compare_index"] == "failed"
+    _no_leak(r.text + json.dumps(h))
+    assert "/srv/" not in json.dumps(h) and "make eval" not in json.dumps(h)
+
+
+def test_public_health_hides_internals(monkeypatch):
+    with TestClient(make_app()) as client:
+        local = client.get("/health").json()
+        monkeypatch.setenv("TRIALGRAPH_READ_ONLY", "1")
+        public = client.get("/health").json()
+    assert "namespace" in local  # local dev keeps them
+    assert set(public) == {"status", "hydradb", "hydradb_error", "llm_key_present", "compare_index"}
+    assert "trialgraph_" not in json.dumps(public)
+
+
+# E: cached facts load without the graph, then refresh in the background; warm-up survives a failing read.
+def test_cached_facts_refresh_in_the_background(tmp_path, monkeypatch):
+    from trialgraph.graph_rag import facts_to_json
+
+    graph = Graph()
+    graph.namespace = "trialgraph_eval_v2"
+    stale = _facts()
+    stale.designations["A"]["Secondary"] = 99
+    (tmp_path / "trialgraph_eval_v2-unversioned.json").write_text(json.dumps(facts_to_json(stale)))
+
+    async def live(graph):
+        return _facts()
+
+    monkeypatch.setattr(ba, "load_facts", live)
+
+    async def scenario():
+        qa = TrialGraphQA(graph, StreamingLLM(), aggregate_routing=True)
+        qa.facts_cache_dir = tmp_path
+        first = await qa.aggregate_facts()  # served from disk at once
+        assert first.designations["A"]["Secondary"] == 99
+        await qa._refresh_task
+        return qa._aggregate_facts
+
+    refreshed = asyncio.run(scenario())
+    assert refreshed.designations["A"]["Secondary"] == 3
+    assert json.loads((tmp_path / "trialgraph_eval_v2-unversioned.json").read_text())["designations"]["A"][
+        "Secondary"] == 3
+
+
+def test_warm_up_survives_one_failing_read(monkeypatch):
+    qa = TrialGraphQA(Graph(), StreamingLLM())
+    calls = []
+
+    async def trial_ids():
+        return ["T1", "T2", "T3"]
+
+    async def trial_facts(t, attrs, as_of):
+        calls.append(t)
+        if t == "T2":
+            raise TimeoutError("cypher_relationship_edge_records exceeded query timeout")
+
+    async def gate(q, as_of):
+        return None
+
+    monkeypatch.setattr(qa, "trial_ids", trial_ids)
+    monkeypatch.setattr(qa, "trial_facts", trial_facts)
+    monkeypatch.setattr(qa, "gate", gate)
+    asyncio.run(qa.warm())  # no exception
+    assert sorted(calls) == ["T1", "T2", "T3"]

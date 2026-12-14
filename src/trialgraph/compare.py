@@ -31,7 +31,8 @@ log = logging.getLogger(__name__)
 
 INDEX_FAILED = ("The hybrid RAG index could not be built on this server, so the comparison cannot run. "
                 "The error has been logged.")
-INDEX_WARMING = "The comparison index is still being prepared (about 15 s after the server starts). Try again shortly."
+INDEX_WARMING = ("The comparison index is still being prepared; this happens once after the server starts. "
+                 "Try again shortly.")
 
 
 class CompareIn(BaseModel):

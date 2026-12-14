@@ -142,6 +142,13 @@ def facts_to_json(facts) -> dict:
             "started": facts.started, "titles": facts.titles}
 
 
+def _write_facts(path: Path, facts) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(facts_to_json(facts)))
+    tmp.replace(path)
+
+
 def facts_from_json(data: dict):
     from collections import Counter
 
@@ -166,6 +173,7 @@ class TrialGraphQA:
         self._aggregate_facts = None
         self._facts_lock = asyncio.Lock()
         self._facts_failed_at = float("-inf")
+        self._refresh_task: asyncio.Future | None = None
         self.facts_cache_dir: Path | None = None  # set by the served instance: <data>/cache/aggregate_facts
         self._trial_ids: list[str] | None = None
         self._start_lines: dict[str, asyncio.Future] = {}
@@ -479,33 +487,57 @@ class TrialGraphQA:
             return self._aggregate_facts
 
     async def _load_facts_cached(self):
-        from trialgraph.benchmark_aggregate import load_facts
-
+        """Disk first (keyed by namespace + the graph's content fingerprint), refreshed live in the background;
+        live (with retries) only when there is no usable cache."""
         path = None
         if self.facts_cache_dir is not None:
-            fingerprint = await self.cache.graph_version() if self.cache is not None else "unversioned"
-            path = Path(self.facts_cache_dir) / f"{self.graph.namespace}-{fingerprint}.json"
-            if path.is_file():
+            folder = Path(self.facts_cache_dir)
+            try:
+                fingerprint = await self.cache.graph_version() if self.cache is not None else "unversioned"
+                path = folder / f"{self.graph.namespace}-{fingerprint}.json"
+                candidates = [path] if path.is_file() else []
+            except Exception as exc:  # noqa: BLE001 - the graph is slow: use the newest cache for this namespace
+                log.warning("graph fingerprint unavailable (%r); using the newest facts cache", exc)
+                candidates = sorted(folder.glob(f"{self.graph.namespace}-*.json"),
+                                    key=lambda p: p.stat().st_mtime, reverse=True)[:1]
+            for cached in candidates:
                 try:
-                    return facts_from_json(json.loads(path.read_text()))
+                    facts = facts_from_json(json.loads(cached.read_text()))
                 except (ValueError, KeyError, TypeError) as exc:
-                    log.warning("ignoring unreadable facts cache %s: %s", path, exc)
+                    log.warning("ignoring unreadable facts cache %s: %s", cached, exc)
+                    continue
+                self._refresh_task = asyncio.ensure_future(self._refresh_facts(path or cached))
+                return facts
+        facts = await self._load_facts_live()
+        if path is not None:
+            _write_facts(path, facts)
+        return facts
+
+    async def _load_facts_live(self):
+        from trialgraph.benchmark_aggregate import load_facts
+
         delay = 2.0
         for attempt in range(FACTS_ATTEMPTS):
             try:
-                facts = await load_facts(self.graph)
-                break
+                return await load_facts(self.graph)
             except Exception:
                 if attempt == FACTS_ATTEMPTS - 1:
                     raise
                 await asyncio.sleep(delay)
                 delay *= 3
-        if path is not None:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(facts_to_json(facts)))
-            tmp.replace(path)
-        return facts
+        raise AssertionError("unreachable")
+
+    async def _refresh_facts(self, path: Path) -> None:
+        """Recompute the facts live after a disk load; swap them in (and rewrite the cache) if they changed."""
+        try:
+            live = await self._load_facts_live()
+        except Exception as exc:  # noqa: BLE001 - the cached facts stay in use
+            log.warning("background facts refresh failed; keeping the cached facts: %r", exc)
+            return
+        if self._aggregate_facts is None or facts_to_json(live) != facts_to_json(self._aggregate_facts):
+            log.info("aggregate facts changed on refresh; updating %s", path)
+            self._aggregate_facts = live
+            _write_facts(path, live)
 
     def _finish_aggregate(self, start: float, result, reply) -> GraphRun:
         context = result.context()
@@ -620,8 +652,18 @@ class TrialGraphQA:
                 await self.aggregate_facts()
             except RoutingUnavailable:
                 pass  # logged; questions answer on the normal path, labelled, and the load is retried later
-        await self.gate("Which intervention types appear in trials?", None)
-        await asyncio.gather(*(self.trial_facts(t, list(ATTRIBUTES), None) for t in await self.trial_ids()))
+        # Each read is warmed on its own: one slow or failed query leaves the rest warm (it is read on demand).
+        steps = {"gate": self.gate("Which intervention types appear in trials?", None)}
+        try:
+            for t in await self.trial_ids():
+                steps[t] = self.trial_facts(t, list(ATTRIBUTES), None)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("warm-up could not list trials: %r", exc)
+        results = await asyncio.gather(*steps.values(), return_exceptions=True)
+        failed = [k for k, r in zip(steps, results, strict=True) if isinstance(r, BaseException)]
+        if failed:
+            log.warning("warm-up: %d of %d reads failed (%s); they are read on demand", len(failed), len(steps),
+                        ", ".join(failed[:5]))
 
 
 SERVE_NAMESPACE = "trialgraph_eval_v2"
