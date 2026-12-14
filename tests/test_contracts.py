@@ -78,7 +78,7 @@ def test_draft_check_response_round_trips_json():
             distribution=[AggRow(key="30", value=30.0, members=["NCT1"], evidence=["relation:a"])],
             position=DraftPosition(stricter_than=0.6, looser_than=0.2, comparable=5),
             amendments=[Amendment(nct_id="NCT1", date=date(2016, 1, 8), before_text="< 15", after_text="< 10",
-                                  coverage="full history")],
+                                  coverage="full eligibility history")],
             query_ids=["variable_share", "threshold_distribution"],
         )],
         unparsed=["adequate organ function"],

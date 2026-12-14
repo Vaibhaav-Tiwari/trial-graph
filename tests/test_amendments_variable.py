@@ -14,11 +14,11 @@ def _state(text, version=0, day="2020-01-01"):
 
 def _changes(old, new):
     return {(a.variable, a.kind, a.change): (a.before_value, a.after_value)
-            for a in diff_states(old, new, coverage="full history")}
+            for a in diff_states(old, new, coverage="full eligibility history")}
 
 
 def test_threshold_change_addition_and_dates():
-    out = diff_states(_state(V0, 0, "2020-01-01"), _state(V1, 3, "2021-06-30"), coverage="full history")
+    out = diff_states(_state(V0, 0, "2020-01-01"), _state(V1, 3, "2021-06-30"), coverage="full eligibility history")
     got = {(a.variable, a.kind, a.change): (a.before_value, a.after_value) for a in out}
     assert got == {
         ("egfr", "inclusion", "threshold_changed"): (">= 30 mL/min/1.73m2", ">= 25 mL/min/1.73m2"),
@@ -27,7 +27,7 @@ def test_threshold_change_addition_and_dates():
     egfr = next(a for a in out if a.variable == "egfr")
     assert (egfr.date, egfr.version_from, egfr.version_to, egfr.nct_id) == (date(2021, 6, 30), 0, 3, "NCT00000001")
     assert egfr.before_text == "eGFR ≥ 30 mL/min/1.73m2" and egfr.after_text == "eGFR ≥ 25 mL/min/1.73m2"
-    assert egfr.coverage == "full history"
+    assert egfr.coverage == "full eligibility history"
 
 
 def test_removal_and_unchanged_text_produce_nothing_else():
@@ -80,5 +80,5 @@ def test_add_or_remove_of_a_free_text_variable_is_uncertain():
     old = normalize_state("NCT1", 0, date(2020, 1, 1), "Exclusion Criteria:\n* Previously entered this study", normalize=norm)
     new = normalize_state("NCT1", 1, date(2021, 1, 1), "Exclusion Criteria:\n* Prior participation in this study",
                           normalize=norm)
-    assert {(a.variable, a.change) for a in diff_states(old, new, coverage="full history")} == {
+    assert {(a.variable, a.change) for a in diff_states(old, new, coverage="full eligibility history")} == {
         ("previously_entered_study", "uncertain"), ("previously_entered_this_study", "uncertain")}

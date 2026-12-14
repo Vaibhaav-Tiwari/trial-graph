@@ -1,15 +1,18 @@
 """Amendment-history coverage per trial (Shape A W5.1), computed from what is on disk.
 
-Labels:
-- "full history": every eligibility state of the trial is on disk. ``changes.json`` lists the versions; the
-  eligibility states are version 0 and every version whose ``moduleLabels`` include "Eligibility" (or that has no
-  ``moduleLabels``, so might have changed it). A trial whose
-  eligibility never changed is covered when its text is on disk (``v0.json`` or a snapshot). Versions that only
-  touch other modules aren't needed: they can't change eligibility.
-- "snapshots since <YYYY-MM-DD>": otherwise, when the snapshot store has the trial; the date is its first snapshot.
+The labels are shown verbatim in the API and UI:
+
+- "full eligibility history": every eligibility state of the trial is on disk. ``changes.json`` lists the versions;
+  the eligibility states are version 0 and every version whose ``moduleLabels`` include "Eligibility" (a version
+  with no ``moduleLabels`` counts too, as it might have changed eligibility). A trial whose eligibility never
+  changed is covered when its text is on disk (``v0.json`` or a snapshot). Versions that only touch other modules
+  aren't needed: they can't change eligibility. This is not every version of the record.
+- "eligibility history partial (N of M eligibility versions)": some, not all, eligibility states are on disk.
+- "snapshots since <YYYY-MM-DD>": no eligibility versions on disk, but the snapshot store has the trial; the date is
+  its first snapshot.
 - "current only": otherwise.
 
-The UI shows these labels and never implies more history than they state.
+Amendment counts use only "full eligibility history" trials, and the UI never implies more history than the label.
 """
 
 from __future__ import annotations
@@ -19,7 +22,13 @@ import os
 from datetime import date
 from pathlib import Path
 
-from trialgraph.contracts import Coverage
+from trialgraph.contracts import (
+    CURRENT_ONLY,
+    FULL_ELIGIBILITY_HISTORY,
+    Coverage,
+    partial_history_label,
+    snapshots_label,
+)
 
 
 def default_history_dir() -> Path:
@@ -28,8 +37,9 @@ def default_history_dir() -> Path:
 
 def default_snapshot_root() -> Path:
     return Path(os.environ.get("TRIALGRAPH_SNAPSHOT_ROOT", "/Users/vaibhaav/trialgraph-data/ctgov-snapshots"))
-FULL = "full history"
-CURRENT = "current only"
+FULL = FULL_ELIGIBILITY_HISTORY
+CURRENT = CURRENT_ONLY
+PARTIAL_PREFIX = "eligibility history partial"
 
 
 def eligibility_versions(trial_dir: Path) -> list[int] | None:
@@ -63,12 +73,15 @@ def coverage_of(nct_id: str, *, history_dir: Path | None = None,
             return FULL, None
         if not changed and (on_disk or first is not None):
             return FULL, None
+        if changed and on_disk:
+            return partial_history_label(len(on_disk), len(versions)), None
     if first is not None:
-        return f"snapshots since {first.isoformat()}", first
+        return snapshots_label(first), first
     return CURRENT, None
 
 
 def summarize(labels: list[str]) -> Coverage:
     return Coverage(full_history=sum(lbl == FULL for lbl in labels),
+                    partial_history=sum(lbl.startswith(PARTIAL_PREFIX) for lbl in labels),
                     snapshots_since=sum(lbl.startswith("snapshots since") for lbl in labels),
                     current_only=sum(lbl == CURRENT for lbl in labels), total=len(labels))

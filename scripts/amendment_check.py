@@ -1,6 +1,6 @@
 """Exploratory held-out check (Shape A W5.3): do the draft check's flags point at variables trials later amend?
 
-For n >= 10 held-out trials with full eligibility history and at least one eligibility change:
+For n >= 10 held-out trials with "full eligibility history" (W5.1) and at least one eligibility change:
 - the draft is the trial's version-0 eligibility text, checked with ``before`` = its version-0 date, so precedents
   are only trials first posted earlier and only amendments dated earlier count (no leakage);
 - a draft variable is flagged when the draft is stricter than >= 80% of comparable precedents, or when any precedent
@@ -74,7 +74,7 @@ def score(trials: list[dict[str, Any]]) -> dict[str, Any]:
 
 def held_out(amendments_doc: dict[str, Any], n: int, seed: int) -> list[str]:
     """Trials with full eligibility history and at least one diffable version pair, deterministic sample."""
-    pool = sorted(nct for nct, t in amendments_doc["trials"].items() if t["coverage"] == "full history" and t["pairs"])
+    pool = sorted(nct for nct, t in amendments_doc["trials"].items() if t["coverage"] == "full eligibility history" and t["pairs"])
     return sorted(random.Random(seed).sample(pool, min(n, len(pool))))
 
 

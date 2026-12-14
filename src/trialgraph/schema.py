@@ -137,18 +137,13 @@ ENTITY_TYPES: list[dict] = [
     },
     {
         "name": "VariableAmendment",
-        "description": "That a trial amended one variable of one kind (W5.2); name '<variable>|<kind>'.",
+        "description": "That a trial amended one variable of one kind (W5.2); name '<first date>|<variable>|<kind>'.",
         "synonyms": ["variable amendment"],
     },
     {
         "name": "AmendmentEvent",
         "description": "One dated change to a trial's criterion (contracts.amendment_event_name).",
         "synonyms": ["amendment", "protocol amendment"],
-    },
-    {
-        "name": "AmendmentDate",
-        "description": "The date a criterion change took effect, shared by changes on that day; its name is the ISO date.",
-        "synonyms": ["amendment date"],
     },
     {
         "name": "HistoryCoverage",
@@ -195,10 +190,9 @@ RELATION_TYPES: list[dict] = [
     _rel("FIRST_POSTED", "Trial", "FirstPosted", from_max=1),
     # Shape A W5.2 amendments (see contracts.py).
     _rel("HAS_VARIABLE_AMENDMENT", "Trial", "VariableAmendment"),
-    _rel("AMENDS_VARIABLE", "VariableAmendment", "Variable", from_max=1),
-    _rel("FIRST_AMENDED", "VariableAmendment", "AmendmentDate", from_max=1),
+    _rel("AMENDS_INCLUDED_VARIABLE", "VariableAmendment", "Variable", from_max=1),
+    _rel("AMENDS_EXCLUDED_VARIABLE", "VariableAmendment", "Variable", from_max=1),
     _rel("HAS_EVENT", "VariableAmendment", "AmendmentEvent"),
-    _rel("EFFECTIVE", "AmendmentEvent", "AmendmentDate", from_max=1),
     _rel("HAS_COVERAGE", "Trial", "HistoryCoverage", from_max=1),
     _rel("SPONSORED_BY", "Trial", "Sponsor", from_max=1),
     _rel("HAS_STUDY_DESIGN", "Trial", "StudyDesign", from_max=1),

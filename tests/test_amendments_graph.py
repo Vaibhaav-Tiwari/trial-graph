@@ -18,21 +18,21 @@ pytestmark = [pytest.mark.integration, pytest.mark.skipif(not indication_up(), r
 
 
 def _a(nct, change, day, before, after, variable="egfr", kind="inclusion", vfrom=0, vto=1):
-    return Amendment(nct_id=nct, date=date.fromisoformat(day), coverage="full history", variable=variable, kind=kind,
+    return Amendment(nct_id=nct, date=date.fromisoformat(day), coverage="full eligibility history", variable=variable, kind=kind,
                      change=change, before_value=before, after_value=after, version_from=vfrom, version_to=vto,
                      before_text="old clause", after_text="new clause")
 
 
 TRIALS = {  # nct: (first posted, coverage, amendments)
-    "NCT90000001": ("2015-01-10", "full history",
+    "NCT90000001": ("2015-01-10", "full eligibility history",
                     [_a("NCT90000001", "threshold_changed", "2017-03-01", ">= 30 mL/min/1.73m2", ">= 25 mL/min/1.73m2"),
                      _a("NCT90000001", "threshold_changed", "2019-05-01", ">= 25 mL/min/1.73m2", ">= 20 mL/min/1.73m2",
                         vfrom=1, vto=4)]),
-    "NCT90000002": ("2016-06-01", "full history",
+    "NCT90000002": ("2016-06-01", "full eligibility history",
                     [_a("NCT90000002", "added", "2020-02-02", None, "> 85.79265 mmol/mol", "hba1c", "exclusion")]),
     "NCT90000003": ("2016-07-01", "snapshots since 2026-12-14",   # partial history: never counted
                     [_a("NCT90000003", "threshold_changed", "2018-01-01", ">= 45 mL/min/1.73m2", ">= 30 mL/min/1.73m2")]),
-    "NCT90000004": ("2021-01-01", "full history", []),            # first posted after the cut below
+    "NCT90000004": ("2021-01-01", "full eligibility history", []),            # first posted after the cut below
 }
 
 

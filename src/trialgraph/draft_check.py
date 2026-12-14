@@ -8,7 +8,7 @@ For every parsed draft criterion the result gives:
 - `position` (TRIALS): where the draft sits among the distinct precedent trials, each counted once at its
   binding threshold; `comparable` is a trial count and never exceeds `share.value`;
 - `amended` / `amended_of` / `amendments` (W5.2): how many precedents with full eligibility history amended this
-  variable and kind before `before` (members and evidence listed), out of how many have full history, and up to
+  variable and kind before `before` (members and evidence listed), out of how many have "full eligibility history" (trialgraph.coverage), and up to
   five of their dated changes, newest first, each citing its relation.
 
 All numbers come from `trialgraph.aggregate` (Cypher `count(*)` with member trials and query ids). This module
@@ -134,7 +134,8 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
     if share_keys and hasattr(aggregate, "amended_variables"):
         covered = await aggregate.history_covered(graph, before=before)
         amended = await aggregate.amended_variables(graph, share_keys, before=before, total=total)
-        events = await aggregate.amendment_events(graph, share_keys, before=before)
+        events = await aggregate.amendment_events(
+            graph, share_keys, before=before, members={k: r.rows[0].members for k, r in amended.items()})
     criteria: list[CriterionResult] = []
     for p in props:
         share = shares[(p.variable, p.kind)]

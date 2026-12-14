@@ -16,8 +16,9 @@ from typing import Any
 
 from trialgraph.amendments import COUNTED
 from trialgraph.contracts import (
+    FULL_ELIGIBILITY_HISTORY,
+    KIND_AMENDS_RELATION,
     Amendment,
-    amendment_date_id,
     amendment_event_id,
     amendment_event_name,
     history_coverage_id,
@@ -26,7 +27,7 @@ from trialgraph.contracts import (
     variable_id,
 )
 
-FULL = "full history"
+FULL = FULL_ELIGIBILITY_HISTORY
 
 
 def amendments_source_id(nct_id: str) -> str:
@@ -73,21 +74,18 @@ def build_amendment_facts(nct_id: str, coverage: str, amendments: list[Amendment
     for a in _counted(coverage, amendments):
         by_key[(a.variable or "", a.kind or "")].append(a)
     for (variable, kind), events in sorted(by_key.items()):
-        va = entity(variable_amendment_id(nct_id, variable, kind), "VariableAmendment",
-                    variable_amendment_name(variable, kind), trial=nct_id, variable=variable, kind=kind)
         first = events[0]
+        va = entity(variable_amendment_id(nct_id, variable, kind), "VariableAmendment",
+                    variable_amendment_name(first.date.isoformat(), variable, kind), trial=nct_id, variable=variable,
+                    kind=kind, first_change=first.date.isoformat())
         relate(trial, "HAS_VARIABLE_AMENDMENT", va, _line(first))
-        relate(va, "AMENDS_VARIABLE", entity(variable_id(variable), "Variable", variable), _line(first))
-        relate(va, "FIRST_AMENDED", entity(amendment_date_id(first.date.isoformat()), "AmendmentDate",
-                                           first.date.isoformat()), _line(first))
+        relate(va, KIND_AMENDS_RELATION[kind], entity(variable_id(variable), "Variable", variable), _line(first))
         for a in events:
             ev = entity(amendment_event_id(nct_id, a), "AmendmentEvent", amendment_event_name(a), trial=nct_id,
                         change=a.change, before_value=a.before_value, after_value=a.after_value,
                         before_text=a.before_text, after_text=a.after_text, version_from=a.version_from,
                         version_to=a.version_to, date=a.date.isoformat())
             relate(va, "HAS_EVENT", ev, _line(a))
-            relate(ev, "EFFECTIVE", entity(amendment_date_id(a.date.isoformat()), "AmendmentDate", a.date.isoformat()),
-                   _line(a))
     return {"entities": sorted(entities.values(), key=lambda e: e["id"]),
             "relations": sorted(relations.values(), key=lambda r: (r["from_entity"], r["type"], r["to_entity"]))}
 
