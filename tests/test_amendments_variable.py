@@ -168,3 +168,14 @@ def test_scoped_clauses_never_reach_the_bounds_even_if_normalize_ignores_the_sec
     new = old.replace(">= 20", ">= 15")
     assert state(old, 0).bounds == {}
     assert [a for a in diff_states(state(old, 0), state(new, 1), coverage="x") if a.change in COUNTED] == []
+
+
+def test_comparator_and_decimal_changes_are_not_formatting():
+    from trialgraph.amendments import text_key
+
+    for old, new in [("* eGFR > 15 mL/min/1.73m2", "* eGFR ≥ 15 mL/min/1.73m2"), ("Age < 18", "Age > 18"),
+                     ("ALT ≤ 1.5 x ULN", "ALT ≤ 15 x ULN")]:
+        assert text_key(old) != text_key(new), (old, new)
+    assert text_key("* eGFR >= 15") == text_key("1. eGFR &gt;= 15") == text_key("eGFR ≥ 15")
+    old, new = "Inclusion Criteria:\n* eGFR > 15 mL/min/1.73m2", "Inclusion Criteria:\n* eGFR ≥ 15 mL/min/1.73m2"
+    assert ("egfr", "inclusion", "threshold_changed") in _changes(_state(old), _state(new, 1))

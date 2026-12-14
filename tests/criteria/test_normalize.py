@@ -440,3 +440,21 @@ def test_an_unreadable_uln_value_in_words_is_never_stored_as_text():
                                                          None, "lab")]})
     [[p]] = asyncio.run(normalize_clauses([_item(text, "exclusion")], extract=ex))
     assert p.parse_status == "unparsed"
+
+
+@pytest.mark.parametrize(
+    ("text", "crit"),
+    [
+        ("Serum potassium not exceeding 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("Hemoglobin no less than 9 g/dL (local lab)", ("hemoglobin", ">=", 9.0, "g/dL", "lab")),
+        ("Serum potassium not greater than 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("Serum potassium no greater than 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("Hemoglobin not below 9 g/dL (local lab)", ("hemoglobin", ">=", 9.0, "g/dL", "lab")),
+        ("Serum potassium not above 5.0 mmol/L (local lab)", ("potassium", "<=", 5.0, "mmol/L", "lab")),
+        ("ALT not exceeding 3 times ULN (local lab)", ("alt", "<=", "3 times ULN", None, "lab")),
+    ],
+)
+def test_negated_comparators_are_not_read_as_their_opposite(text, crit):
+    ex = RecordingExtractor({text: lambda t, k: [_parsed(t, k, *crit)]})
+    [[p]] = asyncio.run(normalize_clauses([_item(text, "inclusion")], extract=ex))
+    assert p.parse_status == "parsed", text

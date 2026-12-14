@@ -113,7 +113,12 @@ def text_key(text: str) -> str:
 
     t = html_to_text(text).lower()
     t = re.sub(r"(?m)^\s*(?:[*\-•>]+|\(?\d+\s?[.)]|\(?[a-z]\s?[.)]|[ivx]+\s?[.)])\s*", " ", t)
-    return re.sub(r"[^a-z0-9]+", "", t)
+    # Comparators and decimal points carry meaning ("> 15" vs "≥ 15", "1.5" vs "15"): one symbol each, kept.
+    for pat, sym in ((r"&gt;\s*=|>\s*(?:or\s*)?=|=>|≥|>/=", "≥"), (r"&lt;\s*=|<\s*(?:or\s*)?=|=<|≤|</=", "≤"),
+                     (r"&gt;|>|＞", ">"), (r"&lt;|<|＜", "<")):
+        t = re.sub(pat, sym, t)
+    t = re.sub(r"(?<=\d)[.,](?=\d)", "d", t)  # a decimal point between digits stays (as a letter-safe mark)
+    return re.sub(r"[^a-z0-9<>≤≥]+", "", t)
 
 
 _EXTRA_NAMES = {"sbp": ("blood pressure", "BP"), "dbp": ("blood pressure", "BP"),

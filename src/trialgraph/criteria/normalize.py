@@ -195,6 +195,11 @@ def _direction_contradicts_words(raw: str, props: list[CriterionProps]) -> bool:
     if re.search(r"\d\s*(?:≤|≥|<|>|=<|=>)\s*[A-Za-z(]", raw):
         return False  # "15 ≤ eGFR": a comparator written before the name reverses the words; no verdict
     text = re.sub(r"(?:<|>)\s*(?:or\s*)?=|</=|>/=", lambda m: "≤" if m.group().startswith("<") else "≥", raw)
+    # A negated comparator means the opposite word: "not exceeding" is ≤, "no less than" is ≥ (as the rules read them).
+    text = re.sub(r"\b(?:must |should |shall |to )?(?:not|no|never)\s+(?:exceed\w*|more|greater|higher|above|over)\b"
+                  r"(?:\s+than)?", " ≤ ", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:must |should |shall |to )?(?:not|no|never)\s+(?:less|lower|below|under)\b(?:\s+than)?",
+                  " ≥ ", text, flags=re.IGNORECASE)
     lower, upper = bool(_LOWER_WORDS.search(text)), bool(_UPPER_WORDS.search(text))
     if lower == upper:
         return False
