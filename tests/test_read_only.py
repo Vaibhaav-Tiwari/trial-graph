@@ -62,3 +62,16 @@ def test_ui_hides_certify_in_read_only_mode():
     assert "READ_ONLY = Boolean(h.read_only)" in js and "Sign-off off on this demo" in js
 
 
+
+
+def test_image_installs_like_make_setup():
+    """The image must match `make setup`: locked versions and the patched SelfGraph (the compose stack's
+    seed-ind job writes to the indication node, which refuses stock SelfGraph)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    docker = (root / "Dockerfile").read_text()
+    assert "uv pip sync --system --no-cache requirements.lock" in docker
+    assert "python scripts/patch_selfgraph.py --check" in docker and "COPY patches ./patches" in docker
+    ignored = {line.strip().rstrip("/") for line in (root / ".dockerignore").read_text().splitlines()}
+    assert not {"patches", "requirements.lock", "scripts"} & ignored

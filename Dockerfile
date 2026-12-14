@@ -16,13 +16,21 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FASTEMBED_CACHE_PATH=/opt/trialgraph-cache/fastembed \
     HF_HUB_DISABLE_TELEMETRY=1
 
-RUN pip install --no-cache-dir uv==0.9.*
+# `patch` applies the SelfGraph keyed-seek patch below (indication writes refuse stock SelfGraph).
+RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir uv==0.9.*
 WORKDIR /app
 
-# Dependencies first, so a code change does not reinstall them.
-COPY pyproject.toml README.md ./
+# Dependencies first, so a code change does not reinstall them. Same steps as `make setup`: the locked versions,
+# the package without deps, then the SelfGraph patch, checked by hash.
+COPY pyproject.toml README.md requirements.lock ./
 COPY src/trialgraph/__init__.py src/trialgraph/__init__.py
-RUN uv pip install --system --no-cache -e . && rm -rf /root/.cache
+COPY patches ./patches
+COPY scripts/patch_selfgraph.py scripts/patch_selfgraph.py
+RUN uv pip sync --system --no-cache requirements.lock \
+    && uv pip install --system --no-cache --no-deps -e . \
+    && python scripts/patch_selfgraph.py && python scripts/patch_selfgraph.py --check \
+    && rm -rf /root/.cache
 
 COPY src ./src
 COPY web ./web
