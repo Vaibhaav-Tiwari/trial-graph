@@ -49,7 +49,10 @@ def scratch_namespace(prefix: str) -> str:
 
 
 async def drop_entities(graph) -> int:
-    """Delete every entity in the graph's namespace (relations and evidence cascade)."""
+    """Delete every entity in the graph's namespace (relations and evidence cascade); scratch namespaces only."""
+    from trialgraph.ingest import require_clearable
+
+    require_clearable(graph.namespace)
     ids: list[str] = []
     cursor = None
     while True:

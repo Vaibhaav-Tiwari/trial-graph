@@ -391,8 +391,30 @@ async def ingest_trial(graph, docs: list[TrialDocument]) -> dict[str, Any]:
     return {"skipped": False, **totals}
 
 
-async def clear_namespace(graph) -> int:
-    """Delete every entity (cascading to relations and evidence) in the graph's namespace."""
+# Namespaces holding real data. A namespace-wide delete refuses them, and any other namespace that does not look
+# like scratch or test data (trialgraph_<indication> included), unless the caller passes allow_protected=True.
+PROTECTED_NAMESPACES = frozenset({"trialgraph_eval", "trialgraph_eval_v2", "trialgraph_review", "trialgraph_review_fuzz"})
+_SCRATCH_NAME = re.compile(r"scratch|test|smoke")
+_SCRATCH_SUFFIX = re.compile(r"_\d+_[0-9a-f]{8}$")  # tests/conftest.scratch_namespace: <prefix>_<pid>_<8 hex>
+
+
+def require_clearable(namespace: str, *, allow_protected: bool = False) -> None:
+    """Raise PermissionError unless a namespace-wide delete may run on ``namespace``."""
+    if allow_protected:
+        return
+    if namespace in PROTECTED_NAMESPACES:
+        raise PermissionError(f"refusing to clear protected namespace {namespace!r}; pass allow_protected=True")
+    if not (_SCRATCH_NAME.search(namespace) or _SCRATCH_SUFFIX.search(namespace)):
+        raise PermissionError(f"refusing to clear namespace {namespace!r}: only scratch or test namespaces are "
+                              "cleared by default; pass allow_protected=True to clear real data")
+
+
+async def clear_namespace(graph, *, allow_protected: bool = False) -> int:
+    """Delete every entity (cascading to relations and evidence) in the graph's namespace.
+
+    Refuses real data namespaces (see require_clearable) unless ``allow_protected`` is set.
+    """
+    require_clearable(graph.namespace, allow_protected=allow_protected)
     ids: list[str] = []
     cursor = None
     while True:
@@ -488,7 +510,8 @@ async def _main(args: argparse.Namespace) -> int:
             print(json.dumps({"namespace": settings.namespace, "counts": ready.counts}, indent=2))
             return 0
         if args.rebuild and not args.lint_only:
-            print(f"rebuild: deleted {await clear_namespace(graph)} entities from {settings.namespace}")
+            deleted = await clear_namespace(graph, allow_protected=True)  # --rebuild is the explicit override
+            print(f"rebuild: deleted {deleted} entities from {settings.namespace}")
         if not args.lint_only:
             with_history = set(history_trials(settings))
             for split in args.split.split(","):
