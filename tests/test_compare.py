@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from trialgraph.api import BenchmarkOptions, create_app
-from trialgraph.compare import HybridBaseline, RequestGuard
+from trialgraph.compare import INDEX_WARMING, HybridBaseline, RequestGuard
 from trialgraph.config import Settings
 from trialgraph.llm import LLMReply
 from trialgraph.models import Citation, GraphAnswer
@@ -124,7 +124,8 @@ def test_503_while_the_index_warms_and_health_stays_up():
     hybrid = HybridBaseline(slow_build, SlowLLM)
     with TestClient(make_app(hybrid=hybrid)) as client:
         r = client.post("/compare", json={"question": QUESTION})
-        assert r.status_code == 503 and "still building" in r.json()["detail"]
+        assert r.status_code == 503 and r.headers["X-Compare-Index"] == "warming"
+        assert r.json()["detail"] == INDEX_WARMING
         t = time.perf_counter()
         health = client.get("/health")
         assert time.perf_counter() - t < 2
@@ -144,6 +145,7 @@ def test_503_names_the_error_when_the_index_fails():
     with TestClient(make_app(hybrid=hybrid)) as client:
         r = client.post("/compare", json={"question": QUESTION})
     assert r.status_code == 503 and "eval_results.json is missing" in r.json()["detail"]
+    assert "X-Compare-Index" not in r.headers  # a real failure, so the UI shows it instead of waiting
 
 
 def test_rate_limit_applies_to_compare_and_query():
