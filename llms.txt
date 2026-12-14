@@ -1,0 +1,27 @@
+# TrialGraph
+
+> Clinical trial protocol QA from a knowledge graph (SelfGraph on HydraDB), benchmarked on Parexel/clinical-trials-qa tier_a (347 questions, 13 trials) against token-matched vector RAG and a full-corpus ceiling with the same LLM, prompt and grader. Every published number can be checked offline with `make verify`.
+
+## Start here
+
+- [AGENTS.md](AGENTS.md): verify path, rubric map, file:line references, limits, known issues
+- [README.md](README.md): results table, quick start, runtime, attribution
+- [claims.json](claims.json): every headline number with its evidence file and JSON path
+
+## Evidence
+
+- [reports/eval_results.json](reports/eval_results.json): every question, system, reply, verdict and the summary
+- [reports/eval_summary.md](reports/eval_summary.md): tables, failure analysis, fairness and limits
+- [docs/x_article.md](docs/x_article.md): the write-up, generated from eval_results.json
+
+## Code
+
+- [src/trialgraph/graph_rag.py](src/trialgraph/graph_rag.py): TrialGraph retrieval (check_answerable gate, PPR passages, per-trial fact table)
+- [src/trialgraph/vector_rag.py](src/trialgraph/vector_rag.py): Baselines A (dense), B (hybrid RRF, token-matched), C (full corpus)
+- [src/trialgraph/grader.py](src/trialgraph/grader.py): the grader every system shares
+- [src/trialgraph/ingest.py](src/trialgraph/ingest.py): deterministic ingestion with amendment history
+
+## Optional
+
+- [docs/gtm_brief.md](docs/gtm_brief.md): buyer, pain, pricing hypothesis, product comparison
+- [docs/dataset_audit.md](docs/dataset_audit.md): how the dataset was checked

@@ -29,6 +29,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 OFFLINE_TESTS = [
     "tests/test_grader.py", "tests/test_fill_article.py", "tests/test_vector_fairness.py",
     "tests/test_compare.py", "tests/test_benchmark_api.py", "tests/test_schema.py", "tests/test_claims.py",
+    "tests/test_llm_cache.py",
 ]
 results: list[tuple[bool, str]] = []
 
@@ -130,7 +131,7 @@ def claims(data: dict) -> None:
 
 def run(cmd: list[str], label: str) -> None:
     env = {**os.environ, "TRIALGRAPH_OFFLINE": "1", "HF_HUB_OFFLINE": "1"}
-    p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
+    p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     tail = (p.stdout.strip().splitlines() or [""])[-1]
     check(p.returncode == 0, f"{label}: {tail}")
 
