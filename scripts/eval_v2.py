@@ -32,6 +32,17 @@ from trialgraph.llm import cited_numbers, final_answer
 SYSTEM = "trialgraph_v2"
 
 
+def load_checkpoint(path: Path) -> dict[str, dict[str, Any]]:
+    """Answered questions by id. Failed questions are skipped, so a resume retries them (as in eval_runner.Checkpoint)."""
+    done: dict[str, dict[str, Any]] = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            rec = json.loads(line)
+            if not rec.get("error"):
+                done[rec["id"]] = rec
+    return done
+
+
 async def run(args: argparse.Namespace) -> int:
     from trialgraph.graph_cache import VersionedCache
     from trialgraph.graph_rag import TrialGraphQA
@@ -50,11 +61,8 @@ async def run(args: argparse.Namespace) -> int:
     nct_ids = sorted(p.stem for p in (settings.data_dir / "ctgov" / "snapshots").glob("NCT*.json"))
     lines = protocol_lines(settings, nct_ids)
     ck_path = Path(args.checkpoint)
-    done = {}
-    if ck_path.exists():
-        for line in ck_path.read_text().splitlines():
-            rec = json.loads(line)
-            done[rec["id"]] = rec
+    done = load_checkpoint(ck_path)
+    if done:
         print(f"Resuming: {len(done)} records in {ck_path}")
     spent = sum(r.get("cost_usd") or 0 for r in done.values())
     lock = asyncio.Lock()
@@ -97,6 +105,8 @@ async def run(args: argparse.Namespace) -> int:
                 async with lock:
                     spent += rec.get("cost_usd") or 0
                     done[item.id] = rec
+                    if rec.get("error"):  # kept for this run's output, never checkpointed, so a resume retries it
+                        return
                     with ck_path.open("a") as fh:  # noqa: ASYNC230  (one short line per question)
                         fh.write(json.dumps(rec, default=str) + "\n")
                     if len(done) % 25 == 0:
