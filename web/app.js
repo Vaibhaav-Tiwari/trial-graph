@@ -86,6 +86,67 @@ function recordedHtml(r) {
     <code>${esc(String(m.commit).slice(0, 7))}</code>. Replayed here, not computed now.</p>`;
 }
 
+/* ---------- tooltips (Floating UI positions them) ---------- */
+
+// Plain-English definitions for every non-obvious term or control. A "?" button opens one; hover, focus or tap.
+const GLOSSARY = {
+  hybrid: "Hybrid RAG finds protocol passages by keyword (BM25) and by embedding similarity, merges the two rankings, and gives the model as many tokens as TrialGraph reads. It is the strongest vector baseline in the benchmark.",
+  as_of: "Answers from each protocol as it stood at the end of that day, using its amendment history. Leave it empty for the current record. A dated question is answered from retrieved, cited facts; the counting queries read current records only.",
+  redline: "The differences between two versions of a protocol: clauses added, revised (similar text, shown word by word) and retired.",
+  precedent: "The 876 chronic kidney disease trials on ClinicalTrials.gov that TrialGraph has read. Eligibility clauses with a clear variable, operator and value became typed thresholds, linked to the protocol line they came from; the rest are listed as not parsed, never guessed.",
+  before: "Only trials first posted before this date count as precedents, so you see what a designer could have known then. Leave it empty to use all 876.",
+  comparable: "A threshold on the same variable, in the same direction and unit as yours (for example another lower bound on eGFR in mL/min/1.73m2). Each trial counts once, at its tightest threshold.",
+  egfr: "eGFR, the estimated glomerular filtration rate, is the standard measure of kidney function, in mL/min/1.73m2. Lower means worse function; CKD trials set lower and upper bounds on it.",
+  uacr: "UACR, the urine albumin-to-creatinine ratio (mg/g), measures protein leaking into the urine, a marker of kidney damage.",
+  computed: "A counted answer. The question asks how often something occurs, so TrialGraph runs a fixed graph query over every trial and shows the rows it counted; the model only phrases the result. These are counts, not protocol citations.",
+  coverage: "One dot per benchmark trial. A filled dot is a trial whose facts were in the text the model read.",
+  citation: "Each [1], [2] marks a claim backed by a protocol line. Click it to read the exact text.",
+};
+const tipButton = (key, label = "What does this mean?") =>
+  `<button type="button" class="tip" data-tip="${key}" aria-label="${esc(label)}">?</button>`;
+
+const tipEl = document.createElement("div");
+tipEl.id = "tooltip";
+tipEl.className = "tooltip";
+tipEl.setAttribute("role", "tooltip");
+tipEl.hidden = true;
+document.body.appendChild(tipEl);
+let tipFor = null, tipShownAt = 0;
+function showTip(btn) {
+  const text = GLOSSARY[btn.dataset.tip];
+  if (!text) return;
+  if (tipFor !== btn) tipShownAt = performance.now();
+  tipFor = btn;
+  tipEl.textContent = text;
+  tipEl.hidden = false;
+  btn.setAttribute("aria-describedby", "tooltip");
+  btn.setAttribute("aria-expanded", "true");
+  const F = window.FloatingUIDOM;
+  if (!F) return;
+  F.computePosition(btn, tipEl, { placement: "top", middleware: [F.offset(8), F.flip(), F.shift({ padding: 8 })] })
+    .then(({ x, y }) => { Object.assign(tipEl.style, { left: `${x}px`, top: `${y}px` }); });
+}
+function hideTip() {
+  if (!tipFor) return;
+  tipFor.removeAttribute("aria-describedby");
+  tipFor.setAttribute("aria-expanded", "false");
+  tipFor = null;
+  tipEl.hidden = true;
+}
+document.addEventListener("mouseover", (e) => { const b = e.target.closest(".tip"); if (b && b !== tipFor) showTip(b); });
+document.addEventListener("mouseout", (e) => { const b = e.target.closest(".tip"); if (b && !b.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener("focusin", (e) => { const b = e.target.closest(".tip"); if (b) showTip(b); });
+document.addEventListener("focusout", (e) => { if (e.target.closest(".tip")) hideTip(); });
+document.addEventListener("click", (e) => {  // a tap on touch screens toggles it
+  const b = e.target.closest(".tip");
+  // A tap fires mouseover and focus before click, and those already opened it: keep it open on that same tap.
+  if (b) {
+    e.preventDefault();
+    if (tipFor === b && performance.now() - tipShownAt > 400) hideTip(); else showTip(b);
+  } else if (tipFor) hideTip();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+
 /* ---------- header status ---------- */
 
 // No model key on the server: questions cannot be answered, so the Ask and Compare buttons are off, with the reason.
@@ -107,6 +168,12 @@ async function loadHealth() {
   try {
     const h = await api("/health", { signal: AbortSignal.timeout(8000) });
     READ_ONLY = Boolean(h.read_only);
+    $("#judges-mode").innerHTML = h.recorded
+      ? `<strong>This is a hosted demo with recorded answers.</strong> Every answer was recorded from the live
+        system and is replayed here; nothing is computed and nothing is stored. Only recorded questions answer: the
+        examples on each page and the <em>Browse benchmark questions</em> lists are exactly those.`
+      : `<strong>This is the live app.</strong> Answers are computed now from the graph and a language model
+        (Protocol check needs no model). ${h.read_only ? "Sign-off is turned off on this deployment." : ""}`;
     if (READ_ONLY) {
       const note = $("#signoff-note");
       if (note) note.textContent = "Typed edges read from HydraDB. Sign-off (Certify) is turned off on this public demo.";
@@ -219,7 +286,7 @@ function computedHtml(c) {
       <td class="num">${esc(row.value)}</td><td class="members">${row.members.length
         ? `${row.members.length} trial${row.members.length === 1 ? "" : "s"}: ${row.members.map(esc).join(", ")}` : "none"}</td></tr>`).join("");
   return `<section class="computed" aria-label="Computed from the graph">
-      <h3>Computed from the graph</h3>
+      <h3>Computed from the graph ${tipButton("computed", "What is a counted answer?")}</h3>
       <p class="muted small">Counted over every trial in the graph by a fixed query. These are counts, not
         citations to protocol text.</p>
       <table><thead><tr><th scope="col"><span class="visually-hidden">Row</span></th><th scope="col">Group</th>
@@ -546,6 +613,80 @@ function liveHtml(s) {
       <a href="/reports/eval_v2_results.json">reports/eval_v2_results.json</a></p></div>`;
 }
 
+/* Benchmark headline chart: accuracy per system, one horizontal bar each, sorted. One neutral hue, TrialGraph in
+   the accent (validated: contrast >= 3:1 on the page, CVD separation 16.7), values labelled at the bar ends, a
+   tooltip per bar, and the table below as the table view. The v2 bar is a later, separate run and says so. */
+function accuracyChart(s) {
+  const rows = s.systems.map((x) => ({ label: x.key === "trialgraph" ? "TrialGraph v1 (published run)" : x.label, acc: x.accuracy, note: `${x.correct} of ${x.n} correct, published run`,
+    graph: x.key === "trialgraph" }));
+  if (s.live) {
+    rows.push({ label: `TrialGraph v2 (later rerun; all ${s.live.full.n}, includes the dev half its queries were written on)`,
+      acc: s.live.full.correct / s.live.full.n, graph: true, v2: true,
+      note: `${s.live.full.correct} of ${s.live.full.n} correct; on the held-out half ${s.live.test.accuracy.toFixed(1)}% against ${s.live.sql_test.accuracy.toFixed(1)}% for the SQL agent` });
+  }
+  rows.sort((a, b) => b.acc - a.acc);
+  const bars = rows.map((r) => `<li class="bar-row${r.graph ? " is-graph" : ""}${r.v2 ? " is-v2" : ""}" tabindex="0"
+      title="${esc(`${r.label}: ${pct(r.acc)} (${r.note})`)}" aria-label="${esc(`${r.label}: ${pct(r.acc)}. ${r.note}`)}">
+      <span class="bar-label">${esc(r.label)}</span>
+      <span class="bar-track"><span class="bar-mark" style="width:${(r.acc * 100).toFixed(1)}%"></span><span
+        class="bar-value">${pct(r.acc)}</span></span>
+      <span class="bar-note">${esc(r.note)}</span>
+    </li>`).join("");
+  return `<figure class="accuracy-chart" id="bench-chart">
+      <figcaption><strong>Accuracy on ${s.questions} benchmark questions</strong>, same model and prompt for every system.
+        Blue is TrialGraph. The outlined v2 bar is a later, disclosed rerun whose counting queries were written on a
+        dev half of these questions, so its all-347 score is not a clean comparison. ${s.live ? `On the held-out half
+        only: <strong>TrialGraph v2 ${s.live.test.accuracy.toFixed(1)}%</strong>, the SQL agent
+        ${s.live.sql_test.accuracy.toFixed(1)}%, published TrialGraph ${s.live.published_test.accuracy.toFixed(1)}%
+        (${s.live.test.n} questions).` : ""} Hover or focus a bar for its count; the table below has every number.</figcaption>
+      <ol class="bars" aria-label="Accuracy by system, highest first">${bars}</ol>
+      <div class="bar-axis" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+    </figure>`;
+}
+
+/* ---------- question pickers (all benchmark questions; on the recorded site, only the recorded ones) ---------- */
+
+let questionsP = null;
+async function fillPicker(d) {
+  const list = d.querySelector(".picker-list"), note = d.querySelector(".picker-note"), mode = d.dataset.picker;
+  try {
+    questionsP = questionsP || api("/benchmark/questions");
+    const all = await questionsP;
+    const avail = all.filter((q) => !q.recorded || q.recorded[mode]);
+    const recorded = all.some((q) => q.recorded);
+    const term = d.querySelector("input").value.trim().toLowerCase();
+    const hits = avail.filter((q) => !term || q.question.toLowerCase().includes(term));
+    note.textContent = recorded
+      ? `${avail.length} of ${all.length} benchmark questions have recorded ${mode === "compare" ? "comparisons" : "answers"} on this demo; ${hits.length} match.`
+      : `${all.length} benchmark questions; ${hits.length} match. Click one to ${mode === "compare" ? "compare" : "ask"} it.`;
+    list.innerHTML = hits.slice(0, 60).map((q) => `<li><button type="button" class="picker-item" data-q="${esc(q.question)}">
+        <span class="qtype">${esc(q.question_type || "")}</span>${esc(q.question)}</button></li>`).join("") +
+      (hits.length > 60 ? `<li class="muted small">Showing 60 of ${hits.length}; type to narrow.</li>` : "");
+  } catch (err) {
+    list.innerHTML = "";
+    note.textContent = "The question list could not be loaded.";
+  }
+}
+document.querySelectorAll(".picker").forEach((d) => {
+  d.addEventListener("toggle", () => { if (d.open) fillPicker(d); });
+  d.querySelector("input").addEventListener("input", () => fillPicker(d));
+  // The picker sits inside the question form: Enter in its search box picks the first match instead of
+  // submitting the form (which would rerun, and bill, the question already in the box).
+  d.querySelector("input").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const first = d.querySelector(".picker-item");
+    if (first) first.click();
+  });
+  d.addEventListener("click", (e) => {
+    const b = e.target.closest(".picker-item");
+    if (!b) return;
+    d.open = false;
+    if (d.dataset.picker === "ask") runQuery(b.dataset.q);
+    else { $("#compare-question").value = b.dataset.q; goCompare(`#/compare?q=${encodeURIComponent(b.dataset.q)}`); }
+  });
+});
+
 /* ---------- Overview ---------- */
 
 async function loadOverview() {
@@ -553,6 +694,21 @@ async function loadOverview() {
   try {
     const s = await getSummary();
     rows.innerHTML = `<p class="run-label">Published benchmark run (TrialGraph v1)</p>` + resultRowsHtml(s) + liveHtml(s);
+    if (s.live) {  // headline numbers read from the results files, never typed in
+      $('[data-stat="test"]').textContent = `${s.live.test.accuracy.toFixed(1)}%`;
+      $('[data-stat-label="test"]').textContent = `correct on the held-out half of the ${s.questions}-question ` +
+        `benchmark (${s.live.test.correct} of ${s.live.test.n}), TrialGraph v2`;
+      if (s.live.grounded_checked) {
+        $('[data-stat="grounded"]').textContent = `${s.live.grounded_ok} of ${s.live.grounded_checked}`;
+      }
+    }
+    trialsReady.then(() => api("/trials")).then((ts) => {
+      const n = ts.filter((t) => t.has_history).length;
+      const v = ts.reduce((a, t) => a + (t.has_history ? t.versions : 0), 0);
+      $('[data-stat="versions"]').textContent = String(n);
+      $('[data-stat-label="versions"]').textContent = `benchmark trials with their full amendment history (${v} ` +
+        `dated versions), readable as of any date`;
+    }).catch(() => {});
     rows.setAttribute("aria-busy", "false");
     $("#overview-caption").textContent = `${s.questions} questions about the ${s.corpus_trials} protocols in the ` +
       `benchmark set, answered by every system with the same model (${s.llm_model}, temperature ${s.llm_temperature}) ` +
@@ -592,7 +748,8 @@ function compareColumn(el, side, data, gold, error = null) {
     // A counted answer reads every trial; its dots mark the trials in the counted groups.
     label: data.computed ? `Counted over all ${side.total} trials; ${trials.length} are in the counted groups`
       : `${trials.length} of ${side.total} trials reached the model` });
-  body.innerHTML = verdict + answerHtml(data) + computedHtml(data.computed) + strip + metricsHtml([
+  body.innerHTML = verdict + answerHtml(data) + computedHtml(data.computed) +
+    `<div class="strip-row">${strip}${tipButton("coverage", "What do the dots show?")}</div>` + metricsHtml([
     ["Retrieved tokens", data.retrieved_tokens], ["Latency", ms(data.latency_ms)], ["Cost", usd(data.cost_usd)],
     data.computed ? ["Computed rows", data.computed.rows.length] : ["Citations", (data.citations || []).length],
   ]);
@@ -925,13 +1082,15 @@ async function loadBench() {
   const el = $("#bench");
   try {
     const s = await getSummary();
-    let charts = [];
-    try { charts = await api("/reports/charts"); } catch { /* charts are optional */ }
+    // The older matplotlib PNGs under reports/charts label systems with internal codes, so this page draws its own
+    // chart (accuracyChart) and the tables carry the rest.
     const types = Object.keys(s.systems[0].by_question_type);
     const sys = s.systems;
     const typeRows = types.map((t) => `<tr><td>${esc(t)}</td><td class="num">${sys[0].by_question_type[t].n}</td>${
       sys.map((x) => { const b = x.by_question_type[t]; return `<td class="num">${pct(b.accuracy)}</td><td class="num">${b.mean_trials_in_context.toFixed(1)}</td>`; }).join("")}</tr>`).join("");
     el.innerHTML = `
+      ${accuracyChart(s)}
+
       <p class="bench-meta">${s.questions} questions about ${s.corpus_trials} protocols, run on ${esc(readableDate(s.generated_at))}
         with ${esc(s.llm_model)} at temperature ${s.llm_temperature} for every system. Every number on this page is read from
         <a href="/reports/eval_results.json">reports/eval_results.json</a>, which <code>make eval</code> writes.</p>
@@ -966,13 +1125,7 @@ async function loadBench() {
         </table></div>
       </section>
 
-      ${charts.length ? `<section class="bench-section" aria-labelledby="b-charts">
-        <h2 id="b-charts">Charts</h2>
-        <div class="charts">${charts.map((c) => `<figure><img src="/reports/charts/${encodeURIComponent(c)}" alt="${esc(c.includes("latency")
-          ? "Median latency against accuracy for each system, labelled with cost per question" : "Accuracy by question type for each system")}" loading="lazy">
-          <figcaption>${esc(c.includes("latency") ? "Median latency against accuracy; labels give the cost per question."
-            : "Accuracy by question type.")}</figcaption></figure>`).join("")}</div>
-      </section>` : ""}
+
 
       <section class="bench-section" aria-labelledby="b-loss">
         <h2 id="b-loss">Where published TrialGraph (v1) loses</h2>
@@ -1069,7 +1222,7 @@ function criterionHtml(c) {
   const pos = c.position
     ? `<p class="position"><strong>Stricter than ${pctWhole(c.position.stricter_than)}</strong> and looser than
         ${pctWhole(c.position.looser_than)} of the ${c.position.comparable} precedent trials with a comparable threshold
-        (each trial counted once, at its tightest threshold); the rest set the same threshold.</p>`
+        ${tipButton("comparable", "What is a comparable threshold?")} (each trial counted once, at its tightest threshold); the rest set the same threshold.</p>`
     : "";
   const note = c.note === "no comparable unit" ? "Precedents state this variable in other units, so no position is given."
     : c.note === "no precedents" ? "No precedent trial uses this variable."
@@ -1079,7 +1232,7 @@ function criterionHtml(c) {
   return `<article class="check-row">
       <div class="check-head">
         <span class="kind kind-${esc(d.kind)}">${esc(d.kind === "inclusion" ? "Inclusion" : "Exclusion")}</span>
-        <h2>${reading}</h2>
+        <h2>${reading}${["egfr", "uacr"].includes(d.variable) ? ` ${tipButton(d.variable, `What is ${d.variable === "egfr" ? "eGFR" : "UACR"}?`)}` : ""}</h2>
       </div>
       <blockquote class="clause small-clause">${esc(d.evidence.quote)}</blockquote>
       ${share}
@@ -1176,6 +1329,66 @@ function route() {
   loaded.routed = true;
   window.scrollTo(0, 0);
 }
+
+/* ---------- first-visit guided tour (driver.js) ---------- */
+
+const TOUR = [
+  { route: "#/", el: "#overview-title", title: "What TrialGraph is",
+    text: "It checks a draft protocol's eligibility criteria against real trials and answers questions across trials, citing the protocol line behind every fact. Six steps; skip any time." },
+  { route: "#/check", el: "#check-preset", title: "Protocol check",
+    text: "Click Use a CKD draft, then Check draft. Each parsed criterion shows how many of the 876 kidney-disease trials use it and where your threshold sits; click a dot to see those trials. Clauses it cannot parse are listed." },
+  { route: "#/amendments", el: "#view-amendments .controls", title: "Amendments",
+    text: "Pick a trial and two dates, then Show redline: the clauses added, revised and retired between them." },
+  { route: "#/ask", el: "#view-ask .chips", title: "Ask",
+    text: "Pick an example, or Browse benchmark questions. Click a [1] in the answer to read the protocol line it cites." },
+  { route: "#/compare", el: "#view-compare .chips", title: "Compare",
+    text: "The same question to hybrid RAG and to TrialGraph, side by side, graded against the benchmark answer." },
+  { route: "#/benchmark", el: "#bench", title: "Benchmark",
+    text: "Accuracy for every system on 347 questions, then cost, speed and the questions TrialGraph gets wrong." },
+];
+let activeTour = null, tourNavigating = false;
+// A route change the tour did not make (a nav link, a feature card) ends the tour, so no popover is left blocking
+// clicks on another page.
+window.addEventListener("hashchange", () => { if (activeTour && !tourNavigating) activeTour.destroy(); });
+function startTour() {
+  const make = window.driver && window.driver.js && window.driver.js.driver;
+  if (!make) return;
+  const go = (hash) => new Promise((ok) => {
+    const here = location.hash.split("?")[0] || "#/";
+    if (here !== hash && !(hash === "#/" && here === "#")) { tourNavigating = true; location.hash = hash; }
+    setTimeout(() => { tourNavigating = false; ok(); }, 400);
+  });
+  const tour = make({
+    showProgress: true, allowClose: true, overlayOpacity: 0.45, stagePadding: 6, popoverClass: "tg-tour",
+    nextBtnText: "Next", prevBtnText: "Back", doneBtnText: "Done", progressText: "{{current}} of {{total}}",
+    steps: TOUR.map((t) => ({ element: t.el, popover: { title: t.title, description: t.text } })),
+    onNextClick: async () => {
+      const i = tour.getActiveIndex();
+      if (i >= TOUR.length - 1) { tour.destroy(); return; }
+      await go(TOUR[i + 1].route);
+      tour.moveNext();
+    },
+    onPrevClick: async () => {
+      const i = tour.getActiveIndex();
+      if (i <= 0) return;
+      await go(TOUR[i - 1].route);
+      tour.movePrevious();
+    },
+    onDestroyed: () => {
+      activeTour = null;
+      try { localStorage.setItem("tg-tour-done", "1"); } catch { /* private mode */ }
+    },
+  });
+  activeTour = tour;
+  go(TOUR[0].route).then(() => tour.drive());
+}
+document.querySelectorAll("#tour-start, [data-tour-start]").forEach((b) => b.addEventListener("click", startTour));
+// Opens once, on a first visit to the Overview; never under automation (tests and fuzzing drive the page themselves).
+setTimeout(() => {
+  let done = true;
+  try { done = Boolean(localStorage.getItem("tg-tour-done")); } catch { /* private mode: no auto tour */ }
+  if (!done && !navigator.webdriver && !location.hash.replace("#/", "")) startTour();
+}, 900);
 
 window.addEventListener("hashchange", route);
 // Route at once; only Compare's per-trial dots wait for the trial order.

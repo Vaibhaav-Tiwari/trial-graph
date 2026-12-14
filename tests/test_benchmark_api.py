@@ -183,3 +183,26 @@ def test_summary_labels_the_live_v2_system_and_its_view_of_v1_losses():
     assert all("live_correct" in loss for loss in s["losses"])
     by_id = {loss["id"]: loss["live_correct"] for loss in s["losses"]}
     assert by_id.get("fc6f7c80b45826f5") is True
+
+
+def test_question_list_for_the_picker():
+    from pathlib import Path
+
+    from trialgraph.benchmark_api import EvalResults, questions_view, summary_view
+
+    reports = Path(__file__).resolve().parents[1] / "reports"
+    results = EvalResults(reports / "eval_results.json")
+    qs = questions_view(results)
+    assert len(qs) == 347 and len({q["id"] for q in qs}) == 347
+    assert all(set(q) == {"id", "question", "question_type"} and q["question"] for q in qs)
+    assert 0.99 < summary_view(results)["live"]["citation_grounding_rate"] <= 1
+
+
+def test_live_grounding_counts_match_the_published_rate():
+    from pathlib import Path
+
+    from trialgraph.benchmark_api import EvalResults, summary_view
+
+    live = summary_view(EvalResults(Path(__file__).resolve().parents[1] / "reports" / "eval_results.json"))["live"]
+    assert (live["grounded_ok"], live["grounded_checked"]) == (181, 182)
+    assert abs(live["grounded_ok"] / live["grounded_checked"] - live["citation_grounding_rate"]) < 1e-9
