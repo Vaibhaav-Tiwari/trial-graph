@@ -30,17 +30,39 @@ def _unparsed(kind: Kind, evidence: Evidence, parser=None) -> list[CriterionProp
                            parser=parser, evidence=evidence)]
 
 
-_ULN_TEXT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:x|×|\*|-?times)?\s*(?:the\s+)?(?:(?:institutional\s+)?upper\s+limit\s+of"
-                       r"\s+(?:the\s+)?normal(?:\s+range)?|uln)(?:\s*\(uln\))?\s*$", re.IGNORECASE)
+_ULN_PHRASE = (r"(?:the\s+)?(?:(?:institutional\s+)?upper\s+(?:normal\s+)?limits?\s+of\s+(?:the\s+)?normal(?:\s+range)?|"
+               r"upper\s+normal\s+limit|uln|unl)(?:\s*\((?:uln|unl)\))?")
+_ULN_TEXT = re.compile(rf"^\s*(\d+(?:\.\d+)?)\s*(?:x|×|\*|-?times)?\s*{_ULN_PHRASE}\s*$", re.IGNORECASE)
+_NUMBER_WORDS = {"once": 1.0, "one": 1.0, "twice": 2.0, "two": 2.0, "three": 3.0, "four": 4.0, "five": 5.0,
+                 "six": 6.0, "ten": 10.0}
+_ULN_WORDS = re.compile(rf"^\s*(?:({'|'.join(_NUMBER_WORDS)})(?:[\s-]+times)?\s+)?{_ULN_PHRASE}\s*$", re.IGNORECASE)
 
 
 def _uln_from_text(p: CriterionProps) -> CriterionProps:
-    """"3 times the upper limit of normal" sent as text is the number 3 in xULN; the number must be in the clause."""
-    if isinstance(p.value, str) and p.unit is None:
-        m = _ULN_TEXT.match(p.value)
-        if m and re.search(rf"(?<![\d.]){re.escape(m.group(1))}(?![\d])", p.evidence.quote):
+    """"3 times the upper limit of normal" sent as text is the number 3 in xULN; "three times ..." is 3, a bare
+    "upper limit of normal" is 1. The number (or word) must be in the clause as written: "3" is not in "3.5"."""
+    if p.parse_status != "parsed" or not isinstance(p.value, str) or p.unit is not None:
+        return p
+    quote = p.evidence.quote
+    m = _ULN_TEXT.match(p.value)
+    if m:
+        if re.search(rf"(?<![\d.]){re.escape(m.group(1))}(?!\d|\.\d)", quote):
             return p.model_copy(update={"value": float(m.group(1)), "unit": "xULN"})
+        return p
+    m = _ULN_WORDS.match(p.value)
+    if not m:
+        return p
+    if m.group(1):
+        if re.search(rf"\b{m.group(1)}\b", quote, re.IGNORECASE) and not re.search(r"\d\s*(?:x|×|times)", quote):
+            return p.model_copy(update={"value": _NUMBER_WORDS[m.group(1).lower()], "unit": "xULN"})
+        return p
+    if not re.search(r"\d|\b(?:once|twice|one|two|three|four|five|six|ten)\b", quote, re.IGNORECASE):
+        return p.model_copy(update={"value": 1.0, "unit": "xULN"})  # no multiplier anywhere in the clause
     return p
+
+
+_CATEGORY_WORDS = {"type", "stage", "grade", "class", "phase", "tier", "level", "step", "category", "nyha", "ckd",
+                   "kdigo", "gold", "child", "pugh", "tanner", "iga", "hla", "dm", "t2dm", "t1dm"}
 
 
 def _measurement_in_text(value: str) -> bool:
@@ -48,7 +70,8 @@ def _measurement_in_text(value: str) -> bool:
     a category that happens to use digits ("3 or 4", "3a", "III")."""
     if not re.search(r"\d", value):
         return False
-    words = [w for w in re.findall(r"[a-z]+", value.lower()) if len(w) > 1 and w not in ("or", "and", "to")]
+    words = [w for w in re.findall(r"[a-z]+", value.lower())
+             if len(w) > 1 and w not in ("or", "and", "to") and w not in _CATEGORY_WORDS]
     return bool(words)
 
 
@@ -56,7 +79,6 @@ def _canonical(p: CriterionProps) -> CriterionProps | None:
     """The criterion with a canonical variable and unit, or None when it can't be made comparable."""
     if p.parse_status != "parsed":
         return p
-    p = _uln_from_text(p)
     variable = p.variable or ""
     key = canonical_variable(variable) or canonical_variable(variable.replace("_", " ")) or variable
     concept = load_concepts().get(key)
@@ -101,9 +123,18 @@ _EXCEPTION = re.compile(
     re.IGNORECASE,
 )
 _NEGATION = re.compile(r"\b(?:not|no|never|none|neither|nor|without|absence|absent|free of)\b|n't\b", re.IGNORECASE)
-_NON = re.compile(r"\bnon[- ]?\w", re.IGNORECASE)
-_CHANGE = re.compile(r"\b(?:declin\w*|decreas\w*|rising|reduction|change[sd]?|drop|slope|projected|"
-                     r"progression|variab\w*)\b", re.IGNORECASE)
+_NON = re.compile(r"\bnon[- ]?\w|\bnegative\b|\bna[iï]ve\b|\bseronegative\b", re.IGNORECASE)
+# Change phrasing. "Decreased kidney function (eGFR < 60)" states a level, so "decreased"/"reduced" alone is not one.
+_CHANGE = re.compile(r"\b(?:declin\w*|(?:decrease|reduction|drop|fall|increase|rise)s?\s+(?:in|of|by|from)|rising|"
+                     r"change[sd]?|slope|projected|progression|variab\w*)\b", re.IGNORECASE)
+# A clause addressed to a subgroup ("ESA users: Hb >= 9", "Participants not on dialysis must have ..."): a
+# criterion read from it would apply to everyone.
+_SCOPE = re.compile(
+    r"^\W*(?:[\w-]+\s+){0,3}(?:users|patients|participants|subjects|women|men|females|males|cohort|group|arm|part)"
+    r"\s*:\s*\S|^\W*(?:participants|patients|subjects|those|women|men)\s+(?:not\s+)?(?:on|receiving|treated\s+with|"
+    r"undergoing)\b.*\b(?:must|should|shall|need)\b",
+    re.IGNORECASE,
+)
 _NEGATED_COMPARATOR = re.compile(
     r"\b(?:must |should |shall |to )?(?:not|no|never)\s+(?:exceed\w*|more|less|greater|lower|higher|above|below|"
     r"under|over)\b(?:\s+than)?",
@@ -169,12 +200,14 @@ def _direction_contradicts_words(raw: str, props: list[CriterionProps]) -> bool:
 
 def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> str | None:
     """Why a parsed clause must be refused ("bounds contradict clause kind", "absent without negation",
-    "rate of change", "operator contradicts clause", "exception", "list continuation", "negated exclusion", "unencoded negation"), or None."""
+    "rate of change", "operator contradicts clause", "exception", "list continuation", "negated exclusion", "unencoded negation", "subgroup scope"), or None."""
     from trialgraph.criteria.rules import _NEGATED_RRT, _TRAILING_CONNECTOR
 
     if _bounds_contradict_kind(kind, props):
         return "bounds contradict clause kind"
     raw = " ".join(text.replace("\\", "").split())
+    if _SCOPE.search(raw):
+        return "subgroup scope"
     if any(p.operator == "absent" for p in props) and not (_NEGATION.search(raw) or _NON.search(raw)):
         return "absent without negation"  # nothing in the clause negates: the extraction inverted it
     if any(isinstance(p.value, (int, float)) for p in props) and _CHANGE.search(raw):
@@ -200,6 +233,9 @@ def clause_guard_refuses(text: str, kind: Kind, props: list[CriterionProps]) -> 
 
 
 def _finish(props: list[CriterionProps], kind: Kind, evidence: Evidence) -> list[CriterionProps]:
+    if "(scope:" in (evidence.section or ""):
+        return _unparsed(kind, evidence, props[0].parser if props else None)  # a cohort's criterion, not the trial's
+    props = [_uln_from_text(p) for p in props]  # before the guard: a recovered xULN number is checked like any other
     if props and props[0].parse_status == "parsed" and clause_guard_refuses(evidence.quote, kind, props):
         return _unparsed(kind, evidence, props[0].parser)
     out = [_canonical(p) for p in props]

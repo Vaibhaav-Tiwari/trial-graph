@@ -44,9 +44,15 @@ def test_variable_moving_into_an_unparsed_clause_is_uncertain_not_removed():
     assert _changes(_state(old), _state(new)) == {("hba1c", "exclusion", "uncertain"): ("> 85.79265 mmol/mol", None)}
 
 
-def test_kind_is_part_of_the_key():
+def test_a_rule_moved_to_the_other_list_admitting_the_same_patients_is_no_change():
     old = "Inclusion Criteria:\n* eGFR ≥ 30 mL/min/1.73m2"
     new = "Exclusion Criteria:\n* eGFR < 30 mL/min/1.73m2"
+    assert _changes(_state(old), _state(new)) == {}
+
+
+def test_a_move_that_changes_the_admitted_patients_still_counts():
+    old = "Inclusion Criteria:\n* eGFR ≥ 30 mL/min/1.73m2"
+    new = "Exclusion Criteria:\n* eGFR < 25 mL/min/1.73m2"
     assert set(_changes(_state(old), _state(new))) == {("egfr", "inclusion", "removed"), ("egfr", "exclusion", "added")}
 
 
@@ -82,3 +88,69 @@ def test_add_or_remove_of_a_free_text_variable_is_uncertain():
                           normalize=norm)
     assert {(a.variable, a.change) for a in diff_states(old, new, coverage="full eligibility history")} == {
         ("previously_entered_study", "uncertain"), ("previously_entered_this_study", "uncertain")}
+
+
+# --- QA false amendments (abridged real texts); each flagged change must not be counted ---------------------------
+
+COUNTED = {"added", "removed", "threshold_changed"}
+
+QA_CASES = {
+    # v27 -> v45: the pregnancy test line moved under Exclusion Criteria, inside a run-on clause
+    "NCT01305200": ("Inclusion Criteria:\n* Age >= 18 years\n* Negative pregnancy test\nExclusion Criteria:\n* HIV",
+                    ("Inclusion Criteria:\n* Age >= 18 years\nExclusion Criteria:\n* HIV\n* Females of childbearing "
+                    "potential must have a negative pregnancy test; patients must agree to use birth control"),
+                    ("pregnancy_test", "inclusion")),
+    # v0 -> v1: "1 ." numbering and "> or =" made the same line unreadable
+    "NCT01356849": ("Inclusion Criteria:\n1. Patient is >= 18 years old.\nExclusion Criteria:\n* Pregnancy",
+                    "Inclusion Criteria:\n1 .Patient is > or = 18 years old.\nExclusion Criteria:\n* Pregnancy",
+                    ("age", "inclusion")),
+    # v1 -> v2: line breaks lost; the exclusion list ran into the inclusion list
+    "NCT01617681": ("Inclusion Criteria:\n* Body weight >= 8 kg\nExclusion Criteria:\n* Serum potassium >5.3 mmol/L;",
+                    ("Inclusion Criteria:\n* Body weight >= 8 kg; Exclusion Criteria: Serum potassium >5.3 mmol/L; "
+                    "Uncontrolled diabetes mellitus, as defined by the investigator;"),
+                    ("potassium", "exclusion")),
+    # v0 -> v1: v0's exclusion list sat in one inclusion line
+    "NCT01986855": (("Inclusion Criteria:\n* Type 2 diabetes Exclusion Criteria: - History of type 1 diabetes - Has a "
+                    "positive urine pregnancy test - Other"),
+                    ("Inclusion Criteria:\n* Type 2 diabetes\nExclusion Criteria:\n* History of type 1 diabetes\n"
+                    "* Has a positive urine pregnancy test"),
+                    ("pregnancy_test", "exclusion")),
+    # v11 -> v13: "blood pressure less than 150/90" in both; v13 split by study part
+    "NCT02836574": (("Inclusion Criteria:\n1. The subject has blood pressure less than 150/90 at the Screening Visit, "
+                    "prior to renal biopsy.\nExclusion Criteria:\n1. Type 1 diabetes"),
+                    ("<p>Inclusion Criteria for Study Part 1:</p><ol><li>The subject has systolic blood pressure less "
+                    "than 150 mmHg at the Screening Visit.</li></ol><p>Exclusion Criteria for Study Part 1:</p><ol>"
+                    "<li>Type 1 diabetes</li></ol><p>Inclusion Criteria for Study Part 2:</p><ol><li>Enrolled in "
+                    "Part 1.</li></ol><p>Exclusion Criteria for Study Part 2:</p><ol><li>Dialysis</li></ol>"),
+                    ("sbp", "inclusion")),
+    # v4 -> v7: exclusion "SBP >155 or DBP >95" became inclusion "Blood pressure <=155/95"
+    "NCT06217302": (("Inclusion Criteria:\n* Age >= 18 years\nExclusion Criteria:\n* Systolic blood pressure >155 mmHg "
+                    "or diastolic blood pressure >95 mmHg at screening;"),
+                    ("Inclusion Criteria:\n* Age >= 18 years\n* Blood pressure ≤155/95 mmHg at screening\n"
+                    "Exclusion Criteria:\n* Pregnancy"),
+                    ("dbp", "exclusion")),
+}
+
+
+def test_qa_false_amendments_are_not_counted():
+    for nct, (old, new, flagged) in QA_CASES.items():
+        got = _changes(_state(old), _state(new, 1))
+        counted = {k for k in got if k[2] in COUNTED}
+        assert not {k for k in counted if k[:2] == flagged}, (nct, got)
+        assert not [k for k in counted if k[0] in ("sbp", "dbp", "age", "pregnancy_test", "potassium")], (nct, got)
+
+
+def test_formatting_only_changes_are_not_amendments():
+    old = "Inclusion Criteria:\n1. Age >= 18 years\n2. eGFR >= 30 mL/min/1.73m2"
+    new = "<p>Inclusion Criteria:</p><ul><li>Age &gt;= 18 years</li><li>eGFR &gt;=  30 mL/min/1.73m2</li></ul>"
+    assert _changes(_state(old), _state(new, 1)) == {}
+
+
+def test_real_changes_still_count():
+    # NCT01601847 v4 -> v5: vitamin D cutoff < 15 -> < 10 ng/mL; an eGFR floor lowered; a new exclusion
+    old = "Inclusion Criteria:\n* eGFR >= 30 mL/min/1.73m2\nExclusion Criteria:\n* Pregnancy"
+    new = "Inclusion Criteria:\n* eGFR >= 20 mL/min/1.73m2\nExclusion Criteria:\n* Pregnancy\n* HbA1c > 10%"
+    got = _changes(_state(old), _state(new, 1))
+    assert ("egfr", "inclusion", "threshold_changed") in got and ("hba1c", "exclusion", "added") in got
+    moved = "Exclusion Criteria:\n* eGFR < 15 mL/min/1.73m2\n* Pregnancy"
+    assert ("egfr", "exclusion", "added") in _changes(_state(old), _state(moved, 1))
