@@ -18,6 +18,7 @@ guessed.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from datetime import date
@@ -91,50 +92,54 @@ async def run_draft_check(graph, ind: Indication, req: DraftCheckRequest, *, nor
     start = time.perf_counter()
     before = req.before
     scope = await aggregate.trials_in_scope(graph, before=before)
+    total = len(scope)
     coverage = _summarize([coverage_of(nct)[0] for nct in scope])
-    criteria: list[CriterionResult] = []
+    parsed_by_clause: list[tuple[str, list[CriterionProps]]] = []
     unparsed: list[str] = []
-    shares: dict[tuple[str, str], Any] = {}
-    thresholds: dict[str, Any] = {}
     for clause, kind in split_draft(req.text):
         parsed = [p for p in normalize(clause, kind, Evidence(nct_id="draft", quote=clause, section="Draft"))
                   if p.parse_status == "parsed"]
-        if not parsed:
-            if clause not in unparsed:
-                unparsed.append(clause)
-            continue
-        for p in parsed:
-            key = (p.variable, p.kind)
-            if key not in shares:
-                shares[key] = await aggregate.variable_share(graph, p.variable, p.kind, before=before)
-            share = shares[key]
-            uses = share.rows[0]
-            query_ids = ["share"]
-            note: str | None = None
-            distribution: list[AggRow] = []
-            pos: DraftPosition | None = None
-            if not uses.value:
-                note = "no precedents"
-            elif p.operator in ("present", "absent") or not isinstance(p.value, int | float):
-                pass  # a share is all there is to compare
+        if parsed:
+            parsed_by_clause.append((clause, parsed))
+        elif clause not in unparsed:
+            unparsed.append(clause)
+    props = [p for _, ps in parsed_by_clause for p in ps]
+    share_keys = sorted({(p.variable, p.kind) for p in props})
+    numeric_vars = sorted({p.variable for p in props
+                           if p.operator not in ("present", "absent") and isinstance(p.value, int | float)})
+    # Every distinct query once, all concurrently.
+    share_results = await asyncio.gather(*(aggregate.variable_share(graph, v, k, before=before, total=total)
+                                           for v, k in share_keys))
+    threshold_results = await asyncio.gather(*(aggregate.all_thresholds(graph, v, before=before, total=total)
+                                               for v in numeric_vars))
+    shares = dict(zip(share_keys, share_results, strict=True))
+    thresholds = dict(zip(numeric_vars, threshold_results, strict=True))
+    criteria: list[CriterionResult] = []
+    for p in props:
+        share = shares[(p.variable, p.kind)]
+        uses = share.rows[0]
+        query_ids = ["share"]
+        note: str | None = None
+        distribution: list[AggRow] = []
+        pos: DraftPosition | None = None
+        if not uses.value:
+            note = "no precedents"
+        elif p.variable in thresholds and p.operator not in ("present", "absent"):
+            query_ids.append("distribution")
+            family = default_aggregate.FAMILY[p.operator]
+            distribution = default_aggregate.select_distribution(thresholds[p.variable].rows, p.kind, family,
+                                                                 p.unit or "")
+            if distribution:
+                pos = position(float(p.value), family, distribution)
             else:
-                if p.variable not in thresholds:
-                    thresholds[p.variable] = await aggregate.all_thresholds(graph, p.variable, before=before)
-                query_ids.append("distribution")
-                family = default_aggregate.FAMILY[p.operator]
-                distribution = default_aggregate.select_distribution(thresholds[p.variable].rows, p.kind, family,
-                                                                     p.unit or "")
-                if distribution:
-                    pos = position(float(p.value), family, distribution)
-                else:
-                    other_units = {parse_constraint_name(r.key)[4] for r in thresholds[p.variable].rows
-                                   if parse_constraint_name(r.key)[1] == p.kind
-                                   and default_aggregate.FAMILY.get(parse_constraint_name(r.key)[2]) == family}
-                    note = "no comparable unit" if other_units - {p.unit} else "no precedent thresholds"
-            amendments = await amendments_for(p.variable, before) if amendments_for else []
-            criteria.append(CriterionResult(draft=p, share=uses, of_trials=share.total_trials,
-                                            distribution=distribution, position=pos, amendments=amendments,
-                                            query_ids=query_ids, note=note))
+                other_units = {parse_constraint_name(r.key)[4] for r in thresholds[p.variable].rows
+                               if parse_constraint_name(r.key)[1] == p.kind
+                               and default_aggregate.FAMILY.get(parse_constraint_name(r.key)[2]) == family}
+                note = "no comparable unit" if other_units - {p.unit} else "no precedent thresholds"
+        amendments = await amendments_for(p.variable, before) if amendments_for else []
+        criteria.append(CriterionResult(draft=p, share=uses, of_trials=share.total_trials,
+                                        distribution=distribution, position=pos, amendments=amendments,
+                                        query_ids=query_ids, note=note))
     return DraftCheckResponse(indication=ind.key, before=before, coverage=coverage, criteria=criteria,
                               unparsed=unparsed, elapsed_ms=(time.perf_counter() - start) * 1000)
 

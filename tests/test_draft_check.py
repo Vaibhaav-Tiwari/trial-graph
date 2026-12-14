@@ -27,7 +27,7 @@ class FakeAgg:
     async def trials_in_scope(self, graph, *, before):
         return SCOPE
 
-    async def variable_share(self, graph, variable, kind, *, before):
+    async def variable_share(self, graph, variable, kind, *, before, total=None):
         self.calls.append(f"share:{variable}:{kind}")
         members = self.uses.get((variable, kind), [])
         return AggResult(query_id="share", params={"variable": variable, "kind": kind}, before=before,
@@ -35,7 +35,7 @@ class FakeAgg:
                          rows=[AggRow(key="uses", value=len(members), members=members,
                                       evidence=[f"relation:{variable}-{m}" for m in members])])
 
-    async def all_thresholds(self, graph, variable, *, before):
+    async def all_thresholds(self, graph, variable, *, before, total=None):
         self.calls.append(f"thresholds:{variable}")
         return AggResult(query_id="distribution", params={"variable": variable}, before=before,
                          total_trials=len(SCOPE), rows=self.thresholds.get(variable, []))

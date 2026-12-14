@@ -24,6 +24,7 @@ value is the number of distinct members Cypher returned, counted in Python, and 
 
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import date
 from typing import Any, Literal
@@ -39,33 +40,32 @@ from trialgraph.contracts import (
 )
 
 OperatorFamily = Literal["lower", "upper", "equal"]
-NO_BEFORE = "9999-12-31"  # FirstPosted names are ISO dates, so every trial is before this
 
-_REL = "WHERE {a}.ns = $ns AND {a}.etype = '{etype}' AND {a}.is_current = true"
-_SCOPE = ("MATCH (fp:FirstPosted)<-[f:RELATES]-(t:Trial){tail} "
+# Dated scope: trials whose FirstPosted name sorts before $before. Undated scope (before=None): every trial, with
+# no FirstPosted join, so a trial missing that edge still counts when no date filter is asked for.
+_DATED = ("MATCH (fp:FirstPosted)<-[f:RELATES]-(t:Trial){tail} "
           "WHERE f.ns = $ns AND f.etype = 'FIRST_POSTED' AND f.is_current = true AND fp.name < $before{extra}")
+_UNDATED = "MATCH (t:Trial){tail} WHERE t.ns = $ns{extra}"
+
+_SHARE = ("-[r:RELATES]->(v:Variable {sid: $variable_id})", " AND r.etype = $kind_rel AND r.is_current = true")
+_DIST = ("-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_id})",
+         " AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' AND o.is_current = true")
+_UNPARSED = ("-[r:RELATES]->(e:EligibilityCriterion)-[p:RELATES]->(s:ParseStatus {sid: $unparsed_id})",
+             (" AND r.etype = 'REQUIRES_CRITERION' AND r.is_current = true AND p.etype = 'HAS_PARSE_STATUS' "
+              "AND p.is_current = true"))
+_SCOPED: dict[str, tuple[tuple[str, str], str]] = {
+    "in_scope.count": (("", ""), " RETURN count(*) AS n"),
+    "in_scope.members": (("", ""), " RETURN DISTINCT t.sid AS t"),
+    "share.count": (_SHARE, " RETURN count(*) AS n"),
+    "share.members": (_SHARE, " RETURN DISTINCT t.sid AS t, r.sid AS rid"),
+    "distribution.count": (_DIST, " RETURN c.name AS k, count(*) AS n"),
+    "distribution.members": (_DIST, " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid"),
+    "unparsed.count": (_UNPARSED, " RETURN count(*) AS n"),
+}
 
 TEMPLATES: dict[str, str] = {
-    "in_scope.count": _SCOPE.format(tail="", extra="") + " RETURN count(*) AS n",
-    "in_scope.members": _SCOPE.format(tail="", extra="") + " RETURN DISTINCT t.sid AS t",
-    "share.count": _SCOPE.format(
-        tail="-[r:RELATES]->(v:Variable {sid: $variable_id})",
-        extra=" AND r.etype = $kind_rel AND r.is_current = true") + " RETURN count(*) AS n",
-    "share.members": _SCOPE.format(
-        tail="-[r:RELATES]->(v:Variable {sid: $variable_id})",
-        extra=" AND r.etype = $kind_rel AND r.is_current = true") + " RETURN DISTINCT t.sid AS t, r.sid AS rid",
-    "distribution.count": _SCOPE.format(
-        tail="-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_id})",
-        extra=" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
-              "AND o.is_current = true") + " RETURN c.name AS k, count(*) AS n",
-    "distribution.members": _SCOPE.format(
-        tail="-[r:RELATES]->(c:Constraint)-[o:RELATES]->(v:Variable {sid: $variable_id})",
-        extra=" AND r.etype = 'HAS_CONSTRAINT' AND r.is_current = true AND o.etype = 'OF_VARIABLE' "
-              "AND o.is_current = true") + " RETURN DISTINCT c.name AS k, t.sid AS t, r.sid AS rid",
-    "unparsed.count": _SCOPE.format(
-        tail="-[r:RELATES]->(e:EligibilityCriterion)-[p:RELATES]->(s:ParseStatus {sid: $unparsed_id})",
-        extra=" AND r.etype = 'REQUIRES_CRITERION' AND r.is_current = true AND p.etype = 'HAS_PARSE_STATUS' "
-              "AND p.is_current = true") + " RETURN count(*) AS n",
+    **{qid: _DATED.format(tail=tail, extra=extra) + ret for qid, ((tail, extra), ret) in _SCOPED.items()},
+    **{f"{qid}@all": _UNDATED.format(tail=tail, extra=extra) + ret for qid, ((tail, extra), ret) in _SCOPED.items()},
     # Benchmark (trialgraph_eval): no FirstPosted nodes there, so no before filter.
     "bench.trials.members": "MATCH (t:Trial) WHERE t.ns = $ns RETURN DISTINCT t.sid AS t",
     "bench.intervention_type.members": (
@@ -84,11 +84,14 @@ def _nct(sid: str) -> str:
     return sid.split(":", 1)[1].upper() if ":" in sid else sid
 
 
-def _before(before: date | None) -> str:
-    return before.isoformat() if before else NO_BEFORE
+def _before(before: date | None) -> str | None:
+    return before.isoformat() if before else None
 
 
 async def _run(graph, query_id: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    if "before" in params and params["before"] is None:  # undated: the variant without the FirstPosted join
+        params = {k: v for k, v in params.items() if k != "before"}
+        query_id = f"{query_id}@all"
     query = TEMPLATES[query_id]
     if _WRITE.search(query):  # templates are fixed, but never run anything that writes
         raise ValueError(f"{query_id} is not read-only")
@@ -105,17 +108,18 @@ async def _total(graph, before: date | None) -> int:
     return int((await _run(graph, "in_scope.count", {"before": _before(before)}))[0]["n"])
 
 
-async def variable_share(graph, variable: str, kind: Kind, *, before: date | None) -> AggResult:
+async def variable_share(graph, variable: str, kind: Kind, *, before: date | None,
+                         total: int | None = None) -> AggResult:
     """Trials (first posted before `before`) with an `kind` criterion on `variable`: one row, key 'uses'."""
     params = {"before": _before(before), "variable_id": variable_id(variable),
               "kind_rel": KIND_VARIABLE_RELATION[kind]}
-    n = int((await _run(graph, "share.count", params))[0]["n"])
-    rows = await _run(graph, "share.members", params)
+    count_rows, rows = await asyncio.gather(_run(graph, "share.count", params), _run(graph, "share.members", params))
+    n = int(count_rows[0]["n"])
     members = sorted({_nct(r["t"]) for r in rows})
     if len(members) != n:  # the shape guarantees one path per trial; a mismatch means the encoding broke
         raise RuntimeError(f"share.count {n} != {len(members)} distinct members for {variable}/{kind}")
     return AggResult(query_id="share", params={"variable": variable, "kind": kind}, before=before,
-                     total_trials=await _total(graph, before),
+                     total_trials=total if total is not None else await _total(graph, before),
                      rows=[AggRow(key="uses", value=n, members=members, evidence=sorted({r["rid"] for r in rows}))])
 
 
@@ -140,13 +144,15 @@ def select_distribution(rows: list[AggRow], kind: Kind, family: OperatorFamily, 
     return sorted(out, key=sort_key)
 
 
-async def all_thresholds(graph, variable: str, *, before: date | None) -> AggResult:
+async def all_thresholds(graph, variable: str, *, before: date | None, total: int | None = None) -> AggResult:
     """Every threshold (Constraint) on `variable`, all kinds, operators and units: one row per Constraint name."""
     params = {"before": _before(before), "variable_id": variable_id(variable)}
-    counts = {r["k"]: int(r["n"]) for r in await _run(graph, "distribution.count", params)}
+    count_rows, member_rows = await asyncio.gather(_run(graph, "distribution.count", params),
+                                                   _run(graph, "distribution.members", params))
+    counts = {r["k"]: int(r["n"]) for r in count_rows}
     members: dict[str, set[str]] = {}
     evidence: dict[str, set[str]] = {}
-    for r in await _run(graph, "distribution.members", params):
+    for r in member_rows:
         members.setdefault(r["k"], set()).add(_nct(r["t"]))
         evidence.setdefault(r["k"], set()).add(r["rid"])
     rows = []
@@ -155,7 +161,8 @@ async def all_thresholds(graph, variable: str, *, before: date | None) -> AggRes
             raise RuntimeError(f"distribution.count {n} != {len(members.get(key, ()))} members for {key}")
         rows.append(AggRow(key=key, value=n, members=sorted(members[key]), evidence=sorted(evidence[key])))
     return AggResult(query_id="distribution", params={"variable": variable}, before=before,
-                     total_trials=await _total(graph, before), rows=sorted(rows, key=lambda r: r.key))
+                     total_trials=total if total is not None else await _total(graph, before),
+                     rows=sorted(rows, key=lambda r: r.key))
 
 
 async def threshold_distribution(graph, variable: str, kind: Kind, operator_family: OperatorFamily, unit: str, *,
