@@ -1,0 +1,207 @@
+"""Browser regression tests for QA phase 1 UI defects (D1, D2, D3, D4, D6, D11, D12), against the real web app
+served by create_app with fake answers. Skipped unless Playwright and Chrome are installed:
+
+    PYTHONPATH=<playwright site-packages> .venv/bin/python -m pytest tests/e2e -m e2e
+"""
+
+from __future__ import annotations
+
+import asyncio
+import socket
+import threading
+import time
+from types import SimpleNamespace as NS
+
+import pytest
+
+pw = pytest.importorskip("playwright.sync_api")
+uvicorn = pytest.importorskip("uvicorn")
+
+from trialgraph.api import BenchmarkOptions, create_app
+from trialgraph.compare import HybridBaseline, RequestGuard
+from trialgraph.config import Settings
+from trialgraph.models import GraphAnswer
+from trialgraph.public_errors import QuerySlots
+
+pytestmark = pytest.mark.e2e
+Q = "Which outcome designation (priority level) is most frequently used in trials using Drug interventions?"
+TF_Q = "Is the first trial adult-eligible?"
+
+
+async def _done(v):
+    return v
+
+
+class Graphs:
+    def __init__(self, state):
+        self.state = state
+        self.review = None
+        self.eval = NS(entities=NS(list=self._list))
+
+    async def _list(self, **kw):
+        if self.state["graph_down"]:
+            raise OSError("Couldn't connect to neo4j://127.0.0.1:7699")
+        return NS(items=[], next_cursor=None)
+
+
+class Hybrid(HybridBaseline):
+    def __init__(self, state, build_s):
+        def build():
+            time.sleep(build_s)
+            if state.get("index_fails"):
+                raise RuntimeError("reports/eval_results.json is missing")
+            return NS(chunks=[NS(nct_id=f"NCT{i}") for i in range(13)]), 1649
+
+        super().__init__(build, lambda: None)
+        self.state = state
+
+    async def answer(self, question, options):
+        await asyncio.sleep(0.2)
+        if self.state.get("hybrid_fails"):
+            raise RuntimeError("model exploded")
+        return {"answer": "ANSWER: PRIMARY", "final_answer": "PRIMARY", "abstained": False, "citations": [],
+                "trials_covered": [], "retrieved_tokens": 10, "latency_ms": 200, "cost_usd": 0.0}
+
+
+def serve(*, build_s=0.0, warm=True, **state):
+    state = {"graph_down": False, "calls": 0, **state}
+
+    async def answer_fn(question, *, as_of=None, options=None):
+        state["calls"] += 1
+        if state["graph_down"]:
+            raise OSError("Couldn't connect to neo4j://127.0.0.1:7699")
+        await asyncio.sleep(state.get("answer_s", 0.3))
+        text = "ANSWER: t, t" if question == TF_Q else "ANSWER: SECONDARY"
+        return GraphAnswer(answer=text, retrieved_tokens=10, latency_ms=300)
+
+    opts = BenchmarkOptions.from_items([
+        {"question": Q, "id": "fc6f7c80b45826f5", "gold": "Secondary", "options": ["PRIMARY", "SECONDARY"]},
+        {"question": TF_Q, "id": "tf00000000000000", "gold": "t", "options": ["t", "f"]}])
+    hybrid = Hybrid(state, build_s)
+    if warm:
+        hybrid.start()
+    app = create_app(settings=Settings(), graphs=Graphs(state), answer_fn=answer_fn, options_lookup=opts,
+                     hybrid=hybrid, guard=RequestGuard(0, 0), slots=QuerySlots(2, 1))
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.05)
+    return f"http://127.0.0.1:{port}", state, server
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with pw.sync_playwright() as p:
+        b = p.chromium.launch(channel="chrome")
+        yield b
+        b.close()
+
+
+def page_at(browser, url):
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    page.goto(url)
+    return page
+
+
+def submit_compare(page, question=Q):
+    page.fill("#compare-question", question)
+    page.click("#compare-form button[type=submit]")
+
+
+def wait_compare_done(page, timeout=60000):
+    page.wait_for_function("!document.querySelector('#compare-form button[type=submit]').disabled", timeout=timeout)
+
+
+# D1: a cold start waits for the index (longer than the old 30 s budget is simulated by 8 s here) and finishes.
+def test_d1_cold_compare_waits_for_the_index_and_finishes(browser):
+    url, _state, server = serve(build_s=8, warm=False)
+    page = page_at(browser, f"{url}/#/compare")
+    submit_compare(page)
+    page.wait_for_selector("#compare-status:not([hidden]) >> text=Preparing the comparison index")
+    assert page.is_hidden("#compare-columns")
+    wait_compare_done(page)
+    assert "SECONDARY" in page.inner_text("#col-graph") and "PRIMARY" in page.inner_text("#col-hybrid")
+    assert page.is_hidden("#compare-status") and "Baseline" not in page.inner_text("body")
+    server.should_exit = True
+
+
+# D2: clicking Compare again with the same text sends a new request.
+def test_d2_same_question_can_be_resubmitted(browser):
+    url, state, server = serve()
+    page = page_at(browser, f"{url}/#/compare")
+    submit_compare(page)
+    wait_compare_done(page)
+    first = state["calls"]
+    page.click("#compare-form button[type=submit]")
+    page.wait_for_timeout(300)
+    wait_compare_done(page)
+    assert state["calls"] == first + 1
+    server.should_exit = True
+
+
+# D4: one side failing shows its own error; the other side keeps its answer.
+def test_d4_each_column_shows_its_own_result(browser):
+    url, _state, server = serve(hybrid_fails=True)
+    page = page_at(browser, f"{url}/#/compare")
+    submit_compare(page)
+    wait_compare_done(page)
+    assert "SECONDARY" in page.inner_text("#col-graph")
+    assert page.locator("#col-hybrid .error").count() == 1 and page.locator("#col-graph .error").count() == 0
+    assert "model exploded" not in page.inner_text("body")
+    server.should_exit = True
+
+
+# D11: graph offline -> Compare shows the real cause, not the index; recovers by itself when the graph returns.
+def test_d11_graph_offline_names_the_real_cause_and_recovers(browser):
+    url, state, server = serve(graph_down=True)
+    page = page_at(browser, f"{url}/#/compare")
+    submit_compare(page)
+    page.wait_for_selector("#compare-status >> text=graph database is not responding")
+    body = page.inner_text("body")
+    assert "index" not in page.inner_text("#compare-status") and "neo4j://" not in body
+    state["graph_down"] = False
+    wait_compare_done(page, timeout=20000)
+    assert "SECONDARY" in page.inner_text("#col-graph")
+    server.should_exit = True
+
+
+# D3: Ask locks while in flight; three clicks send one request.
+def test_d3_ask_is_locked_while_answering(browser):
+    url, state, server = serve(answer_s=2)
+    page = page_at(browser, f"{url}/#/ask")
+    page.fill("#question", Q)
+    btn = page.locator("#query-form button[type=submit]")
+    btn.click()
+    assert btn.is_disabled()
+    for _ in range(2):
+        btn.click(force=True, timeout=500, no_wait_after=True)
+    page.wait_for_selector("#metrics:not(.hidden)", timeout=20000)
+    assert state["calls"] == 1 and not btn.is_disabled()
+    server.should_exit = True
+
+
+# D6: t/f benchmark answers read as words.
+def test_d6_true_false_answers_read_as_words(browser):
+    url, _state, server = serve()
+    page = page_at(browser, f"{url}/#/ask")
+    page.fill("#question", TF_Q)
+    page.click("#query-form button[type=submit]")
+    page.wait_for_selector("#metrics:not(.hidden)", timeout=20000)
+    final = page.inner_text("#answer .final-text")
+    assert final == "Yes (t), Yes (t)", final
+    server.should_exit = True
+
+
+# D12: graph offline -> Amendments shows a readable error and disables its controls.
+def test_d12_amendments_error_state(browser):
+    url, _state, server = serve(graph_down=True)
+    page = page_at(browser, f"{url}/#/amendments")
+    page.wait_for_selector("#redline .error")
+    text = page.inner_text("#redline")
+    assert "not responding" in text and "500" not in text and "neo4j://" not in text
+    assert page.locator("#run-diff").is_disabled()
+    server.should_exit = True
