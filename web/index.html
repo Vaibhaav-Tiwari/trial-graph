@@ -18,6 +18,7 @@
       <a href="#/compare" data-route="compare">Compare</a>
       <a href="#/ask" data-route="ask">Ask</a>
       <a href="#/amendments" data-route="amendments">Amendments</a>
+      <a href="#/check" data-route="check">Protocol check</a>
       <a href="#/benchmark" data-route="benchmark">Benchmark</a>
     </nav>
     <p id="health" class="health" role="status">Checking the graph</p>
@@ -151,6 +152,26 @@
     </section>
 
     <!-- Benchmark -->
+    <section id="view-check" class="view" hidden aria-labelledby="check-title">
+      <h1 id="check-title">Protocol check</h1>
+      <p class="intro">Paste a draft's eligibility criteria. Each criterion is compared with the precedent trials
+        in the indication: how many use it, where their thresholds sit, and where your draft falls.</p>
+      <form id="check-form" class="question-form">
+        <label for="check-text">Draft eligibility criteria</label>
+        <textarea id="check-text" rows="10" required placeholder="Inclusion Criteria:&#10;* ...&#10;&#10;Exclusion Criteria:&#10;* ..."></textarea>
+        <div class="field-inline">
+          <label for="check-indication">Indication</label>
+          <select id="check-indication"><option value="ckd">Chronic kidney disease</option></select>
+          <label for="check-before">Precedents first posted before</label>
+          <input id="check-before" type="date">
+          <button type="submit" class="button primary">Check draft</button>
+          <button type="button" id="check-preset" class="link-button">Use a CKD draft</button>
+        </div>
+      </form>
+      <p id="check-source" class="note-line" hidden></p>
+      <div id="check-results" aria-live="polite"></div>
+    </section>
+
     <section id="view-benchmark" class="view" hidden aria-labelledby="bench-title">
       <h1 id="bench-title">Benchmark</h1>
       <div id="bench" aria-busy="true"><p class="muted">Loading benchmark results</p></div>
