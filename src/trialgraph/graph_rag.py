@@ -138,6 +138,7 @@ class TrialGraphQA:
         """Drop per-corpus values cached on this object (the graph changed)."""
         self._trial_ids = None
         self._start_lines.clear()
+        self._aggregate_facts = None
 
     async def trial_ids(self) -> list[str]:
         if self._trial_ids is None:

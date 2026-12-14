@@ -32,6 +32,22 @@ from trialgraph.llm import cited_numbers, final_answer
 SYSTEM = "trialgraph_v2"
 
 
+GROUNDING_NOTE = ("Routed answers (route 'aggregate:*') cite template rows, not protocol passages, so they carry no "
+                  "items or citations and are recorded grounded=false; citation grounding covers only the questions "
+                  "that took the normal TrialGraph path.")
+
+
+def write_results(path: Path, meta: dict[str, Any], records: list[dict[str, Any]]) -> None:
+    """Results with summaries over all records and over the held-out test half."""
+    test = set(json.loads((path.parent / "split" / "test.json").read_text())["ids"])
+    meta = {**meta, "errors": sum(1 for r in records if r.get("error")),
+            "routed_to_templates": sum(1 for r in records if str(r.get("route") or "").startswith("aggregate:")),
+            "grounding_note": GROUNDING_NOTE}
+    summary = {SYSTEM: summarize(records, (SYSTEM,)).get(SYSTEM, {}),
+               f"{SYSTEM}_test": summarize([r for r in records if r["id"] in test], (SYSTEM,)).get(SYSTEM, {})}
+    path.write_text(json.dumps({"meta": meta, "summary": summary, "records": records}, indent=2, default=str) + "\n")
+
+
 def load_checkpoint(path: Path) -> dict[str, dict[str, Any]]:
     """Answered questions by id. Failed questions are skipped, so a resume retries them (as in eval_runner.Checkpoint)."""
     done: dict[str, dict[str, Any]] = {}
@@ -122,8 +138,7 @@ async def run(args: argparse.Namespace) -> int:
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "seconds": round(time.perf_counter() - start)}
     out = Path(args.out)
-    out.write_text(json.dumps({"meta": meta, "summary": summarize(records), "records": records}, indent=2,
-                              default=str) + "\n")
+    write_results(Path(args.out), meta, records)
     print(f"{len(records)}/{len(items)} answered, ${spent:.2f}; wrote {out}")
     return 1 if stopped else 0
 

@@ -16,9 +16,109 @@
     },
     "aggregate_routing": true,
     "generated_at": "2026-12-14T16:28:04+00:00",
-    "seconds": 1345
+    "seconds": 1345,
+    "errors": 0,
+    "routed_to_templates": 163,
+    "grounding_note": "Routed answers (route 'aggregate:*') cite template rows, not protocol passages, so they carry no items or citations and are recorded grounded=false; citation grounding covers only the questions that took the normal TrialGraph path."
   },
-  "summary": {},
+  "summary": {
+    "trialgraph_v2": {
+      "n": 347,
+      "correct": 334,
+      "accuracy": 0.962536023054755,
+      "by_question_type": {
+        "Cross-Comparison": {
+          "n": 181,
+          "correct": 174,
+          "accuracy": 0.9613259668508287,
+          "mean_trials_in_context": 10.314917127071823,
+          "abstained": 2
+        },
+        "Evidence Synthesis": {
+          "n": 96,
+          "correct": 90,
+          "accuracy": 0.9375,
+          "mean_trials_in_context": 7.177083333333333,
+          "abstained": 0
+        },
+        "Multi-Hop Reasoning": {
+          "n": 16,
+          "correct": 16,
+          "accuracy": 1.0,
+          "mean_trials_in_context": 6.3125,
+          "abstained": 0
+        },
+        "Subset Reasoning": {
+          "n": 54,
+          "correct": 54,
+          "accuracy": 1.0,
+          "mean_trials_in_context": 13.0,
+          "abstained": 0
+        }
+      },
+      "abstained": 2,
+      "errors": 0,
+      "avg_retrieved_tokens": 921.1268011527377,
+      "citation_grounding_rate": 0.5246376811594203,
+      "cost_per_question_usd": 0.006991080691642652,
+      "cost_priced_questions": 347,
+      "latency_p50_ms": 8016.180375008844,
+      "latency_p95_ms": 45337.46643769845,
+      "llm_judge_calls": 0,
+      "total_cost_usd": 2.425904999999998,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "mean_trials_in_context": 9.680115273775217
+    },
+    "trialgraph_v2_test": {
+      "n": 173,
+      "correct": 166,
+      "accuracy": 0.9595375722543352,
+      "by_question_type": {
+        "Cross-Comparison": {
+          "n": 87,
+          "correct": 82,
+          "accuracy": 0.9425287356321839,
+          "mean_trials_in_context": 10.64367816091954,
+          "abstained": 2
+        },
+        "Evidence Synthesis": {
+          "n": 46,
+          "correct": 44,
+          "accuracy": 0.9565217391304348,
+          "mean_trials_in_context": 7.282608695652174,
+          "abstained": 0
+        },
+        "Multi-Hop Reasoning": {
+          "n": 7,
+          "correct": 7,
+          "accuracy": 1.0,
+          "mean_trials_in_context": 5.428571428571429,
+          "abstained": 0
+        },
+        "Subset Reasoning": {
+          "n": 33,
+          "correct": 33,
+          "accuracy": 1.0,
+          "mean_trials_in_context": 13.0,
+          "abstained": 0
+        }
+      },
+      "abstained": 2,
+      "errors": 0,
+      "avg_retrieved_tokens": 987.7341040462428,
+      "citation_grounding_rate": 0.5730994152046783,
+      "cost_per_question_usd": 0.007379375722543353,
+      "cost_priced_questions": 173,
+      "latency_p50_ms": 12165.229791018646,
+      "latency_p95_ms": 44671.226550196305,
+      "llm_judge_calls": 0,
+      "total_cost_usd": 1.2766320000000002,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "mean_trials_in_context": 9.988439306358382
+    }
+  },
   "records": [
     {
       "id": "653d8a1dc9af87b2",
