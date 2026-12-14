@@ -13,3 +13,4 @@ data/ctgov/snapshots/latest.json
 .hydradb-ind/
 reports/replay/
 reports/replay-build/
+data/llm_cache/*.partial.jsonl

@@ -373,6 +373,43 @@ def write_charts(charts_dir: Path, summary: dict[str, Any]) -> None:
     plt.close(fig)
 
 
+class Checkpoint:
+    """Per-question results appended to a JSONL file, so an interrupted run resumes without redoing questions.
+
+    Each line holds one (system, question id) result. Failed questions are not written, so a resume retries them.
+    """
+
+    def __init__(self, path: Path) -> None:
+        from trialgraph.models import Citation
+
+        self.path = path
+        self.done: dict[tuple[str, str], dict[str, Any]] = {}
+        if path.exists():
+            for line in path.read_text().splitlines():
+                row = json.loads(line)
+                res = row["result"]
+                if "items" in res:
+                    res["items"] = {int(k): Citation(**v) for k, v in res["items"].items()}
+                self.done[(row["system"], row["id"])] = res
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    def wrap(self, system: str, fn):
+        async def run(item: QAItem):
+            hit = self.done.get((system, item.id))
+            if hit is not None:
+                return hit
+            res = await fn(item)
+            if isinstance(res, dict):
+                out = {**res}
+                if "items" in out:
+                    out["items"] = {str(k): v.model_dump() for k, v in out["items"].items()}
+                with self.path.open("a") as f:
+                    f.write(json.dumps({"system": system, "id": item.id, "result": out}, default=str) + "\n")
+            return res
+
+        return run
+
+
 async def _gather(items: list[QAItem], fn, concurrency: int) -> list[Any]:
     sem = asyncio.Semaphore(concurrency)
     done = 0
@@ -421,7 +458,8 @@ async def run(args: argparse.Namespace) -> int:
     if args.record_cache or args.llm_cache:
         from trialgraph.llm_cache import CachedLLM, RecordingLLM, load_cache
 
-        llm = (RecordingLLM(json.loads(Path(args.record_cache).read_text())) if args.record_cache
+        llm = (RecordingLLM(json.loads(Path(args.record_cache).read_text()),
+                            partial=Path(args.cache_out + ".partial.jsonl")) if args.record_cache
                else CachedLLM(load_cache(Path(args.llm_cache))))
     elif not args.retrieval_only:
         from trialgraph.llm import LiteLLM
@@ -515,7 +553,10 @@ async def run(args: argparse.Namespace) -> int:
                     "output_tokens": r.output_tokens, "verdict": r.verdict, "gated": not r.raw_reply,
                     "fact_table_tokens": r.fact_table_tokens, "fact_table_trials": r.fact_table_trials}
 
-        tg_results = await _gather(items, tg, args.concurrency)
+        ck = Checkpoint(Path(args.checkpoint)) if args.checkpoint else None
+        if ck and ck.done:
+            print(f"Resuming: {len(ck.done)} question results already in {args.checkpoint}")
+        tg_results = await _gather(items, ck.wrap("trialgraph", tg) if ck else tg, args.concurrency)
     for item, res in zip(items, tg_results, strict=True):
         if not isinstance(res, Exception) and not res.get("gated"):
             tg_tokens.append(res["tokens"])
@@ -556,10 +597,13 @@ async def run(args: argparse.Namespace) -> int:
             llm.system_name = system
         if system == "longctx" and items and not args.retrieval_only:
             # One call first writes the cached corpus prefix; the rest read it.
-            first = await _gather(items[:1], lambda it: vector(it, "longctx"), 1)
-            results[system] = first + await _gather(items[1:], lambda it: vector(it, "longctx"), args.concurrency)
+            fn = (lambda it: vector(it, "longctx"))
+            fn = ck.wrap("longctx", fn) if ck else fn
+            first = await _gather(items[:1], fn, 1)
+            results[system] = first + await _gather(items[1:], fn, args.concurrency)
         else:
-            results[system] = await _gather(items, lambda it, s=system: vector(it, s), args.concurrency)
+            fn = (lambda it, s=system: vector(it, s))
+            results[system] = await _gather(items, ck.wrap(system, fn) if ck else fn, args.concurrency)
 
     if args.retrieval_only:
         for system, res in results.items():
@@ -617,6 +661,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cache-out", default="data/llm_cache/tier_a.json.gz", help="where --record-cache writes")
     p.add_argument("--llm-cache", metavar="CACHE_GZ",
                    help="replay LLM calls from this cache; a cache miss fails instead of calling the API")
+    p.add_argument("--checkpoint", metavar="JSONL",
+                   help="append each question's result here and skip questions already in it (resume)")
     p.add_argument("--default-target", type=int, default=1500, help="Baseline B target if TrialGraph gave none")
     p.add_argument("--no-graph-cache", action="store_true",
                    help="answer TrialGraph questions without the read cache (the pre-cache timing)")
