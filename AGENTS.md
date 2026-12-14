@@ -18,8 +18,8 @@ What `make verify` checks (`scripts/verify.py`):
 - It recomputes each system's summary (accuracy, tokens, cost, grounding, the chart inputs) from the
   records. The result must equal the stored summary.
 - It checks each of the 41 claims in `claims.json` against its evidence file and JSON path.
-- It runs `scripts/fill_article.py --check`, which fails on any number in the article or README `## Results`
-  that is not in `eval_results.json`. Numbers for the `trialgraph_v2` rerun may come from
+- It runs `scripts/fill_article.py --check`, which fails on any number in the article, README `## Results` or
+  `docs/benchmark.md` `## Results in full` that is not in `eval_results.json`. Numbers for the `trialgraph_v2` rerun may come from
   `eval_v2_results.json`; its dev/test/all figures are recomputed from the records, and `--check` fails if
   `eval_v2_compare.json` disagrees with them.
 - It runs the unit tests that need no HydraDB.
@@ -64,7 +64,7 @@ A fresh run is not bit-exact: temperature 0 on the Anthropic API can still flip 
 | Accuracy against fair baselines (six systems) | `reports/eval_summary.md`, `reports/eval_results.json` (`summary.*`), `claims.json` |
 | Fairness: token-matched baseline, same LLM, prompt and grader | `src/trialgraph/vector_rag.py:220` (`retrieve_hybrid`, filled to TrialGraph's token count), `src/trialgraph/llm.py` (`SYSTEM_PROMPT`, `build_user_prompt`), `src/trialgraph/grader.py:101` |
 | Structural work a vector index cannot do | Set questions over every trial through the fact table: `src/trialgraph/graph_rag.py:244`; trace `653d8a1dc9af87b2` in `docs/x_article.md` |
-| Reproducibility | `make verify`, `make eval-replay`, `make eval`; README "Rerunning the benchmark" |
+| Reproducibility | `make verify`, `make eval-replay`, `make eval`; [`docs/benchmark.md`](docs/benchmark.md) "Rerunning the benchmark" |
 | GTM: buyer, pain, wedge | `docs/gtm_brief.md` (buyer, Tufts amendment costs, pricing hypothesis, product comparison) |
 
 ## Where HydraDB and SelfGraph do real work

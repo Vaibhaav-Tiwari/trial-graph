@@ -43,6 +43,16 @@ def test_committed_article_and_readme_numbers_trace_to_results(results):
 
 
 @needs_results
+def test_benchmark_doc_results_trace_to_results_and_are_checked(results):
+    doc = (ROOT / "docs/benchmark.md").read_text()
+    full = fill_article.benchmark_results(doc)
+    assert "| TrialGraph | 89.6%" in full  # the full table that moved out of the README is in the checked section
+    assert fill_article.check_numbers(full, results, "docs/benchmark.md") == []
+    stale = full.replace("34.9%", "34.7%")
+    assert any("34.7%" in b for b in fill_article.check_numbers(stale, results, "docs/benchmark.md"))
+
+
+@needs_results
 def test_number_check_rejects_an_invented_number(results):
     bad = fill_article.check_numbers("TrialGraph scored 93.4% and cost $0.00999.", results, "t")
     assert len(bad) == 2 and "93.4%" in bad[0]
