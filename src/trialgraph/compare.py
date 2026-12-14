@@ -64,14 +64,15 @@ class HybridBaseline:
     @classmethod
     def from_settings(cls, settings: Settings) -> HybridBaseline:
         def build() -> tuple[Any, int]:
-            from trialgraph.vector_rag import VectorIndex, corpus_documents, fastembed_embedder
+            from trialgraph.vector_rag import VectorIndex, corpus_documents
 
             results = settings.reports_dir / "eval_results.json"
             if not results.is_file():
                 raise RuntimeError(f"{results} is missing; run make eval to fix the hybrid RAG token target")
             target = json.loads(results.read_text())["meta"]["hybrid_target_tokens"]
-            embed_docs, embed_query = fastembed_embedder()
-            return VectorIndex.from_documents(corpus_documents(settings), embed_docs, embed_query), int(target)
+            # Chunk vectors are cached on disk (keyed by corpus + embedding model), so a restart is ready in seconds.
+            index = VectorIndex.cached(corpus_documents(settings), settings.cache_dir / "hybrid_index")
+            return index, int(target)
 
         def llm():
             from trialgraph.llm import LiteLLM

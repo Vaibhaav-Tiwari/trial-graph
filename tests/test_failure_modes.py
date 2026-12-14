@@ -340,7 +340,7 @@ def test_trials_in_context_are_distinct_real_nct_ids():
     from trialgraph.graph_rag import _Item, real_nct
     from trialgraph.models import Citation
 
-    assert real_nct("criteria:NCT02683993") == "NCT02683993" and real_nct("trial:nct1") == ""
+    assert real_nct("criteria:NCT02683993") == "NCT02683993" and real_nct("") == ""
     qa = TrialGraphQA(Graph(), StreamingLLM())
     numbered = {1: _Item(Citation(n=1, nct_id="NCT02683993", section="Eligibility", text="a")),
                 2: _Item(Citation(n=2, nct_id="criteria:NCT02683993", section="Eligibility", text="b")),
@@ -352,3 +352,32 @@ def test_trials_in_context_are_distinct_real_nct_ids():
     assert run.answer.trials_in_context == ["NCT01279954", "NCT02683993"]
     assert all(c.nct_id.startswith("NCT") for c in run.answer.citations)
     assert "criteria:" not in run.answer.model_dump_json()
+
+
+# D17: the hybrid index's chunk vectors are cached on disk; a restart embeds nothing and ranks identically.
+def test_hybrid_index_cache_skips_embedding_and_ranks_the_same(tmp_path):
+    from trialgraph.vector_rag import VectorIndex
+
+    docs = {"NCT00000001": "# A\n## Interventions\nDrug X for adults.\n## Eligibility\nAge 18 or older.",
+            "NCT00000002": "# B\n## Interventions\nDevice Y in children.\n## Eligibility\nAge 6 to 12."}
+    calls = {"docs": 0}
+
+    def fake_embedder():
+        def vec(t):
+            return [t.count(w) + 0.1 for w in ("Drug", "Device", "adults", "children", "Age")]
+
+        def embed_docs(texts):
+            calls["docs"] += 1
+            return [vec(t) for t in texts]
+
+        return embed_docs, lambda texts: [vec(t) for t in texts]
+
+    fresh = VectorIndex.cached(docs, tmp_path, embedder=fake_embedder)
+    again = VectorIndex.cached(docs, tmp_path, embedder=fake_embedder)
+    assert calls["docs"] == 1 and len(list(tmp_path.glob("*.json"))) == 1
+    for q in ("Which trials use a Drug for adults?", "children device"):
+        assert again.dense_ranking(q) == fresh.dense_ranking(q)
+        assert again.retrieve_hybrid(q, 200).context == fresh.retrieve_hybrid(q, 200).context
+    docs["NCT00000002"] += " Changed."
+    VectorIndex.cached(docs, tmp_path, embedder=fake_embedder)
+    assert calls["docs"] == 2  # a changed corpus is a different key

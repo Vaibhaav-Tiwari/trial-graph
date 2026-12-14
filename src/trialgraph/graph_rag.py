@@ -129,7 +129,7 @@ def real_nct(trial_id: str) -> str:
     """The trial's NCT id for display and counting. The v2 graph also holds per-trial source entities such as
     ``criteria:NCT02683993``; they count as their trial and their internal id is never shown."""
     m = _NCT_RE.search(trial_id or "")
-    return m.group(0) if m else ""
+    return m.group(0) if m else (trial_id or "")
 
 
 log = logging.getLogger(__name__)

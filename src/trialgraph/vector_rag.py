@@ -23,6 +23,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from trialgraph.config import Settings
 from trialgraph.llm import LLM, answer_from_context, cited_numbers, count_tokens, is_abstention
@@ -181,6 +182,58 @@ class VectorIndex:
         self.vectors = [_normalize(v) for v in embed_docs(texts)]
         self.bm25 = BM25(texts)
         self.index_seconds = time.perf_counter() - start
+
+    @classmethod
+    def from_vectors(cls, chunks: list[Chunk], vectors: list[list[float]], embed_query: Embed) -> VectorIndex:
+        """An index from already-embedded (normalized) chunk vectors, e.g. read from the disk cache."""
+        self = cls.__new__(cls)
+        self.chunks, self.embed_query = chunks, embed_query
+        start = time.perf_counter()
+        self.vectors = vectors
+        self.bm25 = BM25([f"{c.nct_id} {c.section}\n{c.text}" for c in chunks])
+        self.index_seconds = time.perf_counter() - start
+        return self
+
+    @classmethod
+    def cached(cls, docs: dict[str, str], cache_dir: Path, embedder=None, model: str = EMBED_MODEL,
+               chunk_tokens: int = CHUNK_TOKENS) -> VectorIndex:
+        """``from_documents`` with the chunk vectors cached on disk, keyed by the chunk texts, the embedding model,
+        the fastembed version and the chunk size: a restart with an unchanged corpus embeds nothing. The query
+        embedder loads on the first query. ``embedder``: () -> (embed_docs, embed_query), for tests."""
+        import hashlib
+        import json
+        from importlib.metadata import PackageNotFoundError, version
+
+        chunks = [c for nct, md in sorted(docs.items()) for c in chunk_document(nct, md, chunk_tokens)]
+        texts = [f"{c.nct_id} {c.section}\n{c.text}" for c in chunks]
+        try:
+            fe_version = version("fastembed")
+        except PackageNotFoundError:
+            fe_version = "none"
+        key = hashlib.sha256(json.dumps({"model": model, "fastembed": fe_version, "chunk_tokens": chunk_tokens,
+                                         "texts": texts}).encode()).hexdigest()[:20]
+        path = Path(cache_dir) / f"{key}.json"
+        loaded: list = []
+
+        def load():
+            if not loaded:
+                loaded.append((embedder or (lambda: fastembed_embedder(model)))())
+            return loaded[0]
+
+        if path.is_file():
+            try:
+                vectors = json.loads(path.read_text())
+                if len(vectors) == len(chunks):
+                    return cls.from_vectors(chunks, vectors, lambda q: load()[1](q))
+            except ValueError:
+                pass
+        embed_docs, embed_query = load()
+        index = cls(chunks, embed_docs, embed_query)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(index.vectors))
+        tmp.replace(path)
+        return index
 
     @classmethod
     def from_documents(cls, docs: dict[str, str], embed_docs: Embed, embed_query: Embed,
