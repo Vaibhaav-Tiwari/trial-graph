@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest rebuild lint test eval ui
+.PHONY: setup up down status ingest rebuild lint test eval ui snapshot
 
 setup:
 	uv venv -p 3.11 .venv
@@ -57,3 +57,8 @@ UI_PORT ?= 8000
 ui: up
 	@echo "TrialGraph UI: http://$(UI_HOST):$(UI_PORT)/"
 	$(PY) -m uvicorn trialgraph.api:app_factory --factory --host $(UI_HOST) --port $(UI_PORT)
+
+# Snapshot the CT.gov watch set (documented v2 API; stores only changed records). Set TRIALGRAPH_SNAPSHOT_ROOT
+# to a directory outside the worktree so snapshots outlive it.
+snapshot:
+	$(PY) -m trialgraph.snapshots

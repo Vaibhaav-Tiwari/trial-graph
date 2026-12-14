@@ -7,3 +7,6 @@ __pycache__/
 node_modules/
 .venv/
 *.egg-info/
+# CT.gov watch-set snapshots (bulk, regenerated daily); the 13 committed tier_a records stay tracked
+data/ctgov/snapshots/*/
+data/ctgov/snapshots/latest.json
