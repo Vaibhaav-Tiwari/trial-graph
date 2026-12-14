@@ -99,11 +99,18 @@ class Recorder:
             self.index.setdefault(kind, {})[key] = rel
             self.index.setdefault("stamps", {})[rel] = {
                 "commit": self.commit, "recorded_at": datetime.now(UTC).isoformat(timespec="seconds")}
+            # Indexed at once: a crash or Ctrl-C after this never loses (or pays again for) a saved answer.
+            self._write_index()
 
     def dump(self) -> None:
         with self.lock:
-            text = json.dumps(self.index, ensure_ascii=False, indent=0)
-        (self.out / "index.json").write_text(text)
+            self._write_index()
+
+    def _write_index(self) -> None:
+        """Caller holds the lock. Written to a temporary file and renamed, so a crash never leaves half an index."""
+        tmp = self.out / "index.json.tmp"
+        tmp.write_text(json.dumps(self.index, ensure_ascii=False, indent=0))
+        tmp.replace(self.out / "index.json")
 
     def call(self, method: str, path: str, body: Any = None) -> httpx.Response:
         """One request; waits out a busy server, a rate limit and the comparison index warm-up."""
@@ -275,7 +282,6 @@ def main() -> None:
             n = done
         if n % 10 == 0:
             print(f"  {n} done, {len(rec.failures)} failed", flush=True)
-            rec.dump()
 
     if a.only in ("all", "amendments"):
         rec.amendments(trials)
