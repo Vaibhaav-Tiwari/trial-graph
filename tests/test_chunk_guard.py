@@ -1,29 +1,56 @@
-"""Chunked replace_source writes are refused on SelfGraph versions that retire earlier chunks (upstream 493d7d7a)."""
+"""Chunked replace_source writes are refused when SelfGraph retires earlier chunks of a version (upstream 493d7d7a).
+
+The guard runs the write pattern itself on a temporary embedded Kuzu store, so these tests need no server.
+"""
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
-import selfgraph
+from selfgraph.insert import Insert
 
 from trialgraph import ingest
-from trialgraph.ingest import require_chunk_safe_selfgraph
 
 
-def test_installed_selfgraph_allows_chunked_writes():
-    # The pinned install is stock 0.3.0, which has no restate rule.
-    require_chunk_safe_selfgraph(5)
+@pytest.fixture(autouse=True)
+def fresh_probe(monkeypatch):
+    monkeypatch.setattr(ingest, "_chunk_probe", None)
 
 
-def test_a_build_with_the_restate_rule_is_refused_even_if_it_reports_0_3_0(monkeypatch):
-    monkeypatch.setattr(selfgraph, "__version__", "0.3.0")
-    monkeypatch.setattr(ingest, "_restates_stored_text", lambda: True)
-    require_chunk_safe_selfgraph(1)
+def test_probe_passes_on_the_pinned_selfgraph():
+    assert asyncio.run(ingest._chunked_write_keeps_every_chunk())
+    asyncio.run(ingest.require_chunk_safe_selfgraph(3))
+
+
+def test_a_build_that_retires_the_first_chunk_is_refused(monkeypatch):
+    real = Insert.text
+
+    async def restating(self, text, *, replace_source=False, **kw):
+        # Mimic 493d7d7a: the replacing call restates the stored text, so its facts become the whole source.
+        res = await real(self, text, replace_source=replace_source, **kw)
+        if replace_source:
+            keep = {r.id for r in res.relations}
+            old = await self._c.neighbors("thing:a", direction="out", limit=10)
+            for r in old.relations:
+                if r.id not in keep:
+                    await self._c.relations.delete(r.id)
+        return res
+
+    monkeypatch.setattr(Insert, "text", restating)
+    assert not asyncio.run(ingest._chunked_write_keeps_every_chunk())
+    asyncio.run(ingest.require_chunk_safe_selfgraph(1))  # a single call can't lose an earlier chunk
     with pytest.raises(RuntimeError, match="493d7d7a"):
-        require_chunk_safe_selfgraph(2)
+        asyncio.run(ingest.require_chunk_safe_selfgraph(2))
 
 
-def test_other_versions_refuse_chunked_writes_but_allow_single_calls(monkeypatch):
-    monkeypatch.setattr(selfgraph, "__version__", "0.3.1")
-    require_chunk_safe_selfgraph(1)
-    with pytest.raises(RuntimeError, match="493d7d7a"):
-        require_chunk_safe_selfgraph(2)
+def test_single_call_writes_skip_the_probe(monkeypatch):
+    async def boom():
+        raise AssertionError("probe should not run")
+
+    monkeypatch.setattr(ingest, "_chunked_write_keeps_every_chunk", boom)
+    asyncio.run(ingest.require_chunk_safe_selfgraph(1))
+
+
+def test_install_is_recorded():
+    assert ingest.selfgraph_install().startswith(("index ", "0.3.0 from "))

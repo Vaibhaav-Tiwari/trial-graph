@@ -471,34 +471,66 @@ async def clear_namespace(graph, *, allow_protected: bool = False) -> int:
 # grows with ids x stored edges (one 101-relation write took HydraDB from 0.4 to 3.4 GiB).
 WRITE_BATCH = 25
 
-# SelfGraph versions whose replace_source keeps every relation of a version written over several calls. Upstream
-# commit 493d7d7a (after 0.3.0) makes a call that repeats a stored text restate the whole source, so the last chunk
-# retires what the earlier chunks of the same version wrote. "0.3.0" also covers the local 0.3.0 build with the
-# keyed-seek patch, which reports the same version. Upstream main reported "0.3.1.dev0" at 33e692b8, but a git
-# install between releases can still report "0.3.0", so the guard also looks for the code 493d7d7a added.
-CHUNK_SAFE_SELFGRAPH = frozenset({"0.3.0"})
-_RESTATE_MARKER = "restates = await tx.get_node"  # added to SelfGraph's insert path by 493d7d7a
+# Upstream SelfGraph commit 493d7d7a (after 0.3.0) makes a call that repeats a stored text restate the whole source,
+# so when a version goes in over several calls, the last call retires what the earlier calls wrote. A version string
+# can't tell builds apart (a git install of main can report 0.3.0, and so does our local keyed-seek build), so before
+# the first write split over several calls the process runs the write pattern itself on a throwaway embedded store.
+_chunk_probe: bool | None = None
 
 
-def _restates_stored_text() -> bool:
-    """Whether the installed SelfGraph has 493d7d7a's restate rule, read from its source."""
-    import inspect
+async def _chunked_write_keeps_every_chunk() -> bool:
+    """Write one source version in two calls, as ingest does, on a temporary Kuzu store; True if both chunks stay
+    current."""
+    import tempfile
 
-    from selfgraph import client
+    from selfgraph import KuzuStore, SelfGraph
 
-    return _RESTATE_MARKER in inspect.getsource(client)
+    text = "a relates to b. a relates to c."
+    ents = [{"id": f"thing:{x}", "type": "Thing", "name": x} for x in "abc"]
+    chunks = [[("thing:b", "a relates to b.")], [("thing:c", "a relates to c.")]]
+    with tempfile.TemporaryDirectory() as tmp:
+        graph = SelfGraph(KuzuStore(f"{tmp}/probe"), namespace="chunk_probe")
+        try:
+            for i, chunk in enumerate(chunks):
+                rels = [{"from_entity": "thing:a", "type": "RELATED_TO", "to_entity": to, "evidence": [{"quote": q}]}
+                        for to, q in chunk]
+                await graph.insert.text(text, source_id="probe:1", facts={"entities": ents if i == 0 else [],
+                                        "relations": rels}, replace_source=i == len(chunks) - 1)
+            current = await graph.neighbors("thing:a", direction="out", limit=10)
+            return {r.to_entity for r in current.relations} == {"thing:b", "thing:c"}
+        finally:
+            await graph.close()
 
 
-def require_chunk_safe_selfgraph(chunks: int) -> None:
-    """Refuse a write split into several calls unless the installed SelfGraph keeps chunked versions intact."""
-    import selfgraph
+async def require_chunk_safe_selfgraph(chunks: int) -> None:
+    """Refuse a write split into several calls unless this SelfGraph keeps every chunk of a version current."""
+    global _chunk_probe
+    if chunks <= 1:
+        return
+    if _chunk_probe is None:
+        _chunk_probe = await _chunked_write_keeps_every_chunk()
+    if not _chunk_probe:
+        import selfgraph
 
-    if chunks > 1 and (selfgraph.__version__ not in CHUNK_SAFE_SELFGRAPH or _restates_stored_text()):
         raise RuntimeError(
-            f"selfgraph {selfgraph.__version__} retires relations written by earlier chunks of the same source "
-            f"version (upstream 493d7d7a); chunked writes need stock selfgraph {sorted(CHUNK_SAFE_SELFGRAPH)}. "
-            "See AGENTS.md, Known issues."
+            f"selfgraph {selfgraph.__version__} retires relations written by earlier calls of the same source "
+            "version (upstream 493d7d7a), so chunked ingest would lose data. Install selfgraph==0.3.0; see AGENTS.md, "
+            "Known issues."
         )
+
+
+def selfgraph_install() -> str:
+    """How selfgraph was installed, for source metadata: 'index <version>' or the direct URL (and commit) it came from."""
+    import json
+    from importlib.metadata import distribution
+
+    dist = distribution("selfgraph")
+    raw = dist.read_text("direct_url.json")
+    if not raw:
+        return f"index {dist.version}"
+    info = json.loads(raw)
+    commit = (info.get("vcs_info") or {}).get("commit_id")
+    return f"{dist.version} from {info.get('url')}" + (f" @ {commit}" if commit else "")
 
 
 async def ingest_documents(
@@ -514,13 +546,14 @@ async def ingest_documents(
     for doc in docs:
         rels = doc.facts["relations"]
         chunks = [rels[i : i + batch] for i in range(0, len(rels), batch)] or [[]]
-        require_chunk_safe_selfgraph(len(chunks))
+        await require_chunk_safe_selfgraph(len(chunks))
         for i, chunk in enumerate(chunks):
             res = await graph.insert.text(
                 doc.markdown,
                 source_id=doc.source_id,
                 event_time=doc.event_time,
-                metadata={"nct_id": doc.nct_id, "ctgov_version_holder": doc.version_holder},
+                metadata={"nct_id": doc.nct_id, "ctgov_version_holder": doc.version_holder,
+                          "selfgraph_install": selfgraph_install()},
                 chunking="markdown",
                 facts={"entities": doc.facts["entities"] if i == 0 else [], "relations": chunk},
                 replace_source=i == len(chunks) - 1,
