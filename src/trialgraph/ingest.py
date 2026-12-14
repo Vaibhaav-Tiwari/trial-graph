@@ -391,6 +391,33 @@ async def ingest_trial(graph, docs: list[TrialDocument]) -> dict[str, Any]:
     return {"skipped": False, **totals}
 
 
+async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
+                            normalize: Any = None, progress_every: int = 0) -> dict[str, int]:
+    """Write an indication corpus into its own namespace, trial by trial; unchanged trials are skipped.
+
+    ``ind`` is a contracts.Indication. ``normalize`` is reserved for W1.5 (criterion properties).
+    """
+    import dataclasses
+    import time
+
+    from trialgraph.contracts import BENCHMARK_NAMESPACE
+
+    if ind.namespace == BENCHMARK_NAMESPACE:
+        raise ValueError(f"indication ingest never writes to {BENCHMARK_NAMESPACE}")
+    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0}
+    start = time.perf_counter()
+    async with open_graph(dataclasses.replace(settings, namespace=ind.namespace)) as graph:
+        for i, nct in enumerate(sorted(corpus), 1):
+            result = await ingest_trial(graph, trial_documents(corpus[nct]))
+            out["unchanged" if result["skipped"] else "trials_written"] += 1
+            out["entities"] += result["entities_written"]
+            out["relations"] += result["relations_written"]
+            if progress_every and i % progress_every == 0:
+                print(f"  {i}/{len(corpus)} trials, {out['relations']} relations, "
+                      f"{time.perf_counter() - start:.0f} s", flush=True)
+    return out
+
+
 # Namespaces holding real data. A namespace-wide delete refuses them, and any other namespace that does not look
 # like scratch or test data (trialgraph_<indication> included), unless the caller passes allow_protected=True.
 PROTECTED_NAMESPACES = frozenset({"trialgraph_eval", "trialgraph_eval_v2", "trialgraph_review", "trialgraph_review_fuzz"})
@@ -479,8 +506,8 @@ def open_graph(settings: Settings):
     )
 
 
-async def run_lint(graph, settings: Settings) -> dict[str, Any]:
-    """Run SelfGraph's readiness lint on the namespace and write reports/lint_report.json."""
+async def run_lint(graph, settings: Settings, filename: str = "lint_report.json") -> dict[str, Any]:
+    """Run SelfGraph's readiness lint on the namespace and write reports/<filename>."""
     ready = await graph.readiness()
     issues = [i.model_dump() for i in ready.lint]
     critical = [i for i in issues if i["code"] in CRITICAL_LINT_CODES]
@@ -496,7 +523,7 @@ async def run_lint(graph, settings: Settings) -> dict[str, Any]:
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     settings.reports_dir.mkdir(parents=True, exist_ok=True)
-    (settings.reports_dir / "lint_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    (settings.reports_dir / filename).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     return report
 
 
@@ -504,6 +531,8 @@ async def _main(args: argparse.Namespace) -> int:
     from trialgraph.data_loader import fetch_studies, history_trials, load_history, split_nct_ids
 
     settings = Settings.from_env()
+    if args.indication:
+        return await _main_indication(settings, args.indication)
     async with open_graph(settings) as graph:
         if args.status:
             ready = await graph.readiness()
@@ -544,6 +573,29 @@ async def _main(args: argparse.Namespace) -> int:
         return 1 if report["critical_issue_count"] else 0
 
 
+async def _main_indication(settings: Settings, key: str) -> int:
+    import dataclasses
+
+    from trialgraph.corpus import corpus_root, load_corpus
+    from trialgraph.indications import load_indication
+
+    ind = load_indication(key)
+    corpus = load_corpus(corpus_root(settings), key)
+    print(f"{key}: ingesting {len(corpus)} trials into {ind.namespace}")
+    out = await ingest_indication(settings, ind, corpus, progress_every=50)
+    print(f"{key}: {out['trials_written']} trials written, {out['unchanged']} unchanged; "
+          f"{out['entities']} entity writes, {out['relations']} relation writes")
+    scoped = dataclasses.replace(settings, namespace=ind.namespace)
+    async with open_graph(scoped) as graph:
+        report = await run_lint(graph, scoped, filename=f"lint_{key}.json")
+    counts = report["counts"]
+    print(f"namespace {ind.namespace}: {counts['entities']} entities, {counts['relations']} relations, "
+          f"{counts['sources']} sources")
+    print(f"lint: {[(i['code'], i['count']) for i in report['lint']] or 'no issues'}; "
+          f"critical issues: {report['critical_issue_count']}")
+    return 1 if report["critical_issue_count"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--split", default="tier_a", help="comma-separated splits, e.g. tier_a,tier_b")
@@ -552,6 +604,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="delete every entity in the namespace first (needed when event times change)")
     parser.add_argument("--verbose", action="store_true", help="also print amendment retire/supersede warnings")
     parser.add_argument("--status", action="store_true", help="print namespace counts and exit")
+    parser.add_argument("--indication", help="ingest a frozen indication corpus into trialgraph_<key> instead")
     return asyncio.run(_main(parser.parse_args(argv)))
 
 

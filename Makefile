@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup up down status ingest rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache
+.PHONY: setup up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind verify eval-replay eval-replay-smoke llm-cache
 
 setup:
 	uv venv -p 3.11 .venv
@@ -57,6 +57,11 @@ status:
 
 ingest: up
 	$(PY) -m trialgraph.ingest --split $(SPLIT)
+
+# Writes a frozen indication corpus (python -m trialgraph.corpus) into trialgraph_$(IND); never trialgraph_eval.
+IND ?= ckd
+ingest-indication: up
+	$(PY) -m trialgraph.ingest --indication $(IND)
 
 # Deletes every entity in the namespace and writes it again; use after changing ingest code.
 rebuild: up
