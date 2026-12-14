@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -63,9 +64,11 @@ class LeakError(RuntimeError):
 
 
 class Recorder:
-    def __init__(self, url: str, out: Path) -> None:
+    def __init__(self, url: str, out: Path, commit: str) -> None:
         self.http = httpx.Client(base_url=url.rstrip("/"), timeout=300)
         self.out = out
+        self.commit = commit
+        self.lock = threading.Lock()  # two workers write the index
         self.index: dict[str, dict[str, str]] = json.loads((out / "index.json").read_text()) \
             if (out / "index.json").exists() else {}
         self.failures: list[str] = []
@@ -85,9 +88,22 @@ class Recorder:
         return bool(rel) and (self.out / rel).exists()
 
     def put(self, kind: str, key: str, data: Any) -> None:
+        """Save one response with its own provenance (commit, time); one with an internal name is a failure."""
         rel = f"{kind}/{digest(kind, key)}.json"
-        self.save(rel, data)
-        self.index.setdefault(kind, {})[key] = rel
+        try:
+            self.save(rel, data)
+        except LeakError as exc:
+            self.failures.append(str(exc))
+            return
+        with self.lock:
+            self.index.setdefault(kind, {})[key] = rel
+            self.index.setdefault("stamps", {})[rel] = {
+                "commit": self.commit, "recorded_at": datetime.now(UTC).isoformat(timespec="seconds")}
+
+    def dump(self) -> None:
+        with self.lock:
+            text = json.dumps(self.index, ensure_ascii=False, indent=0)
+        (self.out / "index.json").write_text(text)
 
     def call(self, method: str, path: str, body: Any = None) -> httpx.Response:
         """One request; waits out a busy server, a rate limit and the comparison index warm-up."""
@@ -129,10 +145,7 @@ class Recorder:
         if r.status_code != 200:
             self.failures.append(f"/query {r.status_code} {question[:80]!r}: {r.text[:200]}")
             return
-        try:
-            self.put("query", key, r.json())
-        except LeakError as exc:
-            self.failures.append(str(exc))
+        self.put("query", key, r.json())
 
     def compare(self, question: str) -> None:
         key = norm(question)
@@ -158,10 +171,7 @@ class Recorder:
             g = self.call("POST", "/benchmark/grade", {"question": question, "replies": {
                 "graph": (c.get("graph") or {}).get("answer") or "", "hybrid": (c.get("hybrid") or {}).get("answer") or ""}})
             grade = g.json() if g.status_code == 200 else None
-        try:
-            self.put("compare", key, {"compare": c, "grade": grade})
-        except LeakError as exc:
-            self.failures.append(str(exc))
+        self.put("compare", key, {"compare": c, "grade": grade})
 
     def draft_check(self, preset: dict[str, Any]) -> None:
         body = {"indication": preset["indication"], "text": preset["text"], "before": None}
@@ -213,7 +223,8 @@ def compare_examples(rec: Recorder) -> list[str]:
     for qid in sorted(ids):
         r = rec.call("GET", f"/benchmark/questions/{qid}")
         r.raise_for_status()
-        rec.index.setdefault("question_ids", {})[qid] = r.json()["question"]
+        with rec.lock:
+            rec.index.setdefault("question_ids", {})[qid] = r.json()["question"]
         qs.append(r.json()["question"])
     return list(dict.fromkeys(qs))
 
@@ -235,7 +246,7 @@ def main() -> None:
     if a.fresh and a.out.exists():
         shutil.rmtree(a.out)
     a.out.mkdir(parents=True, exist_ok=True)
-    rec = Recorder(a.url, a.out)
+    rec = Recorder(a.url, a.out, commit)
     # Resuming only fills gaps, so every answer must come from the same commit: the label names one commit.
     old = rec.index.get("meta")
     if old and old["commit"] != commit:
@@ -253,10 +264,12 @@ def main() -> None:
     def one(fn, *args):
         nonlocal done
         fn(*args)
-        done += 1
-        if done % 10 == 0:
-            print(f"  {done} done, {len(rec.failures)} failed", flush=True)
-            (a.out / "index.json").write_text(json.dumps(rec.index, ensure_ascii=False, indent=0))
+        with rec.lock:
+            done += 1
+            n = done
+        if n % 10 == 0:
+            print(f"  {n} done, {len(rec.failures)} failed", flush=True)
+            rec.dump()
 
     if a.only in ("all", "amendments"):
         rec.amendments(trials)
@@ -276,7 +289,7 @@ def main() -> None:
         "comparisons": len(rec.index.get("compare", {})),
         "protocol_check": bool(rec.index.get("check")),
     }
-    (a.out / "index.json").write_text(json.dumps(rec.index, ensure_ascii=False, indent=0))
+    rec.dump()
     print(json.dumps(rec.index["meta"]))
     for f in rec.failures:
         print("FAILED", f, file=sys.stderr)

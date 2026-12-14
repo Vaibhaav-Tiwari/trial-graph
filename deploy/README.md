@@ -18,7 +18,7 @@ and its grade for every Compare link (examples, the Overview link, the Benchmark
 to each later one; the Protocol check preset (with `--with-check`, which reads the indication node); and the public
 fields of `/health`. Responses that contain internal names are not saved. The script resumes: a second run asks only
 for what is missing, and only at the same commit (another commit needs `--fresh`, which records everything again),
-so the label's commit is true of every answer. The label shows when the recording started.
+so the label's commit is true of every answer. Each entry stores the commit and time it was recorded, and its label shows them.
 
 How it is served: `web/recorded.js`, added before `app.js` only in the build, answers the API paths from
 `/_recorded/`. `/query/stream` returns 404, so the UI uses its non-streaming `/query` fallback. Sign-off (`/certify`)

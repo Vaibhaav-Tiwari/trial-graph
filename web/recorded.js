@@ -25,7 +25,8 @@
   async function recorded(rel, pick = (d) => d) {
     const [idx, data] = await Promise.all([indexP, file(rel)]);
     const d = pick(data);
-    return json(d && typeof d === "object" && !Array.isArray(d) ? { ...d, recorded: idx.meta } : d);
+    const stamp = (idx.stamps || {})[rel] || idx.meta;  // this entry's own commit and time
+    return json(d && typeof d === "object" && !Array.isArray(d) ? { ...d, recorded: stamp } : d);
   }
   async function lookup(kind, key, what, pick) {
     const idx = await indexP;
