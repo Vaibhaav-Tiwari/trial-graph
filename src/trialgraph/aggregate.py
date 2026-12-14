@@ -140,9 +140,8 @@ def select_distribution(rows: list[AggRow], kind: Kind, family: OperatorFamily, 
     return sorted(out, key=sort_key)
 
 
-async def threshold_distribution(graph, variable: str, kind: Kind, operator_family: OperatorFamily, unit: str, *,
-                                 before: date | None) -> AggResult:
-    """One row per threshold (Constraint) on `variable` for this kind, operator family and canonical unit."""
+async def all_thresholds(graph, variable: str, *, before: date | None) -> AggResult:
+    """Every threshold (Constraint) on `variable`, all kinds, operators and units: one row per Constraint name."""
     params = {"before": _before(before), "variable_id": variable_id(variable)}
     counts = {r["k"]: int(r["n"]) for r in await _run(graph, "distribution.count", params)}
     members: dict[str, set[str]] = {}
@@ -155,10 +154,17 @@ async def threshold_distribution(graph, variable: str, kind: Kind, operator_fami
         if len(members.get(key, ())) != n:
             raise RuntimeError(f"distribution.count {n} != {len(members.get(key, ()))} members for {key}")
         rows.append(AggRow(key=key, value=n, members=sorted(members[key]), evidence=sorted(evidence[key])))
-    return AggResult(query_id="distribution",
-                     params={"variable": variable, "kind": kind, "operator_family": operator_family, "unit": unit},
-                     before=before, total_trials=await _total(graph, before),
-                     rows=select_distribution(rows, kind, operator_family, unit))
+    return AggResult(query_id="distribution", params={"variable": variable}, before=before,
+                     total_trials=await _total(graph, before), rows=sorted(rows, key=lambda r: r.key))
+
+
+async def threshold_distribution(graph, variable: str, kind: Kind, operator_family: OperatorFamily, unit: str, *,
+                                 before: date | None) -> AggResult:
+    """One row per threshold (Constraint) on `variable` for this kind, operator family and canonical unit."""
+    every = await all_thresholds(graph, variable, before=before)
+    return every.model_copy(update={
+        "params": {"variable": variable, "kind": kind, "operator_family": operator_family, "unit": unit},
+        "rows": select_distribution(every.rows, kind, operator_family, unit)})
 
 
 async def unparsed_clauses(graph, *, before: date | None) -> int:

@@ -1,0 +1,118 @@
+"""W3.2 draft check, with fake aggregation results (no graph) and the real W2 normalizer."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+
+from trialgraph.contracts import AggResult, AggRow, DraftCheckRequest, Indication
+from trialgraph.criteria.normalize import normalize_sync
+from trialgraph.draft_check import position, run_draft_check, split_draft
+
+IND = Indication(key="ckd", label="Chronic Kidney Disease", conditions=["Chronic Kidney Disease"])
+SCOPE = [f"NCT{i:08d}" for i in range(1, 11)]
+
+
+def row(name: str, members: list[str]) -> AggRow:
+    return AggRow(key=name, value=len(members), members=members, evidence=[f"relation:{name}"])
+
+
+class FakeAgg:
+    """Stands in for trialgraph.aggregate: shares and thresholds per variable, all from fixed rows."""
+
+    def __init__(self, uses: dict[tuple[str, str], list[str]], thresholds: dict[str, list[AggRow]]) -> None:
+        self.uses, self.thresholds = uses, thresholds
+        self.calls: list[str] = []
+
+    async def trials_in_scope(self, graph, *, before):
+        return SCOPE
+
+    async def variable_share(self, graph, variable, kind, *, before):
+        self.calls.append(f"share:{variable}:{kind}")
+        members = self.uses.get((variable, kind), [])
+        return AggResult(query_id="share", params={"variable": variable, "kind": kind}, before=before,
+                         total_trials=len(SCOPE),
+                         rows=[AggRow(key="uses", value=len(members), members=members,
+                                      evidence=[f"relation:{variable}-{m}" for m in members])])
+
+    async def all_thresholds(self, graph, variable, *, before):
+        self.calls.append(f"thresholds:{variable}")
+        return AggResult(query_id="distribution", params={"variable": variable}, before=before,
+                         total_trials=len(SCOPE), rows=self.thresholds.get(variable, []))
+
+
+def coverage_of(nct: str):
+    return ("full history", None) if nct in SCOPE[:3] else ("current only", None)
+
+
+def check(text: str, agg: FakeAgg, before: date | None = None):
+    req = DraftCheckRequest(indication="ckd", text=text, before=before)
+    return asyncio.run(run_draft_check(None, IND, req, normalize=normalize_sync, coverage_of=coverage_of,
+                                       aggregate=agg))
+
+
+EGFR = "mL/min/1.73m2"
+
+
+def test_position_stricter_than():
+    rows = [row(f"egfr|inclusion|>=|{v}|{EGFR}", m) for v, m in
+            (("15", ["A"]), ("30", ["B", "C"]), ("45", ["D"]), ("60", ["E"]))]
+    p = position(45.0, "lower", rows)
+    assert (p.stricter_than, p.looser_than, p.comparable) == (0.6, 0.2, 5)  # ties (45) count as neither
+    upper = [row(f"egfr|exclusion|<|{v}|{EGFR}", ["X"]) for v in ("15", "30", "45")]
+    q = position(30.0, "upper", upper)  # a lower upper-bound is stricter
+    assert (q.stricter_than, q.looser_than, q.comparable) == (round(1 / 3, 4), round(1 / 3, 4), 3)
+    assert position(1.0, "equal", rows) is None
+
+
+def test_draft_position_converts_units_and_refuses_unknown():
+    agg = FakeAgg(
+        uses={("creatinine", "inclusion"): SCOPE[:4], ("alt", "inclusion"): SCOPE[:3]},
+        thresholds={
+            "creatinine": [row("creatinine|inclusion|<=|132.6|umol/L", SCOPE[:2]),
+                           row("creatinine|inclusion|<=|176.8|umol/L", SCOPE[2:4])],
+            "alt": [row("alt|inclusion|<=|120|U/L", SCOPE[:3])],
+        })
+    res = check("Inclusion Criteria:\n* Serum creatinine <= 1.5 mg/dL\n* ALT <= 3 x ULN", agg)
+    creat, alt = res.criteria
+    assert creat.draft.unit == "umol/L" and creat.draft.value == 132.6  # converted, then compared
+    assert [r.key for r in creat.distribution] == ["creatinine|inclusion|<=|132.6|umol/L",
+                                                    "creatinine|inclusion|<=|176.8|umol/L"]
+    assert creat.position.comparable == 4 and creat.position.stricter_than == 0.5 and creat.note is None
+    assert alt.note == "no comparable unit" and alt.distribution == [] and alt.position is None  # never raw
+
+
+def test_draft_check_handles_no_precedents():
+    res = check("Inclusion Criteria:\n* eGFR >= 30 mL/min/1.73m2", FakeAgg(uses={}, thresholds={}))
+    c = res.criteria[0]
+    assert c.share.value == 0 and c.share.members == [] and c.of_trials == 10
+    assert c.note == "no precedents" and c.position is None and c.distribution == []
+
+
+def test_unparsed_draft_lines_are_listed_not_guessed():
+    text = ("Inclusion Criteria:\n* eGFR >= 30 mL/min/1.73m2\n"
+            "Exclusion Criteria:\n* Patients deemed unsuitable by the investigator")
+    agg = FakeAgg(uses={("egfr", "inclusion"): SCOPE[:2]}, thresholds={})
+    res = check(text, agg)
+    assert res.unparsed == ["Patients deemed unsuitable by the investigator"]
+    assert [c.draft.variable for c in res.criteria] == ["egfr"]
+    assert all(c.draft.parse_status == "parsed" for c in res.criteria)
+
+
+def test_every_number_has_query_id_and_members():
+    agg = FakeAgg(uses={("egfr", "inclusion"): SCOPE[:5], ("age", "inclusion"): SCOPE},
+                  thresholds={"egfr": [row(f"egfr|inclusion|>=|30|{EGFR}", SCOPE[:5])],
+                              "age": [row("age|inclusion|>=|18|years", SCOPE),
+                                      row("age|inclusion|<=|75|years", SCOPE[:6])]})
+    res = check("Inclusion Criteria:\n* eGFR >= 30 mL/min/1.73m2\n* Age 18 to 75 years", agg)
+    assert len(res.criteria) == 3  # the age range is two criteria
+    for c in res.criteria:
+        assert "share" in c.query_ids and c.share.value == len(c.share.members)
+        for r in c.distribution:
+            assert "distribution" in c.query_ids and r.value == len(r.members) and r.members
+    assert res.coverage.full_history == 3 and res.coverage.current_only == 7 and res.coverage.total == 10
+
+
+def test_split_draft_keeps_kind():
+    text = "Inclusion Criteria:\n* Age >= 18\nExclusion Criteria:\n* eGFR < 15"
+    assert split_draft(text) == [("Age >= 18", "inclusion"), ("eGFR < 15", "exclusion")]
