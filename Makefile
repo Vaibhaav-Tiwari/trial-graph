@@ -60,7 +60,7 @@ ingest: up
 
 # Writes a frozen indication corpus (python -m trialgraph.corpus) into trialgraph_$(IND); never trialgraph_eval.
 IND ?= ckd
-ingest-indication: up
+ingest-indication: up-ind
 	$(PY) -m trialgraph.ingest --indication $(IND)
 
 # Deletes every entity in the namespace and writes it again; use after changing ingest code.
