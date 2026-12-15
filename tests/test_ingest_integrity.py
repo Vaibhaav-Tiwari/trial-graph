@@ -163,23 +163,42 @@ def test_ingest_trial_refuses_a_namespace_written_by_another_build(monkeypatch):
 
 @pytest.mark.integration
 @pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
-def test_repairing_a_trial_with_history_adds_no_revisions_to_other_relations(monkeypatch):
-    """The repair writes only the current document. Replaying the whole sequence would let v1 replace the current
-    version and give every relation an amendment added a retire/reassert pair (PR #55 review)."""
+def test_repairing_a_trial_with_history_matches_a_clean_write(monkeypatch):
+    """A trial with protocol history is rebuilt from v1: after repairing relations v1 already stated, as_of at every
+    version (the trial's edges and its interventions' type edges) and the version count of every trial-scoped
+    relation equal a clean write (PR #55 review: writing only the last
+    document drops earlier valid periods; replaying over the stored state adds retire/reassert pairs)."""
+    from collections import Counter
+
     from selfgraph.errors import NotFoundError
     from selfgraph.ids import relation_id
 
     from trialgraph.data_loader import fetch_study, load_history
 
     monkeypatch.setattr(ingest, "_recorded_ids", {})
-    settings = dataclasses.replace(write_settings(), namespace=scratch_namespace("trialgraph_test_history_repair"))
+    base = write_settings()
+    repaired_ns = dataclasses.replace(base, namespace=scratch_namespace("trialgraph_test_history_repair"))
+    clean_ns = dataclasses.replace(base, namespace=scratch_namespace("trialgraph_test_history_clean"))
     docs = trial_documents(fetch_study("NCT02059408"), load_history("NCT02059408"))
     assert len(docs) > 1
-    every = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"])
-                    for d in docs for r in d.facts["relations"]})
+    tid = f"trial:{docs[0].nct_id.lower()}"
+    nct = docs[0].nct_id.lower()
+    # Relations from entities scoped to this trial (the trial, its outcomes, its criteria). Edges of shared entities,
+    # such as Intervention -> InterventionType, survive _clear_trial on purpose (other trials use them), so a rebuild
+    # from v1 adds revisions to them, as a changed-key rebuild always has; their as_of answers are compared below.
+    every = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"]) for d in docs for r in d.facts["relations"]
+                    if r["from_entity"].split(":", 1)[1].startswith(nct)})
+    v1 = {relation_id(r["from_entity"], r["type"], r["to_entity"]) for r in docs[0].facts["relations"]}
+    times = sorted({d.event_time for d in docs if d.event_time})
 
-    async def versions(graph) -> dict[str, int]:
+    async def view(graph) -> dict:
         out = {}
+        for at in [*times, None]:
+            nb = await graph.neighbors(tid, direction="out", limit=1000, as_of=at)
+            out[f"as_of {at}"] = sorted(Counter(r.type for r in nb.relations).items())
+            for iv in sorted({r.to_entity for r in nb.relations if r.type == "USES_INTERVENTION"}):
+                types = await graph.neighbors(iv, direction="out", types=["HAS_INTERVENTION_TYPE"], as_of=at)
+                out[f"as_of {at} {iv}"] = sorted(r.to_entity for r in types.relations)
         for rid in every:
             try:
                 out[rid] = len(await graph.relations.versions(rid))
@@ -188,22 +207,21 @@ def test_repairing_a_trial_with_history_adds_no_revisions_to_other_relations(mon
         return out
 
     async def run():
-        async with open_graph(settings) as graph:
+        async with open_graph(repaired_ns) as graph, open_graph(clean_ns) as clean:
             try:
+                await ingest_trial(clean, docs)
                 await ingest_trial(graph, docs)
-                before = await versions(graph)
                 final = docs[-1].facts["relations"]
-                pick = [r for r in final if r["type"] in ("SPONSORED_BY", "HAS_MIN_AGE", "HAS_MAX_AGE", "HAS_STUDY_DESIGN")][:2]
-                assert len(pick) == 2, [r["type"] for r in final]
-                stale = {relation_id(r["from_entity"], r["type"], r["to_entity"]) for r in pick}
-                await graph.relations.delete_many(sorted(stale))
+                pick = [r for r in final if relation_id(r["from_entity"], r["type"], r["to_entity"]) in v1
+                        and r["from_entity"] == tid][:2]
+                assert len(pick) == 2
+                await graph.relations.delete_many([relation_id(r["from_entity"], r["type"], r["to_entity"]) for r in pick])
                 again = await ingest_trial(graph, docs)
-                assert not again["skipped"] and again["repaired_relations"] == 2
+                assert not again["skipped"] and again["repaired_relations"] == 2 and again["criteria_cleared"]
                 assert await stale_relations(graph, docs[-1]) == []
-                after = await versions(graph)
-                changed = {rid: (before[rid], after[rid]) for rid in every if rid not in stale and before[rid] != after[rid]}
-                assert changed == {}
+                assert await view(graph) == await view(clean)
             finally:
                 await drop_entities(graph)
+                await drop_entities(clean)
 
     asyncio.run(run())

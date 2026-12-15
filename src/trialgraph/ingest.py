@@ -490,26 +490,34 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
     Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
     key changed is cleared and written again from its first version. A matching key is not enough: a write by an
     incompatible SelfGraph build can leave relations of the current document retired, and rewriting the same text
-    does not bring them back. So those relations are deleted and the documents are written again; the trial's
-    entities, and the criteria layer on its clause entities, stay.
+    does not bring them back. So those relations are deleted and written again: a single-document trial keeps its
+    entities and the criteria layer on its clause entities; a trial with protocol history is rebuilt from v1 (the
+    result says criteria_cleared).
     """
     ids = await require_namespace_ids(graph)
     trial_id = f"trial:{docs[0].nct_id.lower()}"
     key = ingest_key(docs)
     stored = await graph.entities.get(trial_id)
     stale: list[str] = []
+    criteria_cleared = False
     if stored is not None and stored.properties.get("ingest_key") == key:
         stale = await stale_relations(graph, docs[-1])
         if not stale:
             return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
                     "relations_retired": 0, "warnings": []}
-        # Same key, so the trial's entities are already the right ones: delete only the stale relations (edges of
-        # shared entities included) and rewrite the current document. Clearing the trial would also delete its clause
-        # entities and with them the criteria layer ingest_criteria wrote. Replaying the whole version sequence would
-        # make the first version replace the current one and give every later relation a retire/reassert pair; the
-        # last document's version is the current one, so writing only it retires nothing else.
+        # Same key, so delete only the stale relations (edges of shared entities included) and write again.
         await graph.relations.delete_many(stale)
-        docs_to_write = docs[-1:]
+        if len(docs) == 1:
+            # One document (indication data): rewrite it. Clearing the trial would also delete its clause entities
+            # and with them the criteria layer ingest_criteria wrote.
+            docs_to_write = docs
+        else:
+            # A protocol history: deleting a stale relation drops its earlier valid periods too, so rebuild the whole
+            # sequence from v1, as for a changed key. Writing only the last document would date it from there, and
+            # writing v1 over the stored state would give later relations spurious retire/reassert pairs.
+            criteria_cleared = True
+            await _clear_trial(graph, docs[0].nct_id)
+            docs_to_write = docs
     else:
         if stored is not None:
             await _clear_trial(graph, docs[0].nct_id)
@@ -517,7 +525,8 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
     totals = await ingest_documents(graph, docs_to_write, batch=batch or WRITE_BATCH)
     await graph.entities.update(trial_id, properties={"ingest_key": key, "selfgraph_ids": ids})
     _recorded_ids[graph.namespace] = ids
-    return {"skipped": False, "repaired_relations": len(stale), **totals}
+    # criteria_cleared: the trial's clause entities, and any criteria layer on them, were deleted; rerun ingest_criteria
+    return {"skipped": False, "repaired_relations": len(stale), "criteria_cleared": criteria_cleared, **totals}
 
 
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
