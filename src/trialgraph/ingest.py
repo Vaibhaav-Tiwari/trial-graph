@@ -484,15 +484,43 @@ async def require_namespace_ids(graph) -> str:
     return current
 
 
-async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None) -> dict[str, Any]:
+async def _own_source_relations(graph, docs: list[TrialDocument]) -> list[str]:
+    """Ids of the relations a trial's documents state whose every evidence record is from the trial's own source."""
+    from selfgraph.errors import NotFoundError
+    from selfgraph.ids import relation_id
+
+    own = {d.source_id for d in docs}
+    ids = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"]) for d in docs for r in d.facts["relations"]})
+    out = []
+    for rid in ids:
+        try:
+            items = (await graph.relations.evidence(rid, limit=500)).items
+        except NotFoundError:  # never written, or deleted as stale: nothing to clear
+            continue
+        if items and all(e.source_id in own for e in items):
+            out.append(rid)
+    return out
+
+
+async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None,
+                      rebuild_criteria: Any = None) -> dict[str, Any]:
     """Write one trial's document sequence unless the stored copy already matches it and is complete.
 
     Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
     key changed is cleared and written again from its first version. A matching key is not enough: a write by an
     incompatible SelfGraph build can leave relations of the current document retired, and rewriting the same text
-    does not bring them back. So those relations are deleted and written again: a single-document trial keeps its
-    entities and the criteria layer on its clause entities; a trial with protocol history is rebuilt from v1 (the
-    result says criteria_cleared).
+    does not bring them back. So those relations are deleted and written again:
+
+    - A single-document trial (indication data): the stale relations are deleted and the document is rewritten; the
+      trial's entities and the criteria layer on its clause entities stay.
+    - A trial with protocol history is rebuilt like a fresh ingest: every relation its documents state that only its
+      own source evidences is deleted (with all versions), the trial is cleared, and v1..final are written again in
+      order, so each relation's versions and as_of answers match a clean write. ``rebuild_criteria(nct_id)``, if
+      given, then rewrites the criteria layer the clear removed; without it the result says criteria_cleared.
+
+    Residue: an edge that another trial's source also evidences (a shared Intervention -> InterventionType, say) is
+    kept, because its history is partly another trial's; the replay adds revisions to it, and its as_of answers stay
+    the same.
     """
     ids = await require_namespace_ids(graph)
     trial_id = f"trial:{docs[0].nct_id.lower()}"
@@ -516,6 +544,7 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
             # sequence from v1, as for a changed key. Writing only the last document would date it from there, and
             # writing v1 over the stored state would give later relations spurious retire/reassert pairs.
             criteria_cleared = True
+            await graph.relations.delete_many(await _own_source_relations(graph, docs))
             await _clear_trial(graph, docs[0].nct_id)
             docs_to_write = docs
     else:
@@ -525,8 +554,13 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
     totals = await ingest_documents(graph, docs_to_write, batch=batch or WRITE_BATCH)
     await graph.entities.update(trial_id, properties={"ingest_key": key, "selfgraph_ids": ids})
     _recorded_ids[graph.namespace] = ids
-    # criteria_cleared: the trial's clause entities, and any criteria layer on them, were deleted; rerun ingest_criteria
-    return {"skipped": False, "repaired_relations": len(stale), "criteria_cleared": criteria_cleared, **totals}
+    criteria_rebuilt = False
+    if criteria_cleared and rebuild_criteria is not None:
+        await rebuild_criteria(docs[0].nct_id)
+        criteria_rebuilt = True
+    # criteria_cleared without criteria_rebuilt: the clause entities and their criteria layer are gone; rerun criteria
+    return {"skipped": False, "repaired_relations": len(stale), "criteria_cleared": criteria_cleared,
+            "criteria_rebuilt": criteria_rebuilt, **totals}
 
 
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
