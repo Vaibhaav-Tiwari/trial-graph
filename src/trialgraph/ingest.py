@@ -489,13 +489,14 @@ def _own_sources(docs: list[TrialDocument]) -> set[str]:
     return {d.source_id for d in docs} | {f"criteria:{docs[0].nct_id}"}
 
 
-async def _split_by_evidence(graph, ids, own: set[str]) -> tuple[list[str], dict[str, list[str]]]:
+async def _split_by_evidence(graph, ids, own: set[str]) -> tuple[list[str], dict[str, list[str]], set[str]]:
     """Split relation ids into those only the trial's own sources evidence (safe to delete) and those another source
-    also evidences (id -> the other sources). SelfGraph's relations.delete removes every evidence row on a relation,
-    whichever source wrote it, so deleting a shared edge would silently drop the other trials' evidence."""
+    also evidences (id -> the other sources), plus the own sources whose evidence the deletable ones carry. SelfGraph's
+    relations.delete removes every evidence row on a relation, whichever source wrote it, so deleting a shared edge
+    would silently drop the other trials' evidence, and deleting an own one drops all of the trial's sources' rows."""
     from selfgraph.errors import NotFoundError
 
-    mine, shared = [], {}
+    mine, shared, touched = [], {}, set()
     for rid in sorted(set(ids)):
         try:
             sources = {e.source_id for e in (await graph.relations.evidence(rid, limit=1000)).items}
@@ -506,7 +507,8 @@ async def _split_by_evidence(graph, ids, own: set[str]) -> tuple[list[str], dict
             shared[rid] = others
         elif sources:
             mine.append(rid)
-    return mine, shared
+            touched |= sources
+    return mine, shared, touched
 
 
 async def _own_source_relations(graph, docs: list[TrialDocument]) -> list[str]:
@@ -527,7 +529,9 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
     does not bring them back. So those relations are deleted and written again:
 
     - A single-document trial (indication data): the stale relations are deleted and the document is rewritten; the
-      trial's entities and the criteria layer on its clause entities stay.
+      trial's entities and the criteria layer on its clause entities stay. If a deleted relation also carried the
+      criteria source's evidence, ``rebuild_criteria`` (if given) rewrites the criteria, else the result says
+      criteria_cleared so the caller reruns ingest_criteria for the trial.
     - A trial with protocol history is rebuilt like a fresh ingest: every relation its documents state that only its
       own source evidences is deleted (with all versions), the trial is cleared, and v1..final are written again in
       order, so each relation's versions and as_of answers match a clean write. ``rebuild_criteria(nct_id)``, if
@@ -550,7 +554,8 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
         stale = await stale_relations(graph, docs[-1])
         # A stale edge another trial also evidences is left alone (deleting it would drop that trial's evidence) and
         # reported; a rewrite would not bring it back, so it alone is no reason to rewrite the trial.
-        doomed, unrepaired_shared = (await _split_by_evidence(graph, stale, _own_sources(docs))) if stale else ([], {})
+        doomed, unrepaired_shared, touched = (
+            await _split_by_evidence(graph, stale, _own_sources(docs))) if stale else ([], {}, set())
         stale = [rid for rid in stale if rid not in unrepaired_shared]  # the rewrite brings these back
         if not stale:
             return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
@@ -560,7 +565,9 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
             await graph.relations.delete_many(doomed)
         if len(docs) == 1:
             # One document (indication data): rewrite it. Clearing the trial would also delete its clause entities
-            # and with them the criteria layer ingest_criteria wrote.
+            # and with them the criteria layer ingest_criteria wrote. A deleted relation the criteria source also
+            # evidenced (a clause's REQUIRES_CRITERION) lost that row too, and only the criteria write restores it.
+            criteria_cleared = f"criteria:{docs[0].nct_id}" in touched
             docs_to_write = docs
         else:
             # A protocol history: deleting a stale relation drops its earlier valid periods too, so rebuild the whole
@@ -612,7 +619,8 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"indication ingest never writes to {BENCHMARK_NAMESPACE}")
     require_seek_patched_selfgraph()
-    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0, "unrepaired_shared": {}}
+    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0, "unrepaired_shared": {},
+           "criteria_to_rerun": []}
     start = time.perf_counter()
     # Indication data lives on its own node (docker-compose.ind.yml), never the benchmark node.
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
@@ -621,6 +629,8 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
             out["unchanged" if result["skipped"] else "trials_written"] += 1
             if result.get("unrepaired_shared"):
                 out["unrepaired_shared"][nct] = result["unrepaired_shared"]
+            if result.get("criteria_cleared") and not result.get("criteria_rebuilt"):
+                out["criteria_to_rerun"].append(nct)
             out["entities"] += result["entities_written"]
             out["relations"] += result["relations_written"]
             if progress_every and i % progress_every == 0:
@@ -906,6 +916,9 @@ async def _main_indication(settings: Settings, key: str) -> int:
     print(f"{key}: {out['trials_written']} trials written, {out['unchanged']} unchanged; "
           f"{out['entities']} entity writes, {out['relations']} relation writes")
     report_unrepaired_shared(out["unrepaired_shared"])
+    if out["criteria_to_rerun"]:
+        print(f"WARNING: the repair removed criteria evidence in {len(out['criteria_to_rerun'])} trial(s); rerun "
+              f"ingest_criteria for: {' '.join(out['criteria_to_rerun'])}")
     scoped = dataclasses.replace(settings.for_indication(), namespace=ind.namespace)
     async with open_graph(scoped) as graph:
         report = await run_lint(graph, scoped, filename=f"lint_{key}.json")

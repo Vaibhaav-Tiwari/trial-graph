@@ -308,3 +308,58 @@ def test_ingest_indication_reports_unrepaired_shared_edges(monkeypatch, capsys):
     assert out["unrepaired_shared"] == {"NCT01279954": {"relation:x": ["ctgov:NCT09999902"]}}
     ingest.report_unrepaired_shared(out["unrepaired_shared"])
     assert "NCT01279954: relation:x (also evidenced by ctgov:NCT09999902)" in capsys.readouterr().out
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
+def test_repair_restores_or_reports_criteria_evidence_on_a_clause_edge(monkeypatch):
+    """A clause's REQUIRES_CRITERION edge carries evidence from the document and from criteria:<NCT>. Deleting it as
+    stale drops both rows and the document rewrite restores only its own, so the repair must rebuild the criteria
+    (rebuild_criteria) or say criteria_cleared (PR #55 review)."""
+    monkeypatch.setattr(ingest, "_recorded_ids", {})
+    settings = dataclasses.replace(write_settings(), namespace=scratch_namespace("trialgraph_test_clause_edge"))
+    docs = trial_documents(json.loads(FIXTURE.read_text()), first_posted=True)
+    nct, tid = docs[0].nct_id, f"trial:{docs[0].nct_id.lower()}"
+    req = next(r for r in docs[-1].facts["relations"] if r["type"] == "REQUIRES_CRITERION"
+               and r["to_entity"].startswith(f"eligibilitycriterion:{nct.lower()}-"))  # a clause, not an age group
+    clause = next(e for e in docs[-1].facts["entities"] if e["id"] == req["to_entity"])
+    kind = "inclusion" if "-inc-" in clause["id"] else "exclusion"
+    records = {nct: [{"nct_id": nct, "index": 0, "kind": kind, "text": clause["name"], "parse_status": "unparsed",
+                      "path": None, "reason": "test", "criteria": []}]}
+    from selfgraph.ids import relation_id
+
+    rid = relation_id(tid, "REQUIRES_CRITERION", req["to_entity"])
+    ind = SimpleNamespace(namespace=settings.namespace)
+
+    async def sources(graph):
+        return {e.source_id for e in (await graph.relations.evidence(rid, limit=100)).items}
+
+    async def retire(graph):
+        await graph.run_cypher("MATCH ()-[r:RELATES {sid: $sid}]->() WHERE NOT r.ns <> $ns SET r.is_current = false",
+                               {"sid": rid, "ns": settings.namespace})
+
+    async def rebuild(n):
+        await ingest_criteria(settings, ind, records, [n], version="vtest")
+
+    async def run():
+        async with open_graph(settings) as graph:
+            try:
+                await ingest_trial(graph, docs)
+                await rebuild(nct)
+                both = await sources(graph)
+                assert both == {docs[0].source_id, f"criteria:{nct}"}
+
+                await retire(graph)
+                res = await ingest_trial(graph, docs)  # no callback: the loss is reported
+                assert not res["skipped"] and res["criteria_cleared"] and not res["criteria_rebuilt"]
+                assert await sources(graph) == {docs[0].source_id}
+
+                await rebuild(nct)
+                await retire(graph)
+                res = await ingest_trial(graph, docs, rebuild_criteria=rebuild)  # with callback: restored
+                assert res["criteria_cleared"] and res["criteria_rebuilt"]
+                assert await sources(graph) == both and await stale_relations(graph, docs[-1]) == []
+            finally:
+                await drop_entities(graph)
+
+    asyncio.run(run())
