@@ -1,0 +1,1903 @@
+{
+ "deleted_ids_total": 10019,
+ "unmapped_ids": 0,
+ "shared_source_edges_deleted": 86,
+ "trials_missing_evidence": [],
+ "missing_rows": 0,
+ "by_type": {},
+ "edges": [
+  {
+   "relation_id": "relation:031d62e3f6141f13fbe76193",
+   "edge": [
+    "intervention:vitamin-b12-injection",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03408639"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03408639",
+     "ctgov:NCT03408639"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03408639"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:059b6cb7e2f571e27b2cbce0",
+   "edge": [
+    "intervention:tolvaptan-matching-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02964273"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02964273",
+     "ctgov:NCT02964273"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02964273"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:066c58096f60f07c375d15c3",
+   "edge": [
+    "intervention:dulaglutide",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01621178"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01621178",
+     "ctgov:NCT01621178"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01621178"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:073bb4e004c17aca3c122207",
+   "edge": [
+    "intervention:desmopressin-injectable-solution",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT06337838"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06337838",
+     "ctgov:NCT06337838"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06337838"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:0792be7055f5e2ae6f68f22a",
+   "edge": [
+    "intervention:placebo-to-empagliflozin",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05182840"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05182840",
+     "ctgov:NCT05182840"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05182840"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:0a10823f95974f200d5d1fb6",
+   "edge": [
+    "intervention:arm-2a-tract-mono-mtor",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:biological"
+   ],
+   "deleted_for": [
+    "NCT06552169"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06552169",
+     "ctgov:NCT06552169"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06552169"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:105fe41e4d498af1a2861b4a",
+   "edge": [
+    "intervention:ziltivekimab",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:biological"
+   ],
+   "deleted_for": [
+    "NCT03926117"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03926117",
+     "ctgov:NCT03926117"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03926117"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:16d83af17133db2ac2c18f2b",
+   "edge": [
+    "intervention:ab023-dose-1",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03612856"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03612856",
+     "ctgov:NCT03612856"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03612856"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:19ed4016b4ef7d0c30e4e7c6",
+   "edge": [
+    "intervention:finerenone-bay94-8862-10-mg",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05254002"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05254002",
+     "ctgov:NCT05254002"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05254002"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:1ff06411ebda4627fb31ab40",
+   "edge": [
+    "intervention:acetylcholine",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03446612"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03446612",
+     "ctgov:NCT03446612"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03446612"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:2146200afe8249c2e91d2e1d",
+   "edge": [
+    "intervention:mircera-methoxypolyethylene-glycol-epoetin-beta",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:biological"
+   ],
+   "deleted_for": [
+    "NCT07119372"
+   ],
+   "stated_by_now": [
+    [
+     "NCT07119372",
+     "ctgov:NCT07119372"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT07119372"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:239173f8a61f751aa72df75f",
+   "edge": [
+    "intervention:finerenone-bay94-8862-20-mg",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05254002"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05254002",
+     "ctgov:NCT05254002"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05254002"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:30873857c409883b8d17378b",
+   "edge": [
+    "intervention:placebo-nfe2l2-a-g",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:combination-product"
+   ],
+   "deleted_for": [
+    "NCT03262363"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03262363",
+     "ctgov:NCT03262363"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03262363"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:30f09d1c44a00afd6aa0f3a9",
+   "edge": [
+    "intervention:ab023-dose-2",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03612856"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03612856",
+     "ctgov:NCT03612856"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03612856"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:3292a0bd2dbb7121b3bd0bf1",
+   "edge": [
+    "intervention:placebo-to-bi-690517",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05182840"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05182840",
+     "ctgov:NCT05182840"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05182840"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:3909645106ebc95e6cb27616",
+   "edge": [
+    "intervention:best-medical-treatment",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04626323"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04626323",
+     "ctgov:NCT04626323"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04626323"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:3a5781c912a26f939f42eedb",
+   "edge": [
+    "intervention:dianeal",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01219959"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01219959",
+     "ctgov:NCT01219959"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01219959"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:3ec1b67934eadc0a4461ea36",
+   "edge": [
+    "intervention:gsk1278863-matching-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02689206"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02689206",
+     "ctgov:NCT02689206"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02689206"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:3f228c11871b343a1371afcb",
+   "edge": [
+    "intervention:semaglutide-2-mg-1-5-ml-1-34-mg-ml-prefilled-pen-injector-for-subcutaneous-injection-solution",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04741074"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04741074",
+     "ctgov:NCT04741074"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04741074"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:46ddcefeb342cf8edb6d782d",
+   "edge": [
+    "intervention:dm199",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04123613"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04123613",
+     "ctgov:NCT04123613"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04123613"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:49e690d6faf9c644a598029a",
+   "edge": [
+    "intervention:sodium-nitroprusside",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03446612"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03446612",
+     "ctgov:NCT03446612"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03446612"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:4b36124f2d8def0bdc5410ad",
+   "edge": [
+    "intervention:daprodustat-small",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02969655"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02969655",
+     "ctgov:NCT02969655"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02969655"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:4bcf26e560cfed78b1d53bc6",
+   "edge": [
+    "intervention:isoquercetin",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:dietary-supplement"
+   ],
+   "deleted_for": [
+    "NCT02552888"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02552888",
+     "ctgov:NCT02552888"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02552888"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:4bedabfd0f2897d4876ab3b8",
+   "edge": [
+    "intervention:daprodustat-gsk1278863",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03409107"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03409107",
+     "ctgov:NCT03409107"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03409107"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:51b07788010562417390c250",
+   "edge": [
+    "intervention:tranexamic-acid-injectable-product",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT06337838"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06337838",
+     "ctgov:NCT06337838"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06337838"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:52515ff8f78ce53980300b4f",
+   "edge": [
+    "intervention:placebo-finerenone",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT06058585"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06058585",
+     "ctgov:NCT06058585"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06058585"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:575e0b126c4d750f16a500bf",
+   "edge": [
+    "intervention:losartan-50mg-100mg",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02620306"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02620306",
+     "ctgov:NCT02620306"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02620306"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:5cbdf9826ba236eb67d7a0f5",
+   "edge": [
+    "intervention:questionnaire-administration",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:other"
+   ],
+   "deleted_for": [
+    "NCT01305200"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01305200",
+     "ctgov:NCT01305200"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01305200"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:5ccf5708af11448272dfbfdb",
+   "edge": [
+    "intervention:epoetin-beta-pegol",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02791763"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02791763",
+     "ctgov:NCT02791763"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02791763"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:5e6b84a3f3fb8ed84a1ddda9",
+   "edge": [
+    "intervention:eptfe-graft",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:device"
+   ],
+   "deleted_for": [
+    "NCT02644941"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02644941",
+     "ctgov:NCT02644941"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02644941"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:5f5553092339b15babcc1789",
+   "edge": [
+    "intervention:pa21-velphoro",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02688764"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02688764",
+     "ctgov:NCT02688764"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02688764"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:60d5ad19639e772df8e76fbf",
+   "edge": [
+    "intervention:buprenorphine",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04571619"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04571619",
+     "ctgov:NCT04571619"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04571619"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:68ee171a2c821a6f23a11919",
+   "edge": [
+    "intervention:ab002-dose-2",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03963895"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03963895",
+     "ctgov:NCT03963895"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03963895"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:6fd466380b6728f8d1b0955c",
+   "edge": [
+    "intervention:cinnapoietin",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03408639"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03408639",
+     "ctgov:NCT03408639"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03408639"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:7283ec3a977124d734440e71",
+   "edge": [
+    "intervention:furosemide-loop-diuretic-tablets",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04622709"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04622709",
+     "ctgov:NCT04622709"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04622709"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:743a808c23659d772cf1249e",
+   "edge": [
+    "intervention:standard-of-care-treatment-raasi-therapy",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT06578078"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06578078",
+     "ctgov:NCT06578078"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06578078"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:74fff8fc56ee2baa07be5dc8",
+   "edge": [
+    "intervention:da",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02988973"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02988973",
+     "ctgov:NCT02988973"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02988973"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:76a864c79e0b66468c80a6b3",
+   "edge": [
+    "intervention:l-n-monomethyl-arginine-acetate-l-nmma",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03446612"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03446612",
+     "ctgov:NCT03446612"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03446612"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:79082049ab1dc9d6ebdb7128",
+   "edge": [
+    "intervention:daprodustat-large",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02969655"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02969655",
+     "ctgov:NCT02969655"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02969655"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:7be95cb141946abcabe1349a",
+   "edge": [
+    "intervention:cohort-1-ctap101-capsules-60\u00b5g",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01219855"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01219855",
+     "ctgov:NCT01219855"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01219855"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:7c7633193dfc70ced4bae126",
+   "edge": [
+    "intervention:ferrous-sulfate-containing-the-stable-iron-isotope-57fe",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03457701"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03457701",
+     "ctgov:NCT03457701"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03457701"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:7d31353e3a7de4b0fa513be9",
+   "edge": [
+    "intervention:realdiet-renal",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:dietary-supplement"
+   ],
+   "deleted_for": [
+    "NCT01946841"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01946841",
+     "ctgov:NCT01946841"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01946841"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:817e87c42c288e29bdcfdb38",
+   "edge": [
+    "intervention:csl300",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05485961"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05485961",
+     "ctgov:NCT05485961"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05485961"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:81c373f430f5f4a475400081",
+   "edge": [
+    "intervention:trazodone",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03534284"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03534284",
+     "ctgov:NCT03534284"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03534284"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:8e080961c0d2d9a2bb50611e",
+   "edge": [
+    "intervention:darbepoetin-alfa-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02969655"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02969655",
+     "ctgov:NCT02969655"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02969655"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:8eaea82b6dec1f1ba47d3079",
+   "edge": [
+    "intervention:1-to-4-mg-tablets-of-gsk1278863",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02791763"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02791763",
+     "ctgov:NCT02791763"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02791763"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:90aad29a5392dc89c051348e",
+   "edge": [
+    "intervention:placebo-1-5-ml-prefilled-pen-injector-for-subcutaneous-injection-solution",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04741074"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04741074",
+     "ctgov:NCT04741074"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04741074"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:90f1a2068de4e315f5335f2e",
+   "edge": [
+    "intervention:daprodustat-small-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02969655"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02969655",
+     "ctgov:NCT02969655"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02969655"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:937bdf5278e6f81cebb9958d",
+   "edge": [
+    "intervention:pain-coping-skills-training-pcst",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:behavioral"
+   ],
+   "deleted_for": [
+    "NCT04571619"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04571619",
+     "ctgov:NCT04571619"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04571619"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:96fddf1d6a5c231b33308316",
+   "edge": [
+    "intervention:quality-of-life-assessment",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:procedure"
+   ],
+   "deleted_for": [
+    "NCT01305200"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01305200",
+     "ctgov:NCT01305200"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01305200"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:974ca4ede42b24c49ba0196f",
+   "edge": [
+    "intervention:cohort-1-ctap101-capsules-90\u00b5g",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01219855"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01219855",
+     "ctgov:NCT01219855"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01219855"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:9b6f25019f2865caf58a6e2a",
+   "edge": [
+    "intervention:tolvaptan",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02964273"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02964273",
+     "ctgov:NCT02964273"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02964273"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:a110bb9c71cd842b2dab25aa",
+   "edge": [
+    "intervention:ferrous-sulfate-containing-the-stable-iron-isotope-58fe",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03457701"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03457701",
+     "ctgov:NCT03457701"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03457701"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:a1be9398a9f05688d45d5e7c",
+   "edge": [
+    "intervention:finerenone-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05254002"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05254002",
+     "ctgov:NCT05254002"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05254002"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:a5f647b60209995c7339266b",
+   "edge": [
+    "intervention:zirconium-silicate-zs",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01493024"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01493024",
+     "ctgov:NCT01493024"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01493024"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:a63d21b5bf7239946eab2e84",
+   "edge": [
+    "intervention:calcium-acetate-phoslyra",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02688764"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02688764",
+     "ctgov:NCT02688764"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02688764"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:a9e13ca4a02e02e4cb8449ea",
+   "edge": [
+    "intervention:arm-1-soc-mtor-plus-cni",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT06552169"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06552169",
+     "ctgov:NCT06552169"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06552169"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:aa68fa6be7761a3c797303e4",
+   "edge": [
+    "intervention:roux-en-y-gastric-bypass",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:procedure"
+   ],
+   "deleted_for": [
+    "NCT04626323"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04626323",
+     "ctgov:NCT04626323"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04626323"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:b0ea64c9ca07622384d97b80",
+   "edge": [
+    "intervention:cognitive-behavioral-therapy-for-insomnia",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:behavioral"
+   ],
+   "deleted_for": [
+    "NCT03534284"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03534284",
+     "ctgov:NCT03534284"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03534284"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:b6996526230cf890355c73b0",
+   "edge": [
+    "intervention:sfp",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01503021"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01503021",
+     "ctgov:NCT01503021"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01503021"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:b9d8b4f59db8244fe9e35be6",
+   "edge": [
+    "intervention:sulforaphane-avmacol-extra-strength",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05797506"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05797506",
+     "ctgov:NCT05797506"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05797506"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:b9f286e93391ab7474add1c8",
+   "edge": [
+    "intervention:empagliflozin-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT05254002"
+   ],
+   "stated_by_now": [
+    [
+     "NCT05254002",
+     "ctgov:NCT05254002"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT05254002"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:ba9ad45d77d250a1f045bc4d",
+   "edge": [
+    "intervention:bcd-131-pegdarbepoetin-beta",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:biological"
+   ],
+   "deleted_for": [
+    "NCT07119372"
+   ],
+   "stated_by_now": [
+    [
+     "NCT07119372",
+     "ctgov:NCT07119372"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT07119372"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:bc49c0fa8b4fe38cc806054f",
+   "edge": [
+    "intervention:kbp-5074",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04968184"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04968184",
+     "ctgov:NCT04968184"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04968184"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:c15173906a117fc05272d8ee",
+   "edge": [
+    "intervention:supersaturated-calcium-phosphate-rinse",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01305200"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01305200",
+     "ctgov:NCT01305200"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01305200"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:c51ffeb15fa8b3bcc7dc9875",
+   "edge": [
+    "intervention:ziltivekimab",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04626505"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04626505",
+     "ctgov:NCT04626505"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04626505"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:c755c8946bc5110b3b0c1860",
+   "edge": [
+    "intervention:ab002-dose-1",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03963895"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03963895",
+     "ctgov:NCT03963895"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03963895"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:ccc2e71049c3b120aaefd6cc",
+   "edge": [
+    "intervention:insulin-lispro",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01621178"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01621178",
+     "ctgov:NCT01621178"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01621178"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:d1bb4d8a636189461646d9ba",
+   "edge": [
+    "intervention:6-mg-gsk1278863-tablet",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02791763"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02791763",
+     "ctgov:NCT02791763"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02791763"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:d296761fa3117579a9a49198",
+   "edge": [
+    "intervention:denosumab-prolia",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01377467"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01377467",
+     "ctgov:NCT01377467"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01377467"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:d451b0c3510a6555a7be36c4",
+   "edge": [
+    "intervention:fimsartan-60mg-120mg",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02620306"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02620306",
+     "ctgov:NCT02620306"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02620306"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:d5f4a9d7fdce67af98fbe478",
+   "edge": [
+    "intervention:nephrovit",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03408639"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03408639",
+     "ctgov:NCT03408639"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03408639"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:e51204f5cf9ba6ec4b82a4cc",
+   "edge": [
+    "intervention:curcumin-nfe2l2-a-g",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:combination-product"
+   ],
+   "deleted_for": [
+    "NCT03262363"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03262363",
+     "ctgov:NCT03262363"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03262363"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:e5c18b235151faf09b001096",
+   "edge": [
+    "intervention:cohort-2-ctap101-capsules-30\u00b5g",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01219855"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01219855",
+     "ctgov:NCT01219855"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01219855"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:e9ff7ebcbc6321c18729e55c",
+   "edge": [
+    "intervention:arm-2b-tract-mono-cni",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:biological"
+   ],
+   "deleted_for": [
+    "NCT06552169"
+   ],
+   "stated_by_now": [
+    [
+     "NCT06552169",
+     "ctgov:NCT06552169"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT06552169"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:edbcb6f8f792a422cc8ca6a0",
+   "edge": [
+    "intervention:dianeal-extraneal-nutrineal",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT01219959"
+   ],
+   "stated_by_now": [
+    [
+     "NCT01219959",
+     "ctgov:NCT01219959"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT01219959"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:eed5f9bf6e8a95c4b72968db",
+   "edge": [
+    "intervention:vadadustat-tiw",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03799627"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03799627",
+     "ctgov:NCT03799627"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03799627"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:efdaa78303e29d60de079de7",
+   "edge": [
+    "intervention:placebos",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:other"
+   ],
+   "deleted_for": [
+    "NCT02552888"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02552888",
+     "ctgov:NCT02552888"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02552888"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:f03d51cc0048b7a81a200495",
+   "edge": [
+    "intervention:placebo-ziltivekimab",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04626505"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04626505",
+     "ctgov:NCT04626505"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04626505"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:f19fc2f8552d236371f904a5",
+   "edge": [
+    "intervention:cotadutide-300-micrograms",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04515849"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04515849",
+     "ctgov:NCT04515849"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04515849"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:f728bd04484e586392cc3deb",
+   "edge": [
+    "intervention:mycophenolate-mofetil",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT03386539"
+   ],
+   "stated_by_now": [
+    [
+     "NCT03386539",
+     "ctgov:NCT03386539"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT03386539"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:f767d562caf327bb515625a6",
+   "edge": [
+    "intervention:prebiotic-orafti-synergy1",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:biological"
+   ],
+   "deleted_for": [
+    "NCT04769687"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04769687",
+     "ctgov:NCT04769687"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04769687"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:f873674729ac7607b409cf38",
+   "edge": [
+    "intervention:cotadutide-100-micrograms",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04515849"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04515849",
+     "ctgov:NCT04515849"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04515849"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:fa2c72d9da649392835e40f5",
+   "edge": [
+    "intervention:immediate-release-sodium-nitrite",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02552888"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02552888",
+     "ctgov:NCT02552888"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02552888"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:fc2c86763d0c7c3092087511",
+   "edge": [
+    "intervention:daprodustat-large-placebo",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT02969655"
+   ],
+   "stated_by_now": [
+    [
+     "NCT02969655",
+     "ctgov:NCT02969655"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT02969655"
+   ],
+   "missing_evidence": []
+  },
+  {
+   "relation_id": "relation:ff30035dda2af61118fff013",
+   "edge": [
+    "intervention:cotadutide-600-micrograms",
+    "HAS_INTERVENTION_TYPE",
+    "interventiontype:drug"
+   ],
+   "deleted_for": [
+    "NCT04515849"
+   ],
+   "stated_by_now": [
+    [
+     "NCT04515849",
+     "ctgov:NCT04515849"
+    ]
+   ],
+   "current": true,
+   "evidence_sources": [
+    "ctgov:NCT04515849"
+   ],
+   "missing_evidence": []
+  }
+ ],
+ "unmapped": []
+}

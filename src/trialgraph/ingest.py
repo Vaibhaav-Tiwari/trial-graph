@@ -403,23 +403,206 @@ async def _clear_trial(graph, nct_id: str) -> int:
     return len(doomed)
 
 
-async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None) -> dict[str, Any]:
-    """Write one trial's document sequence unless the stored copy already matches it.
+_CURRENT = "MATCH ()-[r:RELATES {sid: $sid}]->() WHERE NOT r.ns <> $ns AND r.is_current = true RETURN count(*) AS c"
+
+
+async def stale_relations(graph, doc: TrialDocument) -> list[str]:
+    """Ids of the relations a document states that are not current in the graph (retired or never written)."""
+    from selfgraph.ids import relation_id
+
+    ids = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"]) for r in doc.facts["relations"]})
+    sem = asyncio.Semaphore(8)
+
+    async def current(rid: str) -> bool:
+        async with sem:
+            return (await graph.run_cypher(_CURRENT, {"sid": rid, "ns": graph.namespace})).rows[0]["c"] > 0
+
+    found = await asyncio.gather(*(current(rid) for rid in ids))
+    return [rid for rid, ok in zip(ids, found) if not ok]
+
+
+# Upstream SelfGraph after 0.3.0 derives entity ids differently (it keeps "~" and ">" and maps the micro sign to Greek
+# mu), so two builds writing one namespace create duplicate entities. Each ingested trial records this fingerprint of
+# the installed build's ids, and a write with a different fingerprint is refused.
+_ID_PROBES = ("Curcumin (NFE2L2 A>G)", "Fimsartan 60mg ~ 120mg", "Capsules 60\u00b5g", "Stage 3\u20134 CKD",
+              "\u00bd-dose \u00c5ngstr\u00f6m")
+
+
+def selfgraph_id_fingerprint() -> str:
+    """A short hash of the ids the installed SelfGraph derives for names whose spelling builds disagree on."""
+    from selfgraph.ids import canonical_entity_id, entity_id
+
+    ids = [[entity_id("Intervention", n), canonical_entity_id(f"intervention:{n}")] for n in _ID_PROBES]
+    return hashlib.sha1(json.dumps(ids, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def check_id_fingerprint(recorded: str | None, current: str) -> None:
+    """Refuse a write whose id fingerprint differs from the one the namespace recorded (none recorded: allowed)."""
+    import os
+
+    if recorded and recorded != current and os.environ.get("TRIALGRAPH_ALLOW_ID_CHANGE") != "1":
+        raise RuntimeError(
+            f"this SelfGraph derives entity ids differently from the build that wrote the namespace (fingerprint "
+            f"{current}, namespace {recorded}), so writing would create duplicate entities. Use the recorded build, "
+            "or set TRIALGRAPH_ALLOW_ID_CHANGE=1 for a deliberate migration. See AGENTS.md, Known issues."
+        )
+
+
+_recorded_ids: dict[str, str | None] = {}
+
+
+async def recorded_id_fingerprints(graph) -> set[str]:
+    """Every id fingerprint the namespace's Trial entities record, paging through all of them."""
+    found: set[str] = set()
+    cursor = None
+    while True:
+        page = await graph.entities.list(type="Trial", limit=1000, cursor=cursor)
+        found.update(e.properties["selfgraph_ids"] for e in page.items if e.properties.get("selfgraph_ids"))
+        cursor = page.next_cursor
+        if not cursor:
+            return found
+
+
+async def require_namespace_ids(graph) -> str:
+    """Check the installed build against the namespace's recorded id fingerprint, once per namespace per process.
+
+    Reads every Trial, not a first page: only trials ingest_trial rewrote carry the fingerprint, and they need not
+    sort first. A namespace that already records two fingerprints was written by mixed builds, so it is refused.
+    """
+    import os
+
+    current = selfgraph_id_fingerprint()
+    if graph.namespace not in _recorded_ids:
+        found = await recorded_id_fingerprints(graph)
+        if len(found) > 1 and os.environ.get("TRIALGRAPH_ALLOW_ID_CHANGE") != "1":
+            raise RuntimeError(
+                f"namespace {graph.namespace} records more than one SelfGraph id fingerprint ({sorted(found)}): it "
+                "was written by builds that spell entity ids differently. See AGENTS.md, Known issues."
+            )
+        _recorded_ids[graph.namespace] = next(iter(found)) if len(found) == 1 else None
+    check_id_fingerprint(_recorded_ids[graph.namespace], current)
+    return current
+
+
+def _own_sources(docs: list[TrialDocument]) -> set[str]:
+    """The sources a trial writes: its documents and its criteria (criteria:<NCT>)."""
+    return {d.source_id for d in docs} | {f"criteria:{docs[0].nct_id}"}
+
+
+async def _split_by_evidence(graph, ids, own: set[str]) -> tuple[list[str], dict[str, list[str]], set[str]]:
+    """Split relation ids into those only the trial's own sources evidence (safe to delete) and those another source
+    also evidences (id -> the other sources), plus the own sources whose evidence the deletable ones carry. SelfGraph's
+    relations.delete removes every evidence row on a relation, whichever source wrote it, so deleting a shared edge
+    would silently drop the other trials' evidence, and deleting an own one drops all of the trial's sources' rows."""
+    from selfgraph.errors import NotFoundError
+
+    mine, shared, touched = [], {}, set()
+    for rid in sorted(set(ids)):
+        try:
+            sources = {e.source_id for e in (await graph.relations.evidence(rid, limit=1000)).items}
+        except NotFoundError:  # never written: nothing to delete
+            continue
+        others = sorted(sources - own)
+        if others:
+            shared[rid] = others
+        elif sources:
+            mine.append(rid)
+            touched |= sources
+    return mine, shared, touched
+
+
+async def _own_source_relations(graph, docs: list[TrialDocument]) -> list[str]:
+    """Ids of the relations a trial's documents state whose every evidence record is from the trial's own sources."""
+    from selfgraph.ids import relation_id
+
+    ids = {relation_id(r["from_entity"], r["type"], r["to_entity"]) for d in docs for r in d.facts["relations"]}
+    return (await _split_by_evidence(graph, ids, _own_sources(docs)))[0]
+
+
+async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None,
+                      rebuild_criteria: Any = None) -> dict[str, Any]:
+    """Write one trial's document sequence unless the stored copy already matches it and is complete.
 
     Replaying versions over a newer stored state would retire and reassert relations, so a trial whose
-    key changed is cleared and written again from its first version.
+    key changed is cleared and written again from its first version. A matching key is not enough: a write by an
+    incompatible SelfGraph build can leave relations of the current document retired, and rewriting the same text
+    does not bring them back. So those relations are deleted and written again:
+
+    - A single-document trial (indication data): the stale relations are deleted and the document is rewritten; the
+      trial's entities and the criteria layer on its clause entities stay. If a deleted relation also carried the
+      criteria source's evidence, ``rebuild_criteria`` (if given) rewrites the criteria, else the result says
+      criteria_cleared so the caller reruns ingest_criteria for the trial.
+    - A trial with protocol history is rebuilt like a fresh ingest: every relation its documents state that only its
+      own source evidences is deleted (with all versions), the trial is cleared, and v1..final are written again in
+      order, so each relation's versions and as_of answers match a clean write. ``rebuild_criteria(nct_id)``, if
+      given, then rewrites the criteria layer the clear removed; without it the result says criteria_cleared.
+
+    Nothing another trial evidences is ever deleted: SelfGraph deletes every evidence row on a relation, whichever
+    source wrote it. A stale relation another trial also evidences is left as it is and returned in
+    ``unrepaired_shared`` (id -> the other sources) for an operator. An edge another trial evidences that the history
+    rebuild keeps (a shared Intervention -> InterventionType, say) gets revisions from the replay; its as_of answers
+    stay the same.
     """
+    ids = await require_namespace_ids(graph)
     trial_id = f"trial:{docs[0].nct_id.lower()}"
     key = ingest_key(docs)
     stored = await graph.entities.get(trial_id)
+    stale: list[str] = []
+    unrepaired_shared: dict[str, list[str]] = {}
+    criteria_cleared = False
     if stored is not None and stored.properties.get("ingest_key") == key:
-        return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
-                "relations_retired": 0, "warnings": []}
-    if stored is not None:
-        await _clear_trial(graph, docs[0].nct_id)
-    totals = await ingest_documents(graph, docs, batch=batch or WRITE_BATCH)
-    await graph.entities.update(trial_id, properties={"ingest_key": key})
-    return {"skipped": False, **totals}
+        stale = await stale_relations(graph, docs[-1])
+        # A stale edge another trial also evidences is left alone (deleting it would drop that trial's evidence) and
+        # reported; a rewrite would not bring it back, so it alone is no reason to rewrite the trial.
+        doomed, unrepaired_shared, touched = (
+            await _split_by_evidence(graph, stale, _own_sources(docs))) if stale else ([], {}, set())
+        stale = [rid for rid in stale if rid not in unrepaired_shared]  # the rewrite brings these back
+        if not stale:
+            return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
+                    "relations_retired": 0, "warnings": [], "unrepaired_shared": unrepaired_shared}
+        # Same key: delete the stale relations only this trial evidences and write again.
+        if doomed:
+            await graph.relations.delete_many(doomed)
+        if len(docs) == 1:
+            # One document (indication data): rewrite it. Clearing the trial would also delete its clause entities
+            # and with them the criteria layer ingest_criteria wrote. A deleted relation the criteria source also
+            # evidenced (a clause's REQUIRES_CRITERION) lost that row too, and only the criteria write restores it.
+            criteria_cleared = f"criteria:{docs[0].nct_id}" in touched
+            docs_to_write = docs
+        else:
+            # A protocol history: deleting a stale relation drops its earlier valid periods too, so rebuild the whole
+            # sequence from v1, as for a changed key. Writing only the last document would date it from there, and
+            # writing v1 over the stored state would give later relations spurious retire/reassert pairs.
+            criteria_cleared = True
+            await graph.relations.delete_many(await _own_source_relations(graph, docs))
+            await _clear_trial(graph, docs[0].nct_id)
+            docs_to_write = docs
+    else:
+        if stored is not None:
+            await _clear_trial(graph, docs[0].nct_id)
+        docs_to_write = docs
+    totals = await ingest_documents(graph, docs_to_write, batch=batch or WRITE_BATCH)
+    await graph.entities.update(trial_id, properties={"ingest_key": key, "selfgraph_ids": ids})
+    _recorded_ids[graph.namespace] = ids
+    criteria_rebuilt = False
+    if criteria_cleared and rebuild_criteria is not None:
+        await rebuild_criteria(docs[0].nct_id)
+        criteria_rebuilt = True
+    # criteria_cleared without criteria_rebuilt: the clause entities and their criteria layer are gone; rerun criteria
+    return {"skipped": False, "repaired_relations": len(stale), "unrepaired_shared": unrepaired_shared,
+            "criteria_cleared": criteria_cleared, "criteria_rebuilt": criteria_rebuilt, **totals}
+
+
+def report_unrepaired_shared(by_trial: dict[str, dict[str, list[str]]]) -> None:
+    """Print the stale relations ingest_trial left alone because other trials evidence them (an operator's call)."""
+    if not by_trial:
+        return
+    n = sum(len(v) for v in by_trial.values())
+    print(f"WARNING: {n} stale relation(s) in {len(by_trial)} trial(s) are also evidenced by other trials, so they "
+          "were not deleted or repaired; see AGENTS.md, Known issues:")
+    for nct, rels in sorted(by_trial.items()):
+        for rid, others in sorted(rels.items()):
+            print(f"  {nct}: {rid} (also evidenced by {', '.join(others)})")
 
 
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
@@ -436,13 +619,18 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"indication ingest never writes to {BENCHMARK_NAMESPACE}")
     require_seek_patched_selfgraph()
-    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0}
+    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0, "unrepaired_shared": {},
+           "criteria_to_rerun": []}
     start = time.perf_counter()
     # Indication data lives on its own node (docker-compose.ind.yml), never the benchmark node.
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
         for i, nct in enumerate(sorted(corpus), 1):
             result = await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True), batch=batch)
             out["unchanged" if result["skipped"] else "trials_written"] += 1
+            if result.get("unrepaired_shared"):
+                out["unrepaired_shared"][nct] = result["unrepaired_shared"]
+            if result.get("criteria_cleared") and not result.get("criteria_rebuilt"):
+                out["criteria_to_rerun"].append(nct)
             out["entities"] += result["entities_written"]
             out["relations"] += result["relations_written"]
             if progress_every and i % progress_every == 0:
@@ -686,12 +874,15 @@ async def _main(args: argparse.Namespace) -> int:
                 studies = fetch_studies(ids, settings)
                 totals = {"documents": 0, "entities_written": 0, "relations_written": 0, "relations_retired": 0,
                           "warnings": [], "skipped": 0}
+                unrepaired: dict[str, dict[str, list[str]]] = {}
                 for n in ids:
                     versions = load_history(n, settings) if n in with_history else None
                     result = await ingest_trial(graph, trial_documents(studies[n], versions))
                     for k in ("documents", "entities_written", "relations_written", "relations_retired", "warnings"):
                         totals[k] += result[k]
                     totals["skipped"] += result["skipped"]
+                    if result.get("unrepaired_shared"):
+                        unrepaired[n] = result["unrepaired_shared"]
                     if versions:
                         print(f"  {n}: {len(versions)} protocol versions, {versions[0].effective_at} .. "
                               f"{versions[-1].effective_at}{' (unchanged, skipped)' if result['skipped'] else ''}")
@@ -699,6 +890,7 @@ async def _main(args: argparse.Namespace) -> int:
                       f"{totals['documents']} documents "
                       f"({totals['entities_written']} entity writes, {totals['relations_written']} relation writes, "
                       f"{totals['relations_retired']} relations retired by amendments)")
+                report_unrepaired_shared(unrepaired)
                 for w in totals["warnings"]:
                     if args.verbose or "fact_retired_by_source" not in w and "relation_superseded" not in w:
                         print(f"  warning {w}")
@@ -723,6 +915,10 @@ async def _main_indication(settings: Settings, key: str) -> int:
     out = await ingest_indication(settings, ind, corpus, progress_every=50)
     print(f"{key}: {out['trials_written']} trials written, {out['unchanged']} unchanged; "
           f"{out['entities']} entity writes, {out['relations']} relation writes")
+    report_unrepaired_shared(out["unrepaired_shared"])
+    if out["criteria_to_rerun"]:
+        print(f"WARNING: the repair removed criteria evidence in {len(out['criteria_to_rerun'])} trial(s); rerun "
+              f"ingest_criteria for: {' '.join(out['criteria_to_rerun'])}")
     scoped = dataclasses.replace(settings.for_indication(), namespace=ind.namespace)
     async with open_graph(scoped) as graph:
         report = await run_lint(graph, scoped, filename=f"lint_{key}.json")

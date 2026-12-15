@@ -127,6 +127,7 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
     from trialgraph.ingest import (
         open_graph,
         require_chunk_safe_selfgraph,
+        require_namespace_ids,
         require_seek_patched_selfgraph,
         selfgraph_install,
     )
@@ -137,6 +138,7 @@ async def ingest_criteria(settings: Any, ind: Any, criteria: dict[str, list[dict
     out = {"trials": 0, "entities": 0, "relations": 0, "retired": 0}
     start = time.perf_counter()
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
+        await require_namespace_ids(graph)
         for i, nct in enumerate(ncts, 1):
             clauses = criteria.get(nct, [])
             facts = build_criteria_facts(nct, clauses, version)

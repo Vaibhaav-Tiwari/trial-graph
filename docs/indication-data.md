@@ -31,3 +31,32 @@ timed out at this namespace's size. `make setup` applies
 [`patches/selfgraph-0.3.0-keyed-seek.patch`](../patches/selfgraph-0.3.0-keyed-seek.patch) (Apache-2.0, with
 its modification notice) and checks the file's SHA-256 before and after; it refuses on any mismatch. Each
 ingested source records the build in its metadata (`selfgraph_install`).
+
+## Repair and verification of `trialgraph_ckd` (2026-12-14/15)
+
+An upstream-main SelfGraph build wrote part of the first CKD ingest. It retired relations of 89 trials written in
+several chunks, and for 5 trials it spelled intervention ids differently, which created 9 duplicate Interventions.
+The repair:
+1. Backed up the indication node (`~/trialgraph-data/backups/hydradb-ind-20261214T2351`, restore checked).
+2. For each trial, deleted exactly the relations its current document and criteria state that were not current, then
+   rewrote the trial: 94 trials, 10,017 relations.
+3. Deleted the 9 duplicate Interventions after two pre-checks.
+
+The criteria were then rewritten from v4 (260 changed trials) and v4.1 (3 trials). Build: SelfGraph 0.3.0 plus the
+keyed-seek patch, `0.3.0+seek-11a2417122`, recorded in each source's metadata.
+
+Verified after the v4.1 rewrite:
+
+| Check | Result |
+|---|---|
+| Completeness against v4.1 | 876/876 trials; 93,834 expected relations all current |
+| Per-(variable, kind) consistency | 1,534 groups, 0 mismatches |
+| eGFR | 168 trials as inclusion, 30 as exclusion |
+
+Backups and logs (maintainer's machine, `~/trialgraph-data/backups/`): pre-repair `hydradb-ind-20261214T2351`,
+post-repair `hydradb-ind-20261215T0111-postrepair`, pre-v4 `hydradb-ind-20261215T0156-prev4`; the deleted relation ids,
+per-trial repair counts, `v4_1_delta_run-20261215.md` and `completeness_v41-20261215.json`.
+
+`ingest_trial` now skips a trial only when its key matches and every relation of its current document is current;
+otherwise it deletes the stale relations and rewrites the documents. Each ingested trial records `selfgraph_ids`, and a
+write from a build that spells ids differently is refused.
