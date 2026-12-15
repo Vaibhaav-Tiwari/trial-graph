@@ -31,7 +31,21 @@ The last line reads `PASS: 52/52 checks passed in N s`.
 | Path | Needs | Command |
 |---|---|---|
 | Replay: the full pipeline, LLM replies from cache | Docker (HydraDB), no API key, $0 | `make setup && make up && make ingest && make eval-replay` |
-| Fresh run: new LLM calls | Docker, `LLM_API_KEY`, about $16 | `make setup && make up && make ingest && make eval` |
+| Fresh run: new LLM calls, every published number | Docker, `LLM_API_KEY`, about $55, about 2.5 h | `make setup && make up && make ingest && make eval` |
+| Fresh run: the four original systems only | Docker, `LLM_API_KEY`, about $16, about 55 min (estimate) | `make setup && make up && make ingest && make eval-core` |
+
+`make eval` runs, in order, `eval-core` (TrialGraph, Baselines A and B, Reference C), `eval-merge` (the
+text-to-SQL agent and LightRAG, `eval_runner --merge`) and `eval-v2` (the `trialgraph_eval_v2` ingest, then
+`scripts/eval_v2.py`). Cost and time per part, from the published run's records:
+
+| Part | Cost | Time |
+|---|---:|---|
+| `eval-core` | $16.04 ($2.69 A, $3.89 B, $4.07 TrialGraph, $5.39 C) | about 55 min (estimate: summed per-question latency at concurrency 4; this run recorded no total) |
+| `eval-merge`, SQL agent | $4.39 | 612 s (recorded `run_seconds`) |
+| `eval-merge`, LightRAG | $28.61 + $3.03 indexing | 1,175 s + 598 s indexing (recorded) |
+| `eval-v2` | $2.43 | 796 s ingest into an empty namespace (recorded; longer when it replaces an existing one), 1,345 s run (recorded) |
+| Total | about $54.50 | about 2.5 h |
+
 
 `make eval-replay` reruns retrieval for the four systems in the cache (dense, hybrid, TrialGraph,
 Reference C) against HydraDB. The text-to-SQL agent and LightRAG rows were added to the published file

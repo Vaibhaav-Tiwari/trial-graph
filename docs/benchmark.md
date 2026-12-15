@@ -65,7 +65,8 @@ The tier_a split has 347 questions over 13 trials. Every system uses the same LL
 make setup     # .venv with Python 3.11 and this package (needs uv)
 make up        # start HydraDB + its S3 store in Docker, or reuse the running containers
 make ingest    # write tier_a (with amendment history) to namespace trialgraph_eval, then lint
-make eval      # run all systems on tier_a -> reports/eval_results.json, eval_summary.md, charts/*.png
+make eval      # every published number: eval-core, eval-merge (SQL, LightRAG), eval-v2 -> reports/eval_results.json,
+               # eval_summary.md, charts/*.png, eval_v2_results.json, eval_v2_compare.json (about $55, 2.5 h)
 make ui        # API + web app on http://127.0.0.1:8000/ (UI_PORT to change)
 ```
 
@@ -73,6 +74,7 @@ A fresh clone runs those five in that order. `make eval` and `make ui` call the 
 to `.env` and set `LLM_API_KEY` first. Ingestion needs no key. Other targets:
 
 ```bash
+make eval-core # the four original systems only (TrialGraph, A, B, C), about $16
 make rebuild   # clear the namespace and ingest again
 make test      # unit tests; the HydraDB round-trip test runs when port 7687 is open
 make lint      # ruff, then SelfGraph graph lint -> reports/lint_report.json

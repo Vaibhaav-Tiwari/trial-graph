@@ -41,9 +41,11 @@ def _routed(route: Any) -> bool:
     return str(route or "").startswith("aggregate:")
 
 
-def write_results(path: Path, meta: dict[str, Any], records: list[dict[str, Any]]) -> None:
+def write_results(path: Path, meta: dict[str, Any], records: list[dict[str, Any]],
+                  split_dir: Path | None = None) -> None:
     """Results with summaries over all records and over the held-out test half."""
-    test = set(json.loads((path.parent / "split" / "test.json").read_text())["ids"])
+    # The committed split lives in the reports directory, wherever --out points.
+    test = set(json.loads(((split_dir or path.parent / "split") / "test.json").read_text())["ids"])
     records = [{**r, "grounded": None} if _routed(r.get("route")) else r for r in records]
     meta = {**meta, "errors": sum(1 for r in records if r.get("error")),
             "routed_to_templates": sum(1 for r in records if _routed(r.get("route"))),
@@ -143,7 +145,7 @@ async def run(args: argparse.Namespace) -> int:
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "seconds": round(time.perf_counter() - start)}
     out = Path(args.out)
-    write_results(Path(args.out), meta, records)
+    write_results(Path(args.out), meta, records, settings.reports_dir / "split")
     print(f"{len(records)}/{len(items)} answered, ${spent:.2f}; wrote {out}")
     return 1 if stopped else 0
 
