@@ -548,13 +548,14 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
     criteria_cleared = False
     if stored is not None and stored.properties.get("ingest_key") == key:
         stale = await stale_relations(graph, docs[-1])
+        # A stale edge another trial also evidences is left alone (deleting it would drop that trial's evidence) and
+        # reported; a rewrite would not bring it back, so it alone is no reason to rewrite the trial.
+        doomed, unrepaired_shared = (await _split_by_evidence(graph, stale, _own_sources(docs))) if stale else ([], {})
+        stale = [rid for rid in stale if rid not in unrepaired_shared]  # the rewrite brings these back
         if not stale:
             return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
-                    "relations_retired": 0, "warnings": []}
-        # Same key, so delete the stale relations only this trial evidences and write again. A stale edge another
-        # trial also evidences is left alone (deleting it would drop that trial's evidence) and reported.
-        doomed, unrepaired_shared = await _split_by_evidence(graph, stale, _own_sources(docs))
-        stale = [rid for rid in stale if rid not in unrepaired_shared]  # the rewrite brings these back
+                    "relations_retired": 0, "warnings": [], "unrepaired_shared": unrepaired_shared}
+        # Same key: delete the stale relations only this trial evidences and write again.
         if doomed:
             await graph.relations.delete_many(doomed)
         if len(docs) == 1:
@@ -585,6 +586,18 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
             "criteria_cleared": criteria_cleared, "criteria_rebuilt": criteria_rebuilt, **totals}
 
 
+def report_unrepaired_shared(by_trial: dict[str, dict[str, list[str]]]) -> None:
+    """Print the stale relations ingest_trial left alone because other trials evidence them (an operator's call)."""
+    if not by_trial:
+        return
+    n = sum(len(v) for v in by_trial.values())
+    print(f"WARNING: {n} stale relation(s) in {len(by_trial)} trial(s) are also evidenced by other trials, so they "
+          "were not deleted or repaired; see AGENTS.md, Known issues:")
+    for nct, rels in sorted(by_trial.items()):
+        for rid, others in sorted(rels.items()):
+            print(f"  {nct}: {rid} (also evidenced by {', '.join(others)})")
+
+
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
                             normalize: Any = None, progress_every: int = 0, batch: int | None = None) -> dict[str, int]:
     """Write an indication corpus into its own namespace, trial by trial; unchanged trials are skipped.
@@ -599,13 +612,15 @@ async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict
     if ind.namespace == BENCHMARK_NAMESPACE:
         raise ValueError(f"indication ingest never writes to {BENCHMARK_NAMESPACE}")
     require_seek_patched_selfgraph()
-    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0}
+    out = {"trials_written": 0, "unchanged": 0, "entities": 0, "relations": 0, "unrepaired_shared": {}}
     start = time.perf_counter()
     # Indication data lives on its own node (docker-compose.ind.yml), never the benchmark node.
     async with open_graph(dataclasses.replace(settings.for_indication(), namespace=ind.namespace)) as graph:
         for i, nct in enumerate(sorted(corpus), 1):
             result = await ingest_trial(graph, trial_documents(corpus[nct], first_posted=True), batch=batch)
             out["unchanged" if result["skipped"] else "trials_written"] += 1
+            if result.get("unrepaired_shared"):
+                out["unrepaired_shared"][nct] = result["unrepaired_shared"]
             out["entities"] += result["entities_written"]
             out["relations"] += result["relations_written"]
             if progress_every and i % progress_every == 0:
@@ -849,12 +864,15 @@ async def _main(args: argparse.Namespace) -> int:
                 studies = fetch_studies(ids, settings)
                 totals = {"documents": 0, "entities_written": 0, "relations_written": 0, "relations_retired": 0,
                           "warnings": [], "skipped": 0}
+                unrepaired: dict[str, dict[str, list[str]]] = {}
                 for n in ids:
                     versions = load_history(n, settings) if n in with_history else None
                     result = await ingest_trial(graph, trial_documents(studies[n], versions))
                     for k in ("documents", "entities_written", "relations_written", "relations_retired", "warnings"):
                         totals[k] += result[k]
                     totals["skipped"] += result["skipped"]
+                    if result.get("unrepaired_shared"):
+                        unrepaired[n] = result["unrepaired_shared"]
                     if versions:
                         print(f"  {n}: {len(versions)} protocol versions, {versions[0].effective_at} .. "
                               f"{versions[-1].effective_at}{' (unchanged, skipped)' if result['skipped'] else ''}")
@@ -862,6 +880,7 @@ async def _main(args: argparse.Namespace) -> int:
                       f"{totals['documents']} documents "
                       f"({totals['entities_written']} entity writes, {totals['relations_written']} relation writes, "
                       f"{totals['relations_retired']} relations retired by amendments)")
+                report_unrepaired_shared(unrepaired)
                 for w in totals["warnings"]:
                     if args.verbose or "fact_retired_by_source" not in w and "relation_superseded" not in w:
                         print(f"  warning {w}")
@@ -886,6 +905,7 @@ async def _main_indication(settings: Settings, key: str) -> int:
     out = await ingest_indication(settings, ind, corpus, progress_every=50)
     print(f"{key}: {out['trials_written']} trials written, {out['unchanged']} unchanged; "
           f"{out['entities']} entity writes, {out['relations']} relation writes")
+    report_unrepaired_shared(out["unrepaired_shared"])
     scoped = dataclasses.replace(settings.for_indication(), namespace=ind.namespace)
     async with open_graph(scoped) as graph:
         report = await run_lint(graph, scoped, filename=f"lint_{key}.json")

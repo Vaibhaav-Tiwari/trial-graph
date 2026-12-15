@@ -24,7 +24,14 @@ from trialgraph.contracts import BENCHMARK_NAMESPACE, Evidence
 from trialgraph.criteria.normalize import normalize_sync
 from trialgraph.criteria_ingest import build_criteria_facts, criteria_source_id, render_criteria
 from trialgraph.data_loader import fetch_studies, history_trials, load_history, split_nct_ids
-from trialgraph.ingest import _parse_criteria, ingest_trial, open_graph, run_lint, trial_documents
+from trialgraph.ingest import (
+    _parse_criteria,
+    ingest_trial,
+    open_graph,
+    report_unrepaired_shared,
+    run_lint,
+    trial_documents,
+)
 
 CRITERIA_VERSION = "eval_v2-rules"
 
@@ -69,15 +76,19 @@ async def run(namespace: str, only: list[str] | None = None) -> int:
                 totals["criteria_relations"] += len(out.relations)
             return len(records)
 
+        unrepaired: dict[str, dict[str, list[str]]] = {}
         for nct in ids:
             versions = load_history(nct, settings) if nct in with_history else None
             docs = trial_documents(studies[nct], versions, first_posted=True, structural=True)
             res = await ingest_trial(graph, docs, rebuild_criteria=write_criteria)
             totals["documents"] += res["documents"]
             totals["relations_written"] += res["relations_written"]
+            if res.get("unrepaired_shared"):
+                unrepaired[nct] = res["unrepaired_shared"]
             if not res.get("criteria_rebuilt"):
                 await write_criteria(nct)
             print(f"  {nct}: {len(docs)} documents", flush=True)
+        report_unrepaired_shared(unrepaired)
         report = await run_lint(graph, settings, filename=f"lint_{namespace}.json")
     c = report["counts"]
     print(f"{namespace}: {len(ids)} trials, {totals} in {time.perf_counter() - start:.0f} s; "

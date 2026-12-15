@@ -273,10 +273,38 @@ def test_a_stale_edge_another_trial_evidences_is_never_deleted(monkeypatch):
                                        {"sid": rid, "ns": settings.namespace})
                 assert rid in await stale_relations(graph, docs_a[-1])
                 res = await ingest_trial(graph, docs_a)
-                assert not res["skipped"] and rid in res["unrepaired_shared"]
-                assert res["unrepaired_shared"][rid] == [docs_b[0].source_id]
+                # Nothing else is stale and a rewrite would not bring the shared edge back, so A is skipped, not
+                # rewritten on every run, and the edge is reported (PR #55 review).
+                assert res["skipped"] and res["unrepaired_shared"] == {rid: [docs_b[0].source_id]}
                 assert await sources(graph) == both  # trial B's evidence is still there
+                again = await ingest_trial(graph, docs_a)
+                assert again["skipped"] and again["unrepaired_shared"] == {rid: [docs_b[0].source_id]}
             finally:
                 await drop_entities(graph)
 
     asyncio.run(run())
+
+
+def test_ingest_indication_reports_unrepaired_shared_edges(monkeypatch, capsys):
+    import contextlib
+
+    from trialgraph.config import Settings
+    from trialgraph.contracts import Indication
+
+    @contextlib.asynccontextmanager
+    async def fake_open(settings):
+        yield SimpleNamespace()
+
+    async def fake_trial(graph, docs, *, batch=None):
+        return {"skipped": True, "entities_written": 0, "relations_written": 0,
+                "unrepaired_shared": {"relation:x": ["ctgov:NCT09999902"]}}
+
+    monkeypatch.setattr(ingest, "open_graph", fake_open)
+    monkeypatch.setattr(ingest, "ingest_trial", fake_trial)
+    monkeypatch.setattr(ingest, "require_seek_patched_selfgraph", lambda: None)
+    study = json.loads(FIXTURE.read_text())
+    out = asyncio.run(ingest.ingest_indication(Settings(), Indication(key="ckd", label="CKD", conditions=["x"]),
+                                               {"NCT01279954": study}))
+    assert out["unrepaired_shared"] == {"NCT01279954": {"relation:x": ["ctgov:NCT09999902"]}}
+    ingest.report_unrepaired_shared(out["unrepaired_shared"])
+    assert "NCT01279954: relation:x (also evidenced by ctgov:NCT09999902)" in capsys.readouterr().out
