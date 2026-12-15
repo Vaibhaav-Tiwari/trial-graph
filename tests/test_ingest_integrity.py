@@ -237,3 +237,46 @@ def test_repairing_a_trial_with_history_matches_a_clean_write(monkeypatch):
                 await drop_entities(clean)
 
     asyncio.run(run())
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not integration_node_up(), reason="the integration-test HydraDB node (make up-test) is not on 7689")
+def test_a_stale_edge_another_trial_evidences_is_never_deleted(monkeypatch):
+    """Two trials share an intervention, so both evidence its Intervention -> InterventionType edge. Repairing one
+    must not delete that edge: SelfGraph would drop the other trial's evidence with it (PR #55 review)."""
+    import copy
+
+    from selfgraph.ids import relation_id
+
+    monkeypatch.setattr(ingest, "_recorded_ids", {})
+    settings = dataclasses.replace(write_settings(), namespace=scratch_namespace("trialgraph_test_shared_edge"))
+    study_a = json.loads(FIXTURE.read_text())
+    study_b = copy.deepcopy(study_a)
+    study_b["protocolSection"]["identificationModule"]["nctId"] = "NCT09999902"
+    docs_a = trial_documents(study_a, first_posted=True)
+    docs_b = trial_documents(study_b, first_posted=True)
+    shared = next(r for r in docs_a[-1].facts["relations"] if r["type"] == "HAS_INTERVENTION_TYPE")
+    rid = relation_id(shared["from_entity"], shared["type"], shared["to_entity"])
+
+    async def sources(graph):
+        return {e.source_id for e in (await graph.relations.evidence(rid, limit=100)).items}
+
+    async def run():
+        async with open_graph(settings) as graph:
+            try:
+                await ingest_trial(graph, docs_a)
+                await ingest_trial(graph, docs_b)
+                both = await sources(graph)
+                assert {docs_a[0].source_id, docs_b[0].source_id} <= both
+                # Make the shared edge stale the way an incompatible build did: retired, evidence kept.
+                await graph.run_cypher("MATCH ()-[r:RELATES {sid: $sid}]->() WHERE NOT r.ns <> $ns SET r.is_current = false",
+                                       {"sid": rid, "ns": settings.namespace})
+                assert rid in await stale_relations(graph, docs_a[-1])
+                res = await ingest_trial(graph, docs_a)
+                assert not res["skipped"] and rid in res["unrepaired_shared"]
+                assert res["unrepaired_shared"][rid] == [docs_b[0].source_id]
+                assert await sources(graph) == both  # trial B's evidence is still there
+            finally:
+                await drop_entities(graph)
+
+    asyncio.run(run())

@@ -484,22 +484,37 @@ async def require_namespace_ids(graph) -> str:
     return current
 
 
-async def _own_source_relations(graph, docs: list[TrialDocument]) -> list[str]:
-    """Ids of the relations a trial's documents state whose every evidence record is from the trial's own source."""
+def _own_sources(docs: list[TrialDocument]) -> set[str]:
+    """The sources a trial writes: its documents and its criteria (criteria:<NCT>)."""
+    return {d.source_id for d in docs} | {f"criteria:{docs[0].nct_id}"}
+
+
+async def _split_by_evidence(graph, ids, own: set[str]) -> tuple[list[str], dict[str, list[str]]]:
+    """Split relation ids into those only the trial's own sources evidence (safe to delete) and those another source
+    also evidences (id -> the other sources). SelfGraph's relations.delete removes every evidence row on a relation,
+    whichever source wrote it, so deleting a shared edge would silently drop the other trials' evidence."""
     from selfgraph.errors import NotFoundError
+
+    mine, shared = [], {}
+    for rid in sorted(set(ids)):
+        try:
+            sources = {e.source_id for e in (await graph.relations.evidence(rid, limit=1000)).items}
+        except NotFoundError:  # never written: nothing to delete
+            continue
+        others = sorted(sources - own)
+        if others:
+            shared[rid] = others
+        elif sources:
+            mine.append(rid)
+    return mine, shared
+
+
+async def _own_source_relations(graph, docs: list[TrialDocument]) -> list[str]:
+    """Ids of the relations a trial's documents state whose every evidence record is from the trial's own sources."""
     from selfgraph.ids import relation_id
 
-    own = {d.source_id for d in docs}
-    ids = sorted({relation_id(r["from_entity"], r["type"], r["to_entity"]) for d in docs for r in d.facts["relations"]})
-    out = []
-    for rid in ids:
-        try:
-            items = (await graph.relations.evidence(rid, limit=500)).items
-        except NotFoundError:  # never written, or deleted as stale: nothing to clear
-            continue
-        if items and all(e.source_id in own for e in items):
-            out.append(rid)
-    return out
+    ids = {relation_id(r["from_entity"], r["type"], r["to_entity"]) for d in docs for r in d.facts["relations"]}
+    return (await _split_by_evidence(graph, ids, _own_sources(docs)))[0]
 
 
 async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = None,
@@ -518,23 +533,30 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
       order, so each relation's versions and as_of answers match a clean write. ``rebuild_criteria(nct_id)``, if
       given, then rewrites the criteria layer the clear removed; without it the result says criteria_cleared.
 
-    Residue: an edge that another trial's source also evidences (a shared Intervention -> InterventionType, say) is
-    kept, because its history is partly another trial's; the replay adds revisions to it, and its as_of answers stay
-    the same.
+    Nothing another trial evidences is ever deleted: SelfGraph deletes every evidence row on a relation, whichever
+    source wrote it. A stale relation another trial also evidences is left as it is and returned in
+    ``unrepaired_shared`` (id -> the other sources) for an operator. An edge another trial evidences that the history
+    rebuild keeps (a shared Intervention -> InterventionType, say) gets revisions from the replay; its as_of answers
+    stay the same.
     """
     ids = await require_namespace_ids(graph)
     trial_id = f"trial:{docs[0].nct_id.lower()}"
     key = ingest_key(docs)
     stored = await graph.entities.get(trial_id)
     stale: list[str] = []
+    unrepaired_shared: dict[str, list[str]] = {}
     criteria_cleared = False
     if stored is not None and stored.properties.get("ingest_key") == key:
         stale = await stale_relations(graph, docs[-1])
         if not stale:
             return {"skipped": True, "documents": 0, "entities_written": 0, "relations_written": 0,
                     "relations_retired": 0, "warnings": []}
-        # Same key, so delete only the stale relations (edges of shared entities included) and write again.
-        await graph.relations.delete_many(stale)
+        # Same key, so delete the stale relations only this trial evidences and write again. A stale edge another
+        # trial also evidences is left alone (deleting it would drop that trial's evidence) and reported.
+        doomed, unrepaired_shared = await _split_by_evidence(graph, stale, _own_sources(docs))
+        stale = [rid for rid in stale if rid not in unrepaired_shared]  # the rewrite brings these back
+        if doomed:
+            await graph.relations.delete_many(doomed)
         if len(docs) == 1:
             # One document (indication data): rewrite it. Clearing the trial would also delete its clause entities
             # and with them the criteria layer ingest_criteria wrote.
@@ -559,8 +581,8 @@ async def ingest_trial(graph, docs: list[TrialDocument], *, batch: int | None = 
         await rebuild_criteria(docs[0].nct_id)
         criteria_rebuilt = True
     # criteria_cleared without criteria_rebuilt: the clause entities and their criteria layer are gone; rerun criteria
-    return {"skipped": False, "repaired_relations": len(stale), "criteria_cleared": criteria_cleared,
-            "criteria_rebuilt": criteria_rebuilt, **totals}
+    return {"skipped": False, "repaired_relations": len(stale), "unrepaired_shared": unrepaired_shared,
+            "criteria_cleared": criteria_cleared, "criteria_rebuilt": criteria_rebuilt, **totals}
 
 
 async def ingest_indication(settings: Settings, ind: Any, corpus: dict[str, dict[str, Any]], *,
