@@ -8,7 +8,7 @@ HYDRADB_TOKEN ?= local-development-token-32-bytes
 CONTAINER := trialgraph-hydradb
 S3_CONTAINER := trialgraph-s3
 
-.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval ui snapshot up-ind down-ind up-test down-test reset-test verify eval-replay eval-replay-smoke llm-cache fetch-data fetch-graph graph-snapshot ingest-criteria
+.PHONY: setup lock up down status ingest ingest-indication rebuild lint test eval eval-core eval-merge eval-v2 ui snapshot up-ind down-ind up-test down-test reset-test verify eval-replay eval-replay-smoke llm-cache fetch-data fetch-graph graph-snapshot ingest-criteria
 
 # Installs the exact versions in requirements.lock, so a fresh clone gets the environment the published run
 # replays with (an embedding-library upgrade changes dense/hybrid retrieval and misses the LLM cache).
@@ -108,10 +108,32 @@ lint: up
 test:
 	$(PY) -m pytest -q
 
-# Runs TrialGraph, Baseline A and Baseline B on $(SPLIT); writes reports/eval_results.json, eval_summary.md, charts/.
-# Needs LLM_API_KEY in .env. Ingests the split first only if the namespace is empty.
+# Reruns every published benchmark number, in order (needs LLM_API_KEY in .env; about $55 and 2 h, see AGENTS.md):
+#   1. eval-core:  TrialGraph, Baseline A (dense), Baseline B (hybrid), Reference C (full corpus)
+#   2. eval-merge: the Text-to-SQL agent and LightRAG, merged into the same reports/eval_results.json
+#   3. eval-v2:    the disclosed TrialGraph v2 row (trialgraph_eval_v2 ingest, then scripts/eval_v2.py)
+# Writes reports/eval_results.json, eval_summary.md, charts/, eval_v2_results.json and eval_v2_compare.json.
+# Sub-makes keep the order even under make -j.
 eval: up
+	$(MAKE) eval-core
+	$(MAKE) eval-merge
+	$(MAKE) eval-v2
+
+# The four original systems only. Ingests the split first only if the namespace is empty.
+eval-core: up
 	$(PY) -m trialgraph.eval_runner --split $(SPLIT)
+
+# Adds the SQL agent and LightRAG to the eval-core result (LightRAG builds its index first).
+eval-merge: up
+	$(PY) -m trialgraph.eval_runner --split $(SPLIT) --merge --systems sql,lightrag
+
+# TrialGraph v2: writes trialgraph_eval_v2 (never trialgraph_eval), then a fresh run (old checkpoint removed),
+# then the dev/test/full comparison against the published TrialGraph and SQL rows.
+eval-v2: up
+	$(PY) scripts/ingest_eval_v2.py
+	rm -f reports/eval_v2_checkpoint.jsonl
+	$(PY) scripts/eval_v2.py run
+	$(PY) scripts/eval_v2.py compare --sql-results reports/eval_results.json
 
 # FastAPI serves the API and the static web/ app from one process.
 UI_HOST ?= 127.0.0.1
